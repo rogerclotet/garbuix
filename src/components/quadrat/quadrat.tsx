@@ -4,7 +4,10 @@ import {
 	CompletionWordList,
 	useCompletionWords,
 } from "@/components/daily/completion-word-list";
-import { DailyWordsMeter } from "@/components/daily/daily-status";
+import {
+	DailyWordsMeter,
+	ExtraWordsMeter,
+} from "@/components/daily/daily-status";
 import { HELD_FOUND_WORD_MS } from "@/components/puzzle/puzzle-animation-timing";
 import { PuzzleCompletionBanner } from "@/components/puzzle/puzzle-completion-banner";
 import { PuzzleConfetti } from "@/components/puzzle/puzzle-confetti";
@@ -17,10 +20,11 @@ import { useSubmitFeedback } from "@/components/puzzle/use-submit-feedback";
 import { Button } from "@/components/ui/button";
 import { createPuzzleEvent } from "@/lib/puzzle-client";
 import { formatGuess } from "@/lib/puzzle-text";
+import { WORDS_PER_BONUS_CLUE } from "@/lib/puzzle-types";
 import { getRemainingBoard, getWordFromPath } from "@/lib/quadrat-board";
 import { resolveQuadratGuess } from "@/lib/quadrat-client";
 import { hasSeenQuadratTutorial } from "@/lib/quadrat-local";
-import { QUADRAT_CLUE_LIMIT } from "@/lib/quadrat-progress";
+import { getQuadratClueLimit } from "@/lib/quadrat-progress";
 import { getQuadratClues, getQuadratPageData } from "@/lib/quadrat-server-fns";
 import { QUADRAT_MIN_WORD_LENGTH } from "@/lib/quadrat-types";
 import { useWordClues } from "@/lib/use-word-clues";
@@ -62,8 +66,15 @@ function QuadratGame({
 	expired: boolean;
 }) {
 	const { puzzle, userId } = data;
-	const { progress, ready, dispatch, syncFailed, syncPending } =
-		useQuadratProgress({ puzzle, initialProgress: data.progress, userId });
+	const {
+		progress,
+		ready,
+		dispatch,
+		loadFailed,
+		retryLoad,
+		syncFailed,
+		syncPending,
+	} = useQuadratProgress({ puzzle, initialProgress: data.progress, userId });
 	const decoded = useQuadratDecoded({ puzzle, progress, enabled: ready });
 	const frame = decoded.frame;
 	const visibleProgress = frame?.progress ?? progress;
@@ -126,10 +137,10 @@ function QuadratGame({
 			!visibleProgress.guessedWordIds.includes(slot.id) &&
 			!visibleProgress.clueWordIds.includes(slot.id),
 	);
-	const canUseHint =
-		interactive &&
-		visibleProgress.clueWordIds.length < QUADRAT_CLUE_LIMIT &&
-		clueCandidates.length > 0;
+	const cluesLeft =
+		getQuadratClueLimit(visibleProgress.bonusWordsFound) -
+		visibleProgress.clueWordIds.length;
+	const canUseHint = interactive && cluesLeft > 0 && clueCandidates.length > 0;
 
 	const handlePathChange = useCallback(
 		(next: number[]) => {
@@ -159,14 +170,24 @@ function QuadratGame({
 					formatGuess(result.displayWord ?? word),
 					result.kind,
 				);
-				dispatch(
+				const isExtraWord = result.kind === "valid_but_not_in_puzzle";
+				const next = dispatch(
 					createPuzzleEvent("guess_added", {
 						guessHash: result.guessHash,
 						matchedWordId: result.matchedSlotId,
 						unlockToken: result.unlockToken,
-						validNotInPuzzle: result.kind === "valid_but_not_in_puzzle",
+						validNotInPuzzle: isExtraWord,
 					}),
 				);
+				if (
+					isExtraWord &&
+					next &&
+					next.bonusWordsFound % WORDS_PER_BONUS_CLUE === 0
+				) {
+					toast.success("Pista desbloquejada!", {
+						description: `Has trobat ${WORDS_PER_BONUS_CLUE} paraules vàlides de fora del joc.`,
+					});
+				}
 				if (result.kind === "new_word") {
 					flashFoundPath(released);
 					if (progress.guessedWordIds.length + 1 === puzzle.wordSlots.length) {
@@ -196,20 +217,24 @@ function QuadratGame({
 		const choice =
 			clueCandidates[Math.floor(Math.random() * clueCandidates.length)];
 		if (!choice) return;
-		dispatch(createPuzzleEvent("text_hint_requested", { wordId: choice.id }));
-		pendingClueToastsRef.current.add(choice.id);
+		if (
+			dispatch(createPuzzleEvent("text_hint_requested", { wordId: choice.id }))
+		) {
+			pendingClueToastsRef.current.add(choice.id);
+		}
 	};
 
 	if (!frame) {
 		return (
 			<PuzzleLoadingPage
 				synchronizing={Boolean(userId)}
-				onRetry={decoded.hasError ? decoded.retry : undefined}
+				onRetry={
+					loadFailed ? retryLoad : decoded.hasError ? decoded.retry : undefined
+				}
 			/>
 		);
 	}
 
-	const cluesLeft = QUADRAT_CLUE_LIMIT - visibleProgress.clueWordIds.length;
 	const foundCount = visibleProgress.guessedWordIds.length;
 	const totalWords = puzzle.wordSlots.length;
 	const wordList = (
@@ -249,6 +274,10 @@ function QuadratGame({
 								foundCount={foundCount}
 								totalWords={totalWords}
 								guessCount={visibleProgress.guessCount}
+							/>
+							<ExtraWordsMeter
+								bonusCount={visibleProgress.bonusWordsFound}
+								reward="una pista"
 							/>
 						</div>
 					)}

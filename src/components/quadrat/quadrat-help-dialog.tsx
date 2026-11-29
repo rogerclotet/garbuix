@@ -39,12 +39,12 @@ export function QuadratHelpDialog({
 								arriben a zero s'apaguen.
 							</p>
 							<p>
-								Tens tres pistes al dia. Mantén premut Pista per llegir com és
-								una de les paraules i veure al tauler on comença.
+								Cada dia comences amb tres pistes. Mantén premut Pista per
+								llegir com és una de les paraules i veure al tauler on comença.
 							</p>
 							<p>
-								Les paraules que existeixen però no són del joc surten com a
-								vàlides, però no compten ni fan baixar els números.
+								Cada cinc paraules vàlides de fora del joc et donen una pista
+								més. Les paraules extra no fan baixar els números del tauler.
 							</p>
 						</div>
 					</AlertDialogDescription>

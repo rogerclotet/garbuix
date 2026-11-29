@@ -1,11 +1,15 @@
-import { useCallback, useEffect, useRef, useState } from "react";
+import { useCallback, useEffect, useReducer, useRef, useState } from "react";
 import { toast } from "sonner";
 import { useBeforeAppReload } from "@/lib/app-reload";
-import { createEmptyProgressState } from "@/lib/puzzle-progress";
+import {
+	createEmptyProgressState,
+	mergeProgressStates,
+} from "@/lib/puzzle-progress";
 import type { PuzzleProgressState } from "@/lib/puzzle-types";
 import { readQuadratSaves, writeQuadratSave } from "@/lib/quadrat-local";
 import {
 	applyQuadratEvent,
+	getQuadratBonusGuessHashes,
 	mergeQuadratProgress,
 	type QuadratEvent,
 } from "@/lib/quadrat-progress";
@@ -39,7 +43,14 @@ export function useQuadratProgress({
 		() => initialProgress ?? createEmptyQuadratProgress(puzzle),
 	);
 	const current = useRef(progress);
-	const [ready, setReady] = useState(false);
+	const [bonusGuessHashes, setBonusGuessHashes] =
+		useState<ReadonlySet<string> | null>(null);
+	const ready = bonusGuessHashes !== null;
+	const [loadFailed, setLoadFailed] = useState(false);
+	const [loadAttempt, retryLoad] = useReducer(
+		(attempt: number) => attempt + 1,
+		0,
+	);
 	const [syncFailed, setSyncFailed] = useState(false);
 	// Whether today's latest moves have reached the account. Clues for an
 	// account are only served once the server knows they were asked for.
@@ -60,31 +71,52 @@ export function useQuadratProgress({
 		[puzzle.dateKey, userId],
 	);
 
+	// biome-ignore lint/correctness/useExhaustiveDependencies: loadAttempt lets the player retry.
 	useEffect(() => {
-		const own = readQuadratSaves(userId);
-		const guest = userId ? readQuadratSaves(null) : {};
-		for (const [date, saved] of Object.entries(guest))
-			pending.current.set(date, saved);
-		for (const [date, saved] of Object.entries(own))
-			pending.current.set(
-				date,
-				mergeQuadratProgress(pending.current.get(date) ?? null, saved),
+		let cancelled = false;
+		async function load() {
+			const hashes = await getQuadratBonusGuessHashes(puzzle);
+			if (cancelled) return;
+
+			const own = readQuadratSaves(userId);
+			const guest = userId ? readQuadratSaves(null) : {};
+			for (const [date, saved] of Object.entries(guest))
+				pending.current.set(date, saved);
+			// The server validates past saves with their own boards.
+			for (const [date, saved] of Object.entries(own))
+				pending.current.set(
+					date,
+					mergeProgressStates(pending.current.get(date) ?? null, saved),
+				);
+			const local = pending.current.get(puzzle.dateKey);
+			const merged = mergeQuadratProgress(
+				initialProgress,
+				local ?? initialProgress ?? createEmptyQuadratProgress(puzzle),
+				hashes,
 			);
-		const local = pending.current.get(puzzle.dateKey);
-		const merged = local
-			? mergeQuadratProgress(initialProgress, local)
-			: (initialProgress ?? createEmptyQuadratProgress(puzzle));
-		current.current = merged;
-		setProgress(merged);
-		if (local) {
-			pending.current.set(puzzle.dateKey, merged);
-			persist(merged);
+			current.current = merged;
+			setProgress(merged);
+			if (local) {
+				pending.current.set(puzzle.dateKey, merged);
+				persist(merged);
+			}
+			setSyncPending(Boolean(userId && local));
+			setLoadFailed(false);
+			setBonusGuessHashes(hashes);
 		}
-		setReady(true);
-	}, [initialProgress, persist, puzzle, userId]);
+		void load().catch((error: unknown) => {
+			if (cancelled) return;
+			console.error("[quadrat] Could not load progress", error);
+			setLoadFailed(true);
+		});
+		return () => {
+			cancelled = true;
+		};
+	}, [initialProgress, loadAttempt, persist, puzzle, userId]);
 
 	useEffect(() => {
-		if (!ready || !userId) return;
+		if (!bonusGuessHashes || !userId) return;
+		const hashes = bonusGuessHashes;
 		let cancelled = false;
 		let busy = false;
 		let again = false;
@@ -100,10 +132,13 @@ export function useQuadratProgress({
 					if (cancelled) return;
 					const synced = await syncQuadratProgress({ data: saved });
 					if (cancelled) return;
-					if (pending.current.get(dateKey) === saved)
-						pending.current.delete(dateKey);
+					const unchanged = pending.current.get(dateKey) === saved;
+					if (unchanged) pending.current.delete(dateKey);
 					if (dateKey === puzzle.dateKey) {
-						const merged = mergeQuadratProgress(synced, current.current);
+						const merged =
+							unchanged || synced.completedAt
+								? synced
+								: mergeQuadratProgress(synced, current.current, hashes);
 						current.current = merged;
 						setProgress(merged);
 						persist(merged);
@@ -134,7 +169,7 @@ export function useQuadratProgress({
 			clearInterval(timer);
 			window.removeEventListener("online", flush);
 		};
-	}, [persist, puzzle.dateKey, ready, userId]);
+	}, [bonusGuessHashes, persist, puzzle.dateKey, userId]);
 
 	const dispatch = useCallback(
 		(event: QuadratEvent) => {
@@ -144,10 +179,12 @@ export function useQuadratProgress({
 			current.current = next;
 			setProgress(next);
 			persist(next);
-			if (!userId) return;
-			pending.current.set(puzzle.dateKey, next);
-			setSyncPending(true);
-			flushRef.current();
+			if (userId) {
+				pending.current.set(puzzle.dateKey, next);
+				setSyncPending(true);
+				flushRef.current();
+			}
+			return next;
 		},
 		[persist, puzzle, ready, userId],
 	);
@@ -168,5 +205,13 @@ export function useQuadratProgress({
 		ready,
 	});
 
-	return { progress, ready, dispatch, syncFailed, syncPending };
+	return {
+		progress,
+		ready,
+		dispatch,
+		loadFailed,
+		retryLoad,
+		syncFailed,
+		syncPending,
+	};
 }

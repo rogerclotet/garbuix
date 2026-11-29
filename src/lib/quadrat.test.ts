@@ -330,8 +330,40 @@ describe("Quadrat progress", () => {
 		const merged = mergeQuadratProgress(
 			{ ...base, clueWordIds: [0, 1], hintsUsed: 2 },
 			{ ...base, clueWordIds: [2, 3], hintsUsed: 2 },
+			new Set(),
 		);
 		expect(merged.clueWordIds).toEqual([0, 1, 2]);
 		expect(merged.hintsUsed).toBe(3);
+	});
+
+	it("earns another clue for each five distinct extras across merged saves", () => {
+		const base = createEmptyProgressState({
+			id: "quadrat:x",
+			initialShuffledLetters: [],
+		});
+		const extras = Array.from({ length: 10 }, (_, index) => `extra-${index}`);
+		const existing = {
+			...base,
+			guessHashes: extras.slice(0, 6),
+			clueWordIds: [0, 1, 2, 3],
+		};
+		const incoming = { ...base, clueWordIds: [4, 5], bonusWordsFound: 99 };
+		const bonusGuessHashes = new Set(extras);
+		const withNine = mergeQuadratProgress(
+			existing,
+			{ ...incoming, guessHashes: [...extras.slice(5, 9), "invalid"] },
+			bonusGuessHashes,
+		);
+		expect(withNine.bonusWordsFound).toBe(9);
+		expect(withNine.clueWordIds).toEqual([0, 1, 2, 3]);
+
+		const withTen = mergeQuadratProgress(
+			existing,
+			{ ...incoming, guessHashes: extras.slice(5) },
+			bonusGuessHashes,
+		);
+		expect(withTen.bonusWordsFound).toBe(10);
+		expect(withTen.clueWordIds).toEqual([0, 1, 2, 3, 4]);
+		expect(withTen.hintsUsed).toBe(5);
 	});
 });
