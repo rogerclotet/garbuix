@@ -9,7 +9,10 @@ import {
 	within,
 } from "@testing-library/react";
 import type { ReactNode } from "react";
+import { toast } from "sonner";
 import { afterEach, beforeAll, beforeEach, expect, it, vi } from "vitest";
+import { createGuessHash } from "@/lib/puzzle-crypto";
+import { createEmptyProgressState } from "@/lib/puzzle-progress";
 import {
 	connectionKey,
 	findWordPaths,
@@ -18,7 +21,11 @@ import {
 	getPathConnectionKeys,
 	getWordFromPath,
 } from "@/lib/quadrat-board";
-import { markQuadratTutorialSeen, readQuadratSaves } from "@/lib/quadrat-local";
+import {
+	markQuadratTutorialSeen,
+	readQuadratSaves,
+	writeQuadratSave,
+} from "@/lib/quadrat-local";
 import { getQuadratClues } from "@/lib/quadrat-server-fns";
 import type {
 	QuadratPuzzlePrivate,
@@ -285,21 +292,66 @@ it("keeps the word list beside the board on a desktop", async () => {
 	expect(screen.queryByRole("button", { name: /^Paraules/ })).toBeNull();
 });
 
-// The first traced path of a valid guess that is not one of the day's words.
-function findExtraWordPath(): { word: string; path: number[] } {
+function findExtraWordPath(index = 0): { word: string; path: number[] } {
+	const word = puzzle.validNormalizedGuesses[index];
+	if (!word) throw new Error(`Fixture has no extra word at index ${index}`);
 	const drawn = new Set(
 		puzzle.connections.map(({ cells: [left, right] }) =>
 			connectionKey(left, right),
 		),
 	);
-	for (const word of puzzle.validNormalizedGuesses) {
-		const path = findWordPaths(puzzle.letters, word).find((candidate) =>
-			getPathConnectionKeys(candidate).every((key) => drawn.has(key)),
-		);
-		if (path) return { word, path };
-	}
-	throw new Error("Fixture has no traceable extra word");
+	const path = findWordPaths(puzzle.letters, word).find((candidate) =>
+		getPathConnectionKeys(candidate).every((key) => drawn.has(key)),
+	);
+	if (!path) throw new Error(`Fixture has no traceable path for ${word}`);
+	return { word, path };
 }
+
+it("counts saved extras and unlocks a requestable hint on the fifth distinct word", async () => {
+	const clueWordIds = puzzle.wordSlots.slice(0, 3).map(({ id }) => id);
+	const guessHashes = await Promise.all(
+		puzzle.validNormalizedGuesses
+			.slice(0, 4)
+			.map((word) => createGuessHash(puzzle.id, word)),
+	);
+	writeQuadratSave(null, puzzle.dateKey, {
+		...createEmptyProgressState({ id: puzzle.id, initialShuffledLetters: [] }),
+		clueWordIds,
+		hintsUsed: clueWordIds.length,
+		guessHashes,
+		guessCount: guessHashes.length,
+	});
+	const rewardToast = vi.spyOn(toast, "success");
+	renderQuadrat();
+	const board = await screen.findByRole("group", { name: /Tauler de lletres/ });
+	const meter = screen.getByRole("progressbar", {
+		name: "Paraules vàlides de fora del joc",
+	});
+	expect(meter.getAttribute("aria-valuenow")).toBe("4");
+	expect(screen.getByRole("button", { name: "Pista (0)" })).toHaveProperty(
+		"disabled",
+		true,
+	);
+	expect(rewardToast).not.toHaveBeenCalled();
+
+	const fifth = findExtraWordPath(4);
+	drag(board, fifth.path);
+	const hint = await screen.findByRole("button", { name: "Pista (1)" });
+	expect(meter.getAttribute("aria-valuenow")).toBe("0");
+	expect(rewardToast).toHaveBeenCalledWith("Pista desbloquejada!", {
+		description: "Has trobat 5 paraules vàlides de fora del joc.",
+	});
+	expect(readQuadratSaves(null)[puzzle.dateKey]?.clueWordIds).toEqual(
+		clueWordIds,
+	);
+
+	drag(board, fifth.path);
+	await waitFor(() => expect(hint).toHaveProperty("disabled", false));
+	expect(rewardToast).toHaveBeenCalledTimes(1);
+	fireEvent.click(hint);
+	await screen.findByRole("button", { name: "Pista (0)" });
+	expect(readQuadratSaves(null)[puzzle.dateKey]?.hintsUsed).toBe(4);
+});
 
 it("lists the day's words and the extra ones under a finished board", async () => {
 	renderQuadrat();

@@ -10,7 +10,7 @@ import {
 } from "@/lib/clue-generator.server";
 import { HISTORY_LOOKBACK_DAYS } from "@/lib/crossword-generator";
 import { db } from "@/lib/db";
-import { createGuessHash, createUnlockToken } from "@/lib/puzzle-crypto";
+import { createUnlockToken } from "@/lib/puzzle-crypto";
 import {
 	addDaysToDateKey,
 	countDaysBetween,
@@ -31,8 +31,8 @@ import {
 } from "@/lib/quadrat-generator";
 import { quadratPuzzleId } from "@/lib/quadrat-local";
 import {
+	getQuadratBonusGuessHashes,
 	mergeQuadratProgress,
-	QUADRAT_CLUE_LIMIT,
 } from "@/lib/quadrat-progress";
 import { buildQuadratSnapshots } from "@/lib/quadrat-snapshot";
 import type { QuadratPuzzlePublic } from "@/lib/quadrat-types";
@@ -325,20 +325,13 @@ export async function saveQuadratProgress(
 		guessedWordIds.push(slot.id);
 	}
 	const slotIds = new Set(puzzle.wordSlots.map((slot) => slot.id));
-	const clueWordIds = [...new Set(incoming.clueWordIds)]
-		.filter((id) => slotIds.has(id))
-		.slice(0, QUADRAT_CLUE_LIMIT);
-	const guessHashes = [...new Set(incoming.guessHashes)];
+	const clueWordIds = incoming.clueWordIds.filter((id) => slotIds.has(id));
+	const bonusGuessHashes = await getQuadratBonusGuessHashes(puzzle);
 	const sanitized: PuzzleProgressState = {
 		...incoming,
 		guessedWordIds,
 		revealedWordTokens: tokens,
-		hintedCells: [],
 		clueWordIds,
-		hintsUsed: clueWordIds.length,
-		guessHashes,
-		guessCount: guessHashes.length,
-		bonusWordsFound: 0,
 		shuffledLetters: [],
 		completedAt: null,
 	};
@@ -357,20 +350,11 @@ export async function saveQuadratProgress(
 		const merged = mergeQuadratProgress(
 			existing?.progressJson ?? null,
 			sanitized,
-		);
-		const bonusHashes = new Set(
-			await Promise.all(
-				puzzle.validNormalizedGuesses.map((word) =>
-					createGuessHash(puzzle.id, word),
-				),
-			),
+			bonusGuessHashes,
 		);
 		const now = new Date().toISOString();
 		const progress: PuzzleProgressState = {
 			...merged,
-			bonusWordsFound: merged.guessHashes.filter((hash) =>
-				bonusHashes.has(hash),
-			).length,
 			completedAt:
 				merged.guessedWordIds.length === puzzle.wordSlots.length
 					? (existing?.progressJson.completedAt ?? now)

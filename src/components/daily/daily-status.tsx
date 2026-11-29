@@ -47,12 +47,6 @@ export function DailyStatus({
 			</div>
 		);
 
-	// Bottom meter fills 0→WORDS_PER_BONUS_CLUE toward the next bonus
-	// clue and resets each time one is earned; the label keeps the total.
-	const bonusCount = progress.bonusWordsFound;
-	const bonusInCycle = bonusCount % WORDS_PER_BONUS_CLUE;
-	const bonusPercent = (bonusInCycle / WORDS_PER_BONUS_CLUE) * 100;
-	const wordsToNextClue = WORDS_PER_BONUS_CLUE - bonusInCycle;
 	return (
 		<div className="flex flex-col overflow-hidden rounded-lg">
 			<DailyWordsMeter
@@ -60,31 +54,49 @@ export function DailyStatus({
 				totalWords={totalWords}
 				guessCount={progress.guessCount}
 			/>
+			<ExtraWordsMeter
+				bonusCount={progress.bonusWordsFound}
+				reward="una lletra"
+			/>
+		</div>
+	);
+}
+
+export function ExtraWordsMeter({
+	bonusCount,
+	reward,
+}: {
+	bonusCount: number;
+	reward: "una lletra" | "una pista";
+}) {
+	const bonusInCycle = bonusCount % WORDS_PER_BONUS_CLUE;
+	const bonusPercent = (bonusInCycle / WORDS_PER_BONUS_CLUE) * 100;
+	const wordsToNextClue = WORDS_PER_BONUS_CLUE - bonusInCycle;
+	return (
+		<div
+			className="relative h-6 overflow-hidden bg-blue-500/10 dark:bg-blue-400/10"
+			role="progressbar"
+			aria-valuenow={bonusInCycle}
+			aria-valuemin={0}
+			aria-valuemax={WORDS_PER_BONUS_CLUE}
+			aria-label="Paraules vàlides de fora del joc"
+		>
 			<div
-				className="relative h-6 overflow-hidden bg-blue-500/10 dark:bg-blue-400/10"
-				role="progressbar"
-				aria-valuenow={bonusInCycle}
-				aria-valuemin={0}
-				aria-valuemax={WORDS_PER_BONUS_CLUE}
-				aria-label="Paraules vàlides de fora del joc"
-			>
-				<div
-					className="absolute inset-y-0 left-0 bg-blue-500/25 transition-[width] duration-500 ease-out"
-					style={{ width: `${bonusPercent}%` }}
-				/>
-				<div className="relative flex h-full items-center justify-between gap-2 px-2.5 text-[11px] font-semibold font-ui">
-					<span className="flex items-baseline gap-1">
-						<span className="tabular-nums text-xs text-blue-700 dark:text-blue-300">
-							{bonusCount}
-						</span>
-						<span className="ml-1 hidden text-blue-700/70 dark:text-blue-300/70 sm:inline">
-							paraules extra
-						</span>
+				className="absolute inset-y-0 left-0 bg-blue-500/25 transition-[width] duration-500 ease-out"
+				style={{ width: `${bonusPercent}%` }}
+			/>
+			<div className="relative flex h-full items-center justify-between gap-2 px-2.5 text-[11px] font-semibold font-ui">
+				<span className="flex items-baseline gap-1">
+					<span className="tabular-nums text-xs text-blue-700 dark:text-blue-300">
+						{bonusCount}
 					</span>
-					<span className="tabular-nums text-blue-700/70 dark:text-blue-300/70">
-						{wordsToNextClue} per a una lletra
+					<span className="ml-1 hidden text-blue-700/70 dark:text-blue-300/70 sm:inline">
+						paraules extra
 					</span>
-				</div>
+				</span>
+				<span className="tabular-nums text-blue-700/70 dark:text-blue-300/70">
+					{wordsToNextClue} per a {reward}
+				</span>
 			</div>
 		</div>
 	);

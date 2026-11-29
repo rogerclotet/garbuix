@@ -1,5 +1,6 @@
 import { useEffect, useState } from "react";
 import { HistoryView } from "@/components/history/history";
+import { mergeProgressStates } from "@/lib/puzzle-progress";
 import { calculateHistoryStats } from "@/lib/puzzle-streaks";
 import {
 	HISTORY_PAGE_SIZE,
@@ -10,7 +11,6 @@ import {
 	readQuadratSaves,
 	writeQuadratSave,
 } from "@/lib/quadrat-local";
-import { mergeQuadratProgress } from "@/lib/quadrat-progress";
 import {
 	getQuadratHistoryData,
 	syncQuadratProgress,
@@ -47,7 +47,7 @@ export function QuadratHistory({ data }: { data: QuadratHistoryData }) {
 			))
 				pending.set(
 					date,
-					mergeQuadratProgress(pending.get(date) ?? null, progress),
+					mergeProgressStates(pending.get(date) ?? null, progress),
 				);
 			for (const [date, progress] of pending) {
 				if (cancelled) return;

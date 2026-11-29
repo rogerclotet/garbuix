@@ -854,13 +854,17 @@ describe.skipIf(!process.env.TEST_DATABASE_URL)(
 			}
 		});
 
-		it("counts Quadrat extras from the current dictionary on boards saved with an older one", async () => {
+		it("earns Quadrat clues across syncs from the current dictionary", async () => {
 			const fixture = await createFixture();
 			const quadrat = await ensureQuadratPuzzle("2026-03-12");
 			try {
 				const puzzle = quadrat.publicSnapshotJson;
-				const [extra] = puzzle.validNormalizedGuesses;
-				if (!extra) throw new Error("Missing test extra");
+				const bonusHashes = await Promise.all(
+					puzzle.validNormalizedGuesses
+						.slice(0, 5)
+						.map((word) => createGuessHash(puzzle.id, word)),
+				);
+				const ids = puzzle.wordSlots.map(({ id }) => id);
 				await db
 					.update(quadratPuzzles)
 					.set({
@@ -868,14 +872,27 @@ describe.skipIf(!process.env.TEST_DATABASE_URL)(
 					})
 					.where(eq(quadratPuzzles.id, quadrat.id));
 
-				const saved = await saveQuadratProgress(fixture.id, {
-					...createEmptyProgressState({
-						id: puzzle.id,
-						initialShuffledLetters: [],
-					}),
-					guessHashes: [await createGuessHash(puzzle.id, extra)],
+				const empty = createEmptyProgressState({
+					id: puzzle.id,
+					initialShuffledLetters: [],
 				});
-				expect(saved.bonusWordsFound).toBe(1);
+				const first = await saveQuadratProgress(fixture.id, {
+					...empty,
+					guessHashes: bonusHashes.slice(0, 4),
+					clueWordIds: ids.slice(0, 4),
+					bonusWordsFound: 999,
+				});
+				expect(first.bonusWordsFound).toBe(4);
+				expect(first.clueWordIds).toEqual(ids.slice(0, 3));
+
+				const saved = await saveQuadratProgress(fixture.id, {
+					...empty,
+					guessHashes: [...bonusHashes.slice(3), "invalid"],
+					clueWordIds: ids.slice(3, 5),
+				});
+				expect(saved.bonusWordsFound).toBe(5);
+				expect(saved.clueWordIds).toEqual(ids.slice(0, 4));
+				expect(saved.hintsUsed).toBe(4);
 			} finally {
 				await db
 					.delete(quadratPuzzles)
