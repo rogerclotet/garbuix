@@ -638,21 +638,27 @@ The generated `/version.json` manifest also contains a separate hash of the
 service worker and its precached assets. Only changes to those files trigger
 the service-worker update prompt; ordinary app releases do not.
 
-### Database integration tests
+### Integration tests
 
-`pnpm test` runs the unit and component suites. To also run the PostgreSQL
-persistence tests, point `TEST_DATABASE_URL` at a disposable test database:
+`pnpm test` runs the unit and component suites without service configuration.
+To run the full suite, start disposable PostgreSQL and Redis instances and set
+both test URLs:
 
 ```bash
-docker run --rm --name garbuix-test-db -e POSTGRES_USER=test -e POSTGRES_PASSWORD=test -e POSTGRES_DB=garbuix_test -p 127.0.0.1:55432:5432 postgres:17-alpine
-# In another terminal:
-TEST_DATABASE_URL=postgres://test:test@127.0.0.1:55432/garbuix_test pnpm test
+docker run -d --rm --name garbuix-test-db -e POSTGRES_USER=test -e POSTGRES_PASSWORD=test -e POSTGRES_DB=garbuix_test -p 127.0.0.1:55432:5432 postgres:17-alpine
+docker run -d --rm --name garbuix-test-redis -p 127.0.0.1:56379:6379 redis:7-alpine
+
+TEST_DATABASE_URL=postgres://test:test@127.0.0.1:55432/garbuix_test \
+TEST_REDIS_URL=redis://127.0.0.1:56379 \
+pnpm test
+
+docker stop garbuix-test-db garbuix-test-redis
 ```
 
-The integration suite applies the repository's migrations and removes its test
-records afterward. It never uses `DATABASE_URL` as a fallback. Without
-`TEST_DATABASE_URL`, those tests are skipped. CI supplies a PostgreSQL service
-and runs them with the rest of the suite.
+`TEST_DATABASE_URL` enables the persistence and service-backed readiness tests.
+The persistence suite applies the repository's migrations to that database and
+removes its test records afterward. The readiness test for concurrent probes
+requires `TEST_REDIS_URL`. CI supplies both services and runs the full suite.
 
 ### Adding New UI Components
 
