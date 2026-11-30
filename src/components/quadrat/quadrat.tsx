@@ -303,12 +303,14 @@ function QuadratGame({
 							"min-h-0 overflow-y-auto lg:col-start-2 lg:row-start-2",
 						)
 					: null}
-				<div className="flex min-h-0 flex-1 flex-col items-center gap-6 lg:col-start-1 lg:row-start-2 lg:justify-center lg:gap-8">
+				<div className="flex min-h-0 flex-1 flex-col items-center gap-6 lg:col-start-1 lg:row-start-2 lg:[container-type:size]">
 					{/* On a phone the panel and the board fill whatever the column leaves
 					    above the buttons: the board as wide as the screen allows and no
 					    taller than the room under the panel. The side padding keeps a drag
 					    that starts near the edge away from the system back gesture. */}
-					<div className="flex min-h-0 w-full flex-1 flex-col items-center justify-center gap-6 px-4 [container-type:size] lg:flex-none lg:gap-8 lg:px-0 lg:[container-type:normal]">
+					{/* The desktop height budget reserves room for the guess line, the
+					    hint button, and the two gaps above and below the board. */}
+					<div className="flex min-h-0 w-full flex-1 flex-col items-center justify-center gap-6 px-4 [container-type:size] lg:max-w-[clamp(12rem,calc(100cqh-9.5rem),24rem)] lg:flex-none lg:gap-10 lg:px-0 lg:[container-type:normal]">
 						{displayComplete ? null : (
 							<PuzzleGuessDisplay
 								currentGuess={getWordFromPath(
@@ -319,7 +321,7 @@ function QuadratGame({
 								quadrat
 							/>
 						)}
-						<div className="w-[min(100cqw,calc(100cqh-4.5rem),28rem)] lg:w-full lg:max-w-[min(24rem,48svh)]">
+						<div className="w-[min(100cqw,calc(100cqh-4.5rem),28rem)] lg:w-full">
 							<QuadratBoard
 								letters={puzzle.letters}
 								connections={puzzle.connections}
