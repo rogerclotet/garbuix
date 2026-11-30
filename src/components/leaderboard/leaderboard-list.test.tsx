@@ -29,22 +29,15 @@ function visibleRanks(): string[] {
 afterEach(cleanup);
 
 describe("LeaderboardList", () => {
-	it("shows every row without a collapsed count", () => {
-		render(<LeaderboardList entries={buildEntries(12)} />);
-
-		expect(screen.getAllByRole("listitem")).toHaveLength(12);
-		expect(screen.queryByRole("button")).toBeNull();
-	});
-
-	it("shows every row when they fit in the collapsed count", () => {
-		render(<LeaderboardList entries={buildEntries(10)} collapsedCount={10} />);
+	it("shows every row when they fit in the top ten", () => {
+		render(<LeaderboardList entries={buildEntries(10)} />);
 
 		expect(screen.getAllByRole("listitem")).toHaveLength(10);
 		expect(screen.queryByRole("button")).toBeNull();
 	});
 
 	it("shows the top rows until the reader expands the list", () => {
-		render(<LeaderboardList entries={buildEntries(12)} collapsedCount={10} />);
+		render(<LeaderboardList entries={buildEntries(12)} />);
 
 		expect(visibleRanks()).toEqual([
 			"1",
@@ -59,18 +52,22 @@ describe("LeaderboardList", () => {
 			"10",
 		]);
 
-		fireEvent.click(screen.getByRole("button", { name: "Mostra'n més" }));
+		fireEvent.click(
+			screen.getByRole("button", { name: "Mostra tots els resultats" }),
+		);
 
 		expect(screen.getAllByRole("listitem")).toHaveLength(12);
-		expect(screen.queryByRole("button")).toBeNull();
+		fireEvent.click(
+			screen.getByRole("button", { name: "Mostra menys resultats" }),
+		);
+		expect(screen.getAllByRole("listitem")).toHaveLength(10);
 	});
 
-	it("keeps the reader's own row in the last slot when they rank below the cut", () => {
+	it("shows the reader and their neighbors after a gap in the ranks", () => {
 		render(
 			<LeaderboardList
 				entries={buildEntries(30)}
 				localParticipantId="user:23"
-				collapsedCount={10}
 			/>,
 		);
 
@@ -84,11 +81,23 @@ describe("LeaderboardList", () => {
 			"7",
 			"8",
 			"9",
+			"10",
+			"21",
+			"22",
 			"23",
+			"24",
+			"25",
 		]);
-		const ownRow = screen.getAllByRole("listitem").at(-1);
-		expect(ownRow?.getAttribute("aria-current")).toBe("true");
-		expect(ownRow?.textContent).toContain("Jugador 23");
+		expect(
+			screen.getByRole("listitem", { current: true }).textContent,
+		).toContain("Jugador 23");
+		expect(screen.getByText("10 resultats omesos")).toBeTruthy();
+
+		fireEvent.click(
+			screen.getByRole("button", { name: "Mostra tots els resultats" }),
+		);
+		expect(screen.getAllByRole("listitem")).toHaveLength(30);
+		expect(screen.queryByText("10 resultats omesos")).toBeNull();
 	});
 
 	it("leaves the top rows alone when the reader is already in them", () => {
@@ -96,7 +105,6 @@ describe("LeaderboardList", () => {
 			<LeaderboardList
 				entries={buildEntries(30)}
 				localParticipantId="user:4"
-				collapsedCount={10}
 			/>,
 		);
 
@@ -112,5 +120,40 @@ describe("LeaderboardList", () => {
 			"9",
 			"10",
 		]);
+	});
+
+	it.each([
+		{ rank: 10, lastVisibleRank: 12 },
+		{ rank: 12, lastVisibleRank: 14 },
+		{ rank: 13, lastVisibleRank: 15 },
+	])(
+		"joins nearby ranks to the top ten for rank $rank",
+		({ rank, lastVisibleRank }) => {
+			render(
+				<LeaderboardList
+					entries={buildEntries(30)}
+					localParticipantId={`user:${rank}`}
+				/>,
+			);
+
+			expect(visibleRanks()).toEqual(
+				Array.from({ length: lastVisibleRank }, (_, index) =>
+					String(index + 1),
+				),
+			);
+			expect(screen.queryByText(/om[eè]s/)).toBeNull();
+		},
+	);
+
+	it("shows only available neighbors at the bottom and hides the button if all ranks fit", () => {
+		render(
+			<LeaderboardList
+				entries={buildEntries(13)}
+				localParticipantId="user:13"
+			/>,
+		);
+
+		expect(visibleRanks()).toHaveLength(13);
+		expect(screen.queryByRole("button")).toBeNull();
 	});
 });

@@ -32,6 +32,7 @@ export function LeaderboardRow({
 	const completed = entry.completedAt != null;
 	return (
 		<li
+			value={rank}
 			className={cn(
 				"flex items-center gap-3 rounded-md border border-transparent py-2 pr-3 pl-2",
 				highlighted && "border-border bg-muted/60 text-foreground",

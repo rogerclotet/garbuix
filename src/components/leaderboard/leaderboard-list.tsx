@@ -1,4 +1,4 @@
-import { type ReactNode, useState } from "react";
+import { Fragment, type ReactNode, useId, useState } from "react";
 import { LeaderboardRow } from "@/components/leaderboard/leaderboard-row";
 import { Button } from "@/components/ui/button";
 import type {
@@ -10,43 +10,22 @@ type LeaderboardListProps = {
 	entries: LeaderboardEntry[];
 	localParticipantId?: string | null;
 	emptyMessage?: string;
-	// Rows shown until the reader asks for the rest. Omit to show every row.
-	collapsedCount?: number;
 	selfHidden?: HiddenLeaderboardEntry;
 	renderAction?: (entry: LeaderboardEntry) => ReactNode;
 };
 
-type RankedEntry = {
-	rank: number;
-	entry: LeaderboardEntry;
-};
-
-// Keeps the reader on the collapsed board: when they rank below the cut, their
-// row takes the last slot so they still see where they placed.
-function pickCollapsedRows(
-	ranked: RankedEntry[],
-	collapsedCount: number,
-	localParticipantId: string | null,
-): RankedEntry[] {
-	const top = ranked.slice(0, collapsedCount);
-	const local = ranked.find(
-		({ entry }) => entry.participantId === localParticipantId,
-	);
-	if (!local || local.rank <= collapsedCount) {
-		return top;
-	}
-	return [...top.slice(0, collapsedCount - 1), local];
-}
+const TOP_COUNT = 10;
+const NEIGHBOR_COUNT = 2;
 
 export function LeaderboardList({
 	entries,
 	localParticipantId = null,
 	emptyMessage = "Encara no hi ha jugadors al rànquing.",
-	collapsedCount,
 	selfHidden,
 	renderAction,
 }: LeaderboardListProps) {
 	const [expanded, setExpanded] = useState(false);
+	const listId = useId();
 
 	if (entries.length === 0 && !selfHidden) {
 		return (
@@ -57,33 +36,54 @@ export function LeaderboardList({
 	}
 
 	const ranked = entries.map((entry, index) => ({ rank: index + 1, entry }));
-	const collapsible = collapsedCount != null && entries.length > collapsedCount;
-	const rows =
-		collapsible && !expanded
-			? pickCollapsedRows(ranked, collapsedCount, localParticipantId)
-			: ranked;
+	const localRank = ranked.find(
+		({ entry }) => entry.participantId === localParticipantId,
+	)?.rank;
+	const compactRows = ranked.filter(
+		({ rank }) =>
+			rank <= TOP_COUNT ||
+			(localRank != null && Math.abs(rank - localRank) <= NEIGHBOR_COUNT),
+	);
+	const rows = expanded ? ranked : compactRows;
 
 	return (
 		<div className="flex flex-col gap-3">
-			<ol className="flex flex-col gap-1">
-				{rows.map(({ rank, entry }) => (
-					<LeaderboardRow
-						key={entry.participantId}
-						rank={rank}
-						entry={entry}
-						highlighted={entry.participantId === localParticipantId}
-						action={renderAction?.(entry)}
-					/>
-				))}
+			<ol id={listId} className="flex flex-col gap-1">
+				{rows.map(({ rank, entry }, index) => {
+					const skipped = rank - (rows[index - 1]?.rank ?? 0) - 1;
+					return (
+						<Fragment key={entry.participantId}>
+							{skipped > 0 ? (
+								<li
+									role="presentation"
+									className="flex items-center gap-3 px-3 py-1 text-muted-foreground text-xs before:flex-1 before:border-t before:border-dashed before:border-border after:flex-1 after:border-t after:border-dashed after:border-border"
+								>
+									{skipped === 1
+										? "1 resultat omès"
+										: `${skipped} resultats omesos`}
+								</li>
+							) : null}
+							<LeaderboardRow
+								rank={rank}
+								entry={entry}
+								highlighted={rank === localRank}
+								action={renderAction?.(entry)}
+							/>
+						</Fragment>
+					);
+				})}
 			</ol>
-			{collapsible && !expanded ? (
+			{compactRows.length < ranked.length ? (
 				<div className="flex justify-center">
 					<Button
+						type="button"
 						variant="ghost"
 						className="rounded-none text-muted-foreground"
-						onClick={() => setExpanded(true)}
+						aria-controls={listId}
+						aria-expanded={expanded}
+						onClick={() => setExpanded((current) => !current)}
 					>
-						Mostra'n més
+						{expanded ? "Mostra menys resultats" : "Mostra tots els resultats"}
 					</Button>
 				</div>
 			) : null}
