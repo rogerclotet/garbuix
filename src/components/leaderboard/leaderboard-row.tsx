@@ -19,7 +19,7 @@ type LeaderboardRowProps = {
 	entry: LeaderboardEntry;
 	highlighted?: boolean;
 	hiddenReason?: LeaderboardHiddenReason;
-	action?: ReactNode;
+	renderAvatar?: (avatar: ReactNode) => ReactNode;
 };
 
 export function LeaderboardRow({
@@ -27,9 +27,24 @@ export function LeaderboardRow({
 	entry,
 	highlighted = false,
 	hiddenReason,
-	action,
+	renderAvatar,
 }: LeaderboardRowProps) {
 	const completed = entry.completedAt != null;
+	const avatar = (
+		<Avatar className="size-8 shrink-0 border border-border">
+			{entry.image ? (
+				<AvatarImage
+					src={entry.image}
+					alt={entry.name}
+					referrerPolicy="no-referrer"
+				/>
+			) : (
+				<AvatarFallback className="bg-muted text-muted-foreground text-xs">
+					{initialsFromName(entry.name)}
+				</AvatarFallback>
+			)}
+		</Avatar>
+	);
 	return (
 		<li
 			value={rank}
@@ -45,19 +60,7 @@ export function LeaderboardRow({
 			>
 				{rank ?? "–"}
 			</span>
-			<Avatar className="size-8 shrink-0 border border-border">
-				{entry.image ? (
-					<AvatarImage
-						src={entry.image}
-						alt={entry.name}
-						referrerPolicy="no-referrer"
-					/>
-				) : (
-					<AvatarFallback className="bg-muted text-muted-foreground text-xs">
-						{initialsFromName(entry.name)}
-					</AvatarFallback>
-				)}
-			</Avatar>
+			{renderAvatar ? renderAvatar(avatar) : avatar}
 			<div className="flex min-w-0 flex-1 flex-col gap-0.5">
 				<div className="flex min-w-0 items-baseline justify-between gap-2">
 					<span className="min-w-0 truncate text-sm font-medium">
@@ -81,7 +84,6 @@ export function LeaderboardRow({
 				</div>
 				{hiddenReason ? <VisibilityBadge reason={hiddenReason} /> : null}
 			</div>
-			{action}
 		</li>
 	);
 }
