@@ -22,6 +22,8 @@ const WELCOME_POSTPONED_DATE_KEY = "garbuix-welcome-postponed-date-v1";
 const QUADRAT_ANNOUNCEMENT_SEEN_KEY = "garbuix-quadrat-announcement-seen-v1";
 const WORD_RULES_ANNOUNCEMENT_SEEN_KEY =
 	"garbuix-word-rules-announcement-seen-v1";
+const LEADERBOARD_MODERATION_SEEN_KEY =
+	"garbuix-leaderboard-moderation-seen-v1";
 // Re-show the welcome dialog to anonymous users periodically so they keep
 // getting nudged to sign in. We store the last-shown timestamp and only
 // suppress the dialog within this cooldown window.
@@ -257,6 +259,14 @@ export function hasSeenQuadratAnnouncement(): boolean {
 
 export function markQuadratAnnouncementSeen(): void {
 	markAnnouncementSeen(QUADRAT_ANNOUNCEMENT_SEEN_KEY);
+}
+
+export function hasSeenLeaderboardModeration(): boolean {
+	return hasSeenAnnouncement(LEADERBOARD_MODERATION_SEEN_KEY);
+}
+
+export function markLeaderboardModerationSeen(): void {
+	markAnnouncementSeen(LEADERBOARD_MODERATION_SEEN_KEY);
 }
 
 export function hasSeenWordRulesAnnouncement(): boolean {

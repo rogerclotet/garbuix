@@ -25,6 +25,36 @@ import type { SyllablePuzzlePublic } from "@/lib/syllable-types";
 
 type StoredPuzzleEventPayload = Record<string, unknown>;
 
+export const leaderboardMarks = pgTable(
+	"leaderboard_marks",
+	{
+		id: text("id").primaryKey(),
+		participantId: text("participant_id").notNull(),
+		dateKey: date("date_key").notNull(),
+		name: text("name").notNull(),
+		markedBy: text("marked_by").notNull(),
+		markedAt: timestamp("marked_at", { withTimezone: true })
+			.defaultNow()
+			.notNull(),
+		clearedAt: timestamp("cleared_at", { withTimezone: true }),
+	},
+	(table) => [
+		uniqueIndex("leaderboard_marks_active_date_idx")
+			.on(table.participantId, table.dateKey)
+			.where(sql`${table.clearedAt} is null`),
+	],
+);
+
+// A guest identity joins an account when moderated leaderboard progress is
+// imported. Future marks and an eventual reinstatement then apply to both.
+export const leaderboardModeratedGuests = pgTable(
+	"leaderboard_moderated_guests",
+	{
+		guestParticipantId: text("guest_participant_id").primaryKey(),
+		userParticipantId: text("user_participant_id").notNull(),
+	},
+);
+
 // Separate tables keep Mini out of regular history, imports and leaderboards.
 export const miniPuzzles = pgTable("mini_puzzles", {
 	id: text("id").primaryKey(),

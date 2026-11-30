@@ -1,14 +1,22 @@
 import { captureException } from "@sentry/tanstackstart-react";
 import {
+	carryGuestLeaderboardModeration,
+	getLeaderboardModeration,
+	listLeaderboardBans,
+	publishIfLeaderboardVisible,
+} from "@/lib/leaderboard-moderation.server";
+import {
 	anonParticipantId,
 	type LeaderboardEntry,
 	type LeaderboardEvent,
 	type LeaderboardEventDelta,
 	type LeaderboardParticipantKind,
 	type LeaderboardSnapshot,
+	type LeaderboardViewer,
 	sortLeaderboardEntries,
 	userParticipantId,
 } from "@/lib/leaderboard-types";
+import { getTodayDateKey, getYesterdayDateKey } from "@/lib/puzzle-dates";
 import { getRedis, isRedisConfigured } from "@/lib/redis.server";
 
 export { anonParticipantId, userParticipantId };
@@ -95,7 +103,40 @@ function metaKey(dateKey: string, participantId: string): string {
 }
 
 function channel(dateKey: string): string {
-	return `lb:${dateKey}:events`;
+	// The previous release still publishes unscreened score events while it drains.
+	return `lb:${dateKey}:public-events`;
+}
+
+async function publishLeaderboardUpdate(event: LeaderboardEvent) {
+	const redis = getRedis();
+	if (!redis) return;
+	try {
+		await publishIfLeaderboardVisible(
+			event.entry.participantId,
+			event.dateKey,
+			() => redis.publish(channel(event.dateKey), JSON.stringify(event)),
+		);
+	} catch (error) {
+		captureException(error);
+		console.warn("[leaderboard] failed to publish event", error);
+	}
+}
+
+export async function refreshLeaderboards(dateKeys: string[] = []) {
+	const redis = getRedis();
+	if (!redis) return;
+	try {
+		await Promise.all(
+			Array.from(
+				new Set([getTodayDateKey(), getYesterdayDateKey(), ...dateKeys]),
+				(dateKey) =>
+					redis.publish(channel(dateKey), JSON.stringify({ type: "refresh" })),
+			),
+		);
+	} catch (error) {
+		captureException(error);
+		console.warn("[leaderboard] failed to publish refresh", error);
+	}
 }
 
 type RecordProgressInput = {
@@ -194,12 +235,7 @@ export async function recordProgress(
 		entry,
 		delta,
 	};
-	try {
-		await redis.publish(channel(input.dateKey), JSON.stringify(event));
-	} catch (error) {
-		captureException(error);
-		console.warn("[leaderboard] failed to publish event", error);
-	}
+	await publishLeaderboardUpdate(event);
 
 	return { recorded: true, entry, delta };
 }
@@ -259,12 +295,7 @@ export async function updateLeaderboardProfile(input: {
 		entry: updatedEntry,
 		delta: { wordsAdded: 0, justCompleted: false },
 	};
-	try {
-		await redis.publish(channel(input.dateKey), JSON.stringify(event));
-	} catch (error) {
-		captureException(error);
-		console.warn("[leaderboard] profile publish failed", error);
-	}
+	await publishLeaderboardUpdate(event);
 
 	return true;
 }
@@ -303,7 +334,7 @@ function parseMeta(
 	};
 }
 
-export async function getLeaderboard(
+async function getRawLeaderboard(
 	dateKey: string,
 ): Promise<LeaderboardSnapshot> {
 	if (!isRedisConfigured()) {
@@ -359,6 +390,88 @@ export async function getLeaderboard(
 	// client sort. Apply the shared canonical sort so the same board never
 	// reorders between the same-day and previous-day views.
 	return { dateKey, entries: sortLeaderboardEntries(entries) };
+}
+
+export async function findLeaderboardEntry(
+	dateKey: string,
+	participantId: string,
+) {
+	const hash = await getRedis()?.hgetall(metaKey(dateKey, participantId));
+	return parseMeta(participantId, hash ?? null);
+}
+
+export async function getLeaderboard(
+	dateKey: string,
+): Promise<LeaderboardSnapshot> {
+	const { entries } = await getRawLeaderboard(dateKey);
+	const states = await getLeaderboardModeration(
+		entries.map((entry) => entry.participantId),
+		dateKey,
+	);
+	return {
+		dateKey,
+		entries: entries.filter(
+			({ participantId }) => !states.get(participantId)?.reason,
+		),
+	};
+}
+
+export async function getLeaderboardViewer({
+	dateKey,
+	participantId,
+	isModerator,
+}: {
+	dateKey: string;
+	participantId: string | null;
+	isModerator: boolean;
+}): Promise<LeaderboardViewer> {
+	if (!isModerator) {
+		if (!participantId) return { self: null, moderator: null };
+		const state = (
+			await getLeaderboardModeration([participantId], dateKey)
+		).get(participantId);
+		return {
+			self: state?.reason
+				? {
+						reason: state.reason,
+						entry: await findLeaderboardEntry(dateKey, participantId),
+					}
+				: null,
+			moderator: null,
+		};
+	}
+
+	const { entries } = await getRawLeaderboard(dateKey);
+	const ids = entries.map((entry) => entry.participantId);
+	if (participantId) ids.push(participantId);
+	const [states, banned] = await Promise.all([
+		getLeaderboardModeration(ids, dateKey),
+		listLeaderboardBans(),
+	]);
+	const ownReason = participantId ? states.get(participantId)?.reason : null;
+	return {
+		self: ownReason
+			? {
+					reason: ownReason,
+					entry:
+						entries.find((entry) => entry.participantId === participantId) ??
+						null,
+				}
+			: null,
+		moderator: {
+			hidden: entries.flatMap((entry) => {
+				const reason = states.get(entry.participantId)?.reason;
+				return reason ? [{ entry, reason }] : [];
+			}),
+			strikes: Object.fromEntries(
+				ids.flatMap((id) => {
+					const state = states.get(id);
+					return state ? [[id, state.strikes]] : [];
+				}),
+			),
+			banned,
+		},
+	};
 }
 
 function writeLeaderboardEntry(
@@ -462,7 +575,16 @@ export async function mergeAnonLeaderboardEntry(options: {
 		writePipeline.del(fromMeta);
 		writePipeline.zrem(scoresKey(options.dateKey), fromId);
 		writeLeaderboardEntry(writePipeline, options.dateKey, mergedEntry);
-		await writePipeline.exec();
+		const carriedModeration = await carryGuestLeaderboardModeration(
+			fromId,
+			toId,
+			displayName,
+			() => writePipeline.exec(),
+		);
+		// A transfer of existing marks has to commit before the account's row
+		// can appear in Redis, because snapshots also check those marks.
+		if (carriedModeration) await writePipeline.exec();
+		await refreshLeaderboards([options.dateKey]);
 	} catch (error) {
 		captureException(error);
 		console.warn("[leaderboard] mergeAnonLeaderboardEntry failed", error);

@@ -1,30 +1,15 @@
 import { createFileRoute } from "@tanstack/react-router";
 import { Loader2 } from "lucide-react";
 import { useEffect } from "react";
-import { LeaderboardList } from "@/components/leaderboard/leaderboard-list";
+import { ModeratedLeaderboard } from "@/components/leaderboard/moderated-leaderboard";
+import { ModerationAnnouncementDialog } from "@/components/leaderboard/moderation-announcement-dialog";
 import { TriesHistogram } from "@/components/leaderboard/tries-histogram";
 import { PuzzleTitle } from "@/components/puzzle-title";
-import { getLeaderboardSnapshot } from "@/lib/leaderboard-server-fns";
 import { getTodayDateKey } from "@/lib/puzzle-dates";
 import { useLeaderboard } from "@/lib/use-leaderboard";
 
 export const Route = createFileRoute("/classificacio")({
-	loader: async () => {
-		const dateKey = getTodayDateKey();
-		const snapshot = await getLeaderboardSnapshot({ data: { dateKey } });
-		return { dateKey, snapshot };
-	},
-	// Always fetch a fresh snapshot when the page is opened: drop any cached
-	// match data on unmount and skip intent-preload caching so navigation can't
-	// show a stale leaderboard.
-	gcTime: 0,
-	preload: false,
-	// Show the loading state immediately while the fresh snapshot loads, and
-	// drop it as soon as the snapshot arrives. The router would otherwise keep
-	// the spinner up for its default 500 ms.
-	pendingMs: 0,
-	pendingMinMs: 0,
-	pendingComponent: LeaderboardPending,
+	loader: () => ({ dateKey: getTodayDateKey() }),
 	component: LeaderboardPage,
 });
 
@@ -38,8 +23,9 @@ function LeaderboardPending() {
 }
 
 function LeaderboardPage() {
-	const { dateKey, snapshot } = Route.useLoaderData();
+	const initial = Route.useLoaderData();
 	const live = useLeaderboard();
+	const dateKey = live.dateKey ?? initial.dateKey;
 
 	// Force the (long-lived, root-level) stream to reconnect when the page opens
 	// so a stale connection can't keep showing old values until a manual refresh.
@@ -48,10 +34,10 @@ function LeaderboardPage() {
 		refresh();
 	}, [refresh]);
 
-	const entries =
-		live.dateKey === dateKey && live.entries.length > 0
-			? live.entries
-			: snapshot.entries;
+	const { entries } = live;
+	const loading =
+		(live.status === "idle" || live.status === "connecting") &&
+		entries.length === 0;
 
 	// Only mark the reader's own bucket once they've finished today's puzzle.
 	const localEntry = entries.find(
@@ -65,16 +51,30 @@ function LeaderboardPage() {
 			<header>
 				<PuzzleTitle dateKey={dateKey} />
 			</header>
-			<TriesHistogram
+			{loading ? (
+				<LeaderboardPending />
+			) : (
+				<TriesHistogram
+					entries={entries}
+					highlightTries={localTries}
+					selfParticipantId={live.localParticipantId}
+				/>
+			)}
+			<ModeratedLeaderboard
+				dateKey={dateKey}
 				entries={entries}
-				highlightTries={localTries}
-				selfParticipantId={live.localParticipantId}
-			/>
-			<LeaderboardList
-				entries={entries}
-				localParticipantId={live.localParticipantId}
 				emptyMessage="Encara no hi ha cap jugador. Sigues el primer!"
+				showBans
+				showStandings={
+					!loading && (live.status === "open" || entries.length > 0)
+				}
 			/>
+			{live.status === "error" && entries.length === 0 ? (
+				<p role="status" className="text-center text-sm text-muted-foreground">
+					No s’ha pogut carregar la classificació.
+				</p>
+			) : null}
+			<ModerationAnnouncementDialog />
 		</div>
 	);
 }

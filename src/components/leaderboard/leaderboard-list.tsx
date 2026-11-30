@@ -1,7 +1,10 @@
-import { useState } from "react";
+import { type ReactNode, useState } from "react";
 import { LeaderboardRow } from "@/components/leaderboard/leaderboard-row";
 import { Button } from "@/components/ui/button";
-import type { LeaderboardEntry } from "@/lib/leaderboard-types";
+import type {
+	HiddenLeaderboardEntry,
+	LeaderboardEntry,
+} from "@/lib/leaderboard-types";
 
 type LeaderboardListProps = {
 	entries: LeaderboardEntry[];
@@ -9,6 +12,8 @@ type LeaderboardListProps = {
 	emptyMessage?: string;
 	// Rows shown until the reader asks for the rest. Omit to show every row.
 	collapsedCount?: number;
+	selfHidden?: HiddenLeaderboardEntry;
+	renderAction?: (entry: LeaderboardEntry) => ReactNode;
 };
 
 type RankedEntry = {
@@ -38,10 +43,12 @@ export function LeaderboardList({
 	localParticipantId = null,
 	emptyMessage = "Encara no hi ha jugadors al rànquing.",
 	collapsedCount,
+	selfHidden,
+	renderAction,
 }: LeaderboardListProps) {
 	const [expanded, setExpanded] = useState(false);
 
-	if (entries.length === 0) {
+	if (entries.length === 0 && !selfHidden) {
 		return (
 			<p className="rounded-md border border-dashed border-border px-4 py-6 text-center text-muted-foreground text-sm">
 				{emptyMessage}
@@ -65,6 +72,7 @@ export function LeaderboardList({
 						rank={rank}
 						entry={entry}
 						highlighted={entry.participantId === localParticipantId}
+						action={renderAction?.(entry)}
 					/>
 				))}
 			</ol>
@@ -78,6 +86,15 @@ export function LeaderboardList({
 						Mostra'n més
 					</Button>
 				</div>
+			) : null}
+			{selfHidden ? (
+				<ul aria-label="El teu resultat">
+					<LeaderboardRow
+						entry={selfHidden.entry}
+						hiddenReason={selfHidden.reason}
+						highlighted
+					/>
+				</ul>
 			) : null}
 		</div>
 	);

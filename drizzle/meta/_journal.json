@@ -99,6 +99,13 @@
       "when": 1792310454814,
       "tag": "0013_quadrat",
       "breakpoints": true
+    },
+    {
+      "idx": 14,
+      "version": "7",
+      "when": 1796044467624,
+      "tag": "0014_classic_leaderboard_moderation",
+      "breakpoints": true
     }
   ]
 }

@@ -12,6 +12,7 @@ import {
 import { Button } from "@/components/ui/button";
 import { formatMadridTime, getDateKeyForDate } from "@/lib/puzzle-dates";
 import { useLeaderboard } from "@/lib/use-leaderboard";
+import { useLeaderboardViewer } from "@/lib/use-leaderboard-viewer";
 import { WinGameRecommendations } from "./win-game-recommendations";
 
 type WinDialogProps = {
@@ -50,7 +51,8 @@ export function WinDialog({
 }: WinDialogProps) {
 	// Read here rather than in Daily: the leaderboard stream ticks on every
 	// player's progress, and the board above shouldn't re-render for it.
-	const { entries, localParticipantId } = useLeaderboard();
+	const { dateKey, entries, localParticipantId } = useLeaderboard();
+	const { viewer } = useLeaderboardViewer(open ? dateKey : null);
 	const completion = completedAt ? new Date(completedAt) : null;
 	const formattedTime = completion ? formatMadridTime(completion) : null;
 	const completionDay = completion ? getDateKeyForDate(completion) : null;
@@ -89,7 +91,7 @@ export function WinDialog({
 
 				<TriesHistogram
 					entries={entries}
-					highlightTries={guessCount}
+					highlightTries={viewer && !viewer.self ? guessCount : null}
 					selfParticipantId={localParticipantId}
 				/>
 

@@ -1,19 +1,33 @@
+import { type ReactNode, useState } from "react";
 import { Avatar, AvatarFallback, AvatarImage } from "@/components/ui/avatar";
-import type { LeaderboardEntry } from "@/lib/leaderboard-types";
+import { Badge } from "@/components/ui/badge";
+import {
+	Tooltip,
+	TooltipContent,
+	TooltipTrigger,
+} from "@/components/ui/tooltip";
+import type {
+	LeaderboardEntry,
+	LeaderboardHiddenReason,
+} from "@/lib/leaderboard-types";
 import { formatMadridTime } from "@/lib/puzzle-dates";
 import { initialsFromName } from "@/lib/user-profile";
 import { cn } from "@/lib/utils";
 
 type LeaderboardRowProps = {
-	rank: number;
+	rank?: number;
 	entry: LeaderboardEntry;
 	highlighted?: boolean;
+	hiddenReason?: LeaderboardHiddenReason;
+	action?: ReactNode;
 };
 
 export function LeaderboardRow({
 	rank,
 	entry,
 	highlighted = false,
+	hiddenReason,
+	action,
 }: LeaderboardRowProps) {
 	const completed = entry.completedAt != null;
 	return (
@@ -24,8 +38,11 @@ export function LeaderboardRow({
 			)}
 			aria-current={highlighted ? "true" : undefined}
 		>
-			<span className="w-6 shrink-0 text-right font-mono text-muted-foreground text-sm tabular-nums">
-				{rank}
+			<span
+				aria-hidden={rank == null || undefined}
+				className="w-6 shrink-0 text-right font-mono text-muted-foreground text-sm tabular-nums"
+			>
+				{rank ?? "–"}
 			</span>
 			<Avatar className="size-8 shrink-0 border border-border">
 				{entry.image ? (
@@ -61,7 +78,42 @@ export function LeaderboardRow({
 						{entry.tryCount} {entry.tryCount === 1 ? "intent" : "intents"}
 					</span>
 				</div>
+				{hiddenReason ? <VisibilityBadge reason={hiddenReason} /> : null}
 			</div>
+			{action}
 		</li>
+	);
+}
+
+function VisibilityBadge({ reason }: { reason: LeaderboardHiddenReason }) {
+	const [open, setOpen] = useState(false);
+	const banned = reason === "banned";
+	return (
+		<Tooltip open={open} onOpenChange={setOpen}>
+			<TooltipTrigger asChild>
+				<Badge
+					asChild
+					variant={banned ? "destructive" : "outline"}
+					className="mt-1"
+				>
+					<button
+						type="button"
+						onClick={(event) => {
+							// Radix closes on click by default. Toggle so the reason is
+							// reachable from a touch screen as well.
+							event.preventDefault();
+							setOpen((current) => !current);
+						}}
+					>
+						{banned ? "Fora de la classificació" : "Resultat ocult"}
+					</button>
+				</Badge>
+			</TooltipTrigger>
+			<TooltipContent sideOffset={6}>
+				{banned
+					? "Aquesta persona ha quedat fora de la classificació després que es marquessin resultats seus en tres dies diferents."
+					: "Aquest resultat s’ha amagat de la classificació d’aquest dia després d’una revisió manual."}
+			</TooltipContent>
+		</Tooltip>
 	);
 }
