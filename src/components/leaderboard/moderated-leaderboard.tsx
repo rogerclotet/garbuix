@@ -1,5 +1,4 @@
-import { Ellipsis } from "lucide-react";
-import { useState } from "react";
+import { type ReactNode, useState } from "react";
 import { toast } from "sonner";
 import { AdminDisplayNameHistory } from "@/components/leaderboard/display-name-history";
 import { LeaderboardList } from "@/components/leaderboard/leaderboard-list";
@@ -89,25 +88,26 @@ export function ModeratedLeaderboard({
 		}
 	}
 
-	function renderMenu(entry: LeaderboardEntry, kind: Action["kind"]) {
+	function renderModerationAvatar(
+		entry: LeaderboardEntry,
+		avatar: ReactNode,
+		kind: Action["kind"],
+	) {
 		const { participantId, name } = entry;
-		if (kind === "mark" && participantId === localParticipantId) return null;
+		if (kind === "mark" && participantId === localParticipantId) return avatar;
 		const strikes = moderator?.strikes[participantId] ?? 0;
 		const action = { kind, participantId, name };
 		return (
 			<DropdownMenu>
-				<DropdownMenuTrigger asChild>
-					<Button
-						type="button"
-						variant="ghost"
-						size="icon-sm"
+				<div className="relative shrink-0">
+					{avatar}
+					<DropdownMenuTrigger
 						aria-label={`Modera el resultat de ${name}`}
+						className="absolute inset-0 cursor-pointer rounded-full focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring disabled:cursor-default"
 						disabled={busy}
-					>
-						<Ellipsis aria-hidden />
-					</Button>
-				</DropdownMenuTrigger>
-				<DropdownMenuContent align="end">
+					/>
+				</div>
+				<DropdownMenuContent className="w-max">
 					<DropdownMenuLabel>
 						{strikes} {strikes === 1 ? "resultat marcat" : "resultats marcats"}
 					</DropdownMenuLabel>
@@ -145,8 +145,10 @@ export function ModeratedLeaderboard({
 					selfHidden={
 						self?.entry ? { entry: self.entry, reason: self.reason } : undefined
 					}
-					renderAction={
-						moderator ? (entry) => renderMenu(entry, "mark") : undefined
+					renderAvatar={
+						moderator
+							? (entry, avatar) => renderModerationAvatar(entry, avatar, "mark")
+							: undefined
 					}
 				/>
 			) : null}
@@ -162,10 +164,13 @@ export function ModeratedLeaderboard({
 								key={entry.participantId}
 								entry={entry}
 								hiddenReason={reason}
-								action={renderMenu(
-									entry,
-									reason === "banned" ? "unban" : "undo",
-								)}
+								renderAvatar={(avatar) =>
+									renderModerationAvatar(
+										entry,
+										avatar,
+										reason === "banned" ? "unban" : "undo",
+									)
+								}
 							/>
 						))}
 					</ul>

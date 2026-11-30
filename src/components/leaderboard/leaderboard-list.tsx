@@ -11,7 +11,7 @@ type LeaderboardListProps = {
 	localParticipantId?: string | null;
 	emptyMessage?: string;
 	selfHidden?: HiddenLeaderboardEntry;
-	renderAction?: (entry: LeaderboardEntry) => ReactNode;
+	renderAvatar?: (entry: LeaderboardEntry, avatar: ReactNode) => ReactNode;
 };
 
 const TOP_COUNT = 10;
@@ -22,7 +22,7 @@ export function LeaderboardList({
 	localParticipantId = null,
 	emptyMessage = "Encara no hi ha jugadors al rànquing.",
 	selfHidden,
-	renderAction,
+	renderAvatar,
 }: LeaderboardListProps) {
 	const [expanded, setExpanded] = useState(false);
 	const listId = useId();
@@ -67,7 +67,11 @@ export function LeaderboardList({
 								rank={rank}
 								entry={entry}
 								highlighted={rank === localRank}
-								action={renderAction?.(entry)}
+								renderAvatar={
+									renderAvatar
+										? (avatar) => renderAvatar(entry, avatar)
+										: undefined
+								}
 							/>
 						</Fragment>
 					);
