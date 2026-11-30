@@ -63,11 +63,17 @@ it.skipIf(!process.env.TEST_DATABASE_URL)(
 	},
 );
 
-it.skipIf(!process.env.TEST_DATABASE_URL || !process.env.TEST_REDIS_URL)(
+it.skipIf(!process.env.TEST_DATABASE_URL)(
 	"accepts real PostgreSQL and Redis, including concurrent probes",
 	async () => {
+		const redisUrl = process.env.TEST_REDIS_URL;
+		if (!redisUrl) {
+			throw new Error(
+				"Set TEST_REDIS_URL to run the readiness integration test. See README.md.",
+			);
+		}
 		env.DATABASE_URL = process.env.TEST_DATABASE_URL ?? "";
-		env.REDIS_URL = process.env.TEST_REDIS_URL;
+		env.REDIS_URL = redisUrl;
 		const responses = await Promise.all([
 			getReadinessResponse(),
 			getReadinessResponse(),
