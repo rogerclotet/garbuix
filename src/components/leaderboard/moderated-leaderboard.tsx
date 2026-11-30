@@ -1,6 +1,7 @@
 import { Ellipsis } from "lucide-react";
 import { useState } from "react";
 import { toast } from "sonner";
+import { AdminDisplayNameHistory } from "@/components/leaderboard/display-name-history";
 import { LeaderboardList } from "@/components/leaderboard/leaderboard-list";
 import { LeaderboardRow } from "@/components/leaderboard/leaderboard-row";
 import {
@@ -37,6 +38,7 @@ export function ModeratedLeaderboard({
 	emptyMessage,
 	collapsedCount,
 	showBans = false,
+	showNameHistory = false,
 	showStandings = true,
 }: {
 	dateKey: string;
@@ -44,6 +46,7 @@ export function ModeratedLeaderboard({
 	emptyMessage: string;
 	collapsedCount?: number;
 	showBans?: boolean;
+	showNameHistory?: boolean;
 	showStandings?: boolean;
 }) {
 	const { localParticipantId, refresh: refreshBoard } = useLeaderboard();
@@ -133,6 +136,9 @@ export function ModeratedLeaderboard({
 
 	return (
 		<div className="space-y-4">
+			{showNameHistory && moderator ? (
+				<AdminDisplayNameHistory participantId={localParticipantId} />
+			) : null}
 			{showStandings || self?.entry ? (
 				<LeaderboardList
 					entries={entries}

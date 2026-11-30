@@ -65,6 +65,7 @@ function LeaderboardPage() {
 				entries={entries}
 				emptyMessage="Encara no hi ha cap jugador. Sigues el primer!"
 				showBans
+				showNameHistory
 				showStandings={
 					!loading && (live.status === "open" || entries.length > 0)
 				}
