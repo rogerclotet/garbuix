@@ -128,6 +128,40 @@ describe("Redis SSE lifecycle", () => {
 		expect(sub.unsubscribe).toHaveBeenCalledWith("shared");
 	});
 
+	it("reconnects legacy viewers on refresh while opted-in viewers receive the event", async () => {
+		const refresh = '{"type":"refresh"}';
+		let entries = ["suspect"];
+		const options = {
+			event: "update" as const,
+			snapshot: async () => ({ entries }),
+			subscribeBeforeSnapshot: true,
+		};
+		const legacyOptions = { ...options, reconnectOnMessage: refresh };
+		const legacy = read(open(legacyOptions));
+		const current = read(open(options));
+		await settle();
+		expect(decoder.decode((await legacy.read()).value)).toContain('"suspect"');
+		await current.read();
+
+		sub.emit("message", "shared", '{"type":"update","entry":{}}');
+		expect(decoder.decode((await legacy.read()).value)).toContain('"entry"');
+		await current.read();
+
+		entries = [];
+		sub.emit("message", "shared", refresh);
+		expect(await legacy.read()).toEqual({ done: true, value: undefined });
+		expect(decoder.decode((await current.read()).value)).toBe(
+			`event: update\ndata: ${refresh}\n\n`,
+		);
+		expect(vi.getTimerCount()).toBe(1);
+		expect(sub.unsubscribe).not.toHaveBeenCalled();
+
+		const reconnected = read(open(legacyOptions));
+		expect(decoder.decode((await reconnected.read()).value)).toBe(
+			'event: snapshot\ndata: {"entries":[]}\n\n',
+		);
+	});
+
 	it("does not create subscriptions or heartbeats after cancellation during the snapshot", async () => {
 		const gate = deferred();
 		const stream = open({ snapshot: () => gate.promise });

@@ -15,6 +15,7 @@ import {
 	findLeaderboardEntry,
 	getLeaderboard,
 	getLeaderboardViewer,
+	LEADERBOARD_REFRESH_MESSAGE,
 	leaderboardChannel,
 	recordProgress,
 	refreshLeaderboards,
@@ -22,6 +23,7 @@ import {
 	userParticipantId,
 } from "@/lib/leaderboard.server";
 import { moderateLeaderboardParticipant } from "@/lib/leaderboard-moderation.server";
+import { LEADERBOARD_REFRESH_PARAM } from "@/lib/leaderboard-types";
 import { isPlayableDateKey } from "@/lib/puzzle-dates";
 import { getDailyPuzzleWordCount } from "@/lib/puzzle-generation.server";
 import {
@@ -103,7 +105,10 @@ async function handleGet(request: Request) {
 		});
 	}
 	if (parsed.kind === "stream") {
-		return openSseStream(parsed.dateKey);
+		return openSseStream(
+			parsed.dateKey,
+			url.searchParams.get(LEADERBOARD_REFRESH_PARAM) === "1",
+		);
 	}
 	if (parsed.kind === "view") {
 		const session = await auth.api.getSession({ headers: request.headers });
@@ -356,7 +361,7 @@ async function handleAnonProfilePost(request: Request, dateKey: string) {
 	);
 }
 
-function openSseStream(dateKey: string): Response {
+function openSseStream(dateKey: string, supportsRefresh: boolean): Response {
 	if (!isRedisConfigured()) {
 		const emptyStream = new ReadableStream({
 			start(controller) {
@@ -381,6 +386,11 @@ function openSseStream(dateKey: string): Response {
 		fallbackSnapshot: { dateKey, entries: [] },
 		logPrefix: "[leaderboard:sse]",
 		subscribeBeforeSnapshot: true,
+		// Older bundles treat every update as a score. Let EventSource reconnect
+		// for a fresh snapshot when those tabs receive a moderation refresh.
+		reconnectOnMessage: supportsRefresh
+			? undefined
+			: LEADERBOARD_REFRESH_MESSAGE,
 	});
 
 	return new Response(stream, {

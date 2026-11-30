@@ -12,6 +12,7 @@ import {
 	type LeaderboardEventDelta,
 	type LeaderboardParticipantKind,
 	type LeaderboardSnapshot,
+	type LeaderboardStreamMessage,
 	type LeaderboardViewer,
 	sortLeaderboardEntries,
 	userParticipantId,
@@ -122,6 +123,10 @@ async function publishLeaderboardUpdate(event: LeaderboardEvent) {
 	}
 }
 
+export const LEADERBOARD_REFRESH_MESSAGE = JSON.stringify({
+	type: "refresh",
+} satisfies LeaderboardStreamMessage);
+
 export async function refreshLeaderboards(dateKeys: string[] = []) {
 	const redis = getRedis();
 	if (!redis) return;
@@ -130,7 +135,7 @@ export async function refreshLeaderboards(dateKeys: string[] = []) {
 			Array.from(
 				new Set([getTodayDateKey(), getYesterdayDateKey(), ...dateKeys]),
 				(dateKey) =>
-					redis.publish(channel(dateKey), JSON.stringify({ type: "refresh" })),
+					redis.publish(channel(dateKey), LEADERBOARD_REFRESH_MESSAGE),
 			),
 		);
 	} catch (error) {
