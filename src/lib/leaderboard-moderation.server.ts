@@ -18,21 +18,6 @@ type ModerationState = {
 	reason: LeaderboardHiddenReason | null;
 };
 
-export function isLeaderboardModerator(
-	user:
-		| {
-				email: string;
-				emailVerified: boolean;
-		  }
-		| null
-		| undefined,
-): boolean {
-	return (
-		user?.emailVerified === true &&
-		user.email.toLowerCase() === "clotet89@gmail.com"
-	);
-}
-
 // Moderation changes are rare. The exclusive lock also orders them against
 // public score events, which hold its shared counterpart until Redis publishes.
 function withModerationWrite<T>(action: (tx: Transaction) => Promise<T>) {

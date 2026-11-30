@@ -24,7 +24,7 @@ function PrivacyPage() {
 					</p>
 				</div>
 				<p className="text-xs text-muted-foreground">
-					Actualitzada el 24 d'octubre de 2026
+					Actualitzada el 30 de novembre de 2026
 				</p>
 			</header>
 
@@ -63,8 +63,10 @@ function PrivacyPage() {
 					</li>
 					<li>
 						La classificació mostra el nom de jugador, l'avatar i els resultats.
-						Les pistes que envies es comparteixen amb el jugador que les ha
-						demanat. Evita incloure-hi dades personals.
+						Desem els noms de jugador anteriors durant set dies per poder
+						revisar els canvis de nom. Només el responsable del joc els pot
+						veure. Les pistes que envies es comparteixen amb el jugador que les
+						ha demanat. Evita incloure-hi dades personals.
 					</li>
 				</ul>
 				<p>

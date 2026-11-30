@@ -69,7 +69,7 @@ export function getOrCreateAnonIdentity(): AnonIdentity {
 	return { deviceId: identity.deviceId, name: identity.name };
 }
 
-export function setAnonDisplayName(name: string): boolean {
+export async function saveAnonDisplayName(name: string): Promise<boolean> {
 	const normalized = normalizeDisplayNameInput(name);
 	if (!normalized) {
 		return false;
@@ -78,39 +78,24 @@ export function setAnonDisplayName(name: string): boolean {
 		return false;
 	}
 	const identity = getOrCreateAnonIdentity();
+	if (identity.name === normalized) return true;
+
 	const payload: StoredIdentity = {
 		version: 2,
 		deviceId: identity.deviceId,
 		name: normalized,
 	};
 	window.localStorage.setItem(ANON_IDENTITY_KEY, JSON.stringify(payload));
-	return true;
-}
-
-export async function refreshAnonLeaderboardName(name: string): Promise<void> {
-	if (typeof window === "undefined") {
-		return;
-	}
-	const dateKey = getTodayDateKey();
-	const reported = getReportedAnonProgress(dateKey);
-	// A player who has only made wrong guesses is on the board too, so their
-	// tries are reason enough to push the new name.
-	if (
-		reported.wordsFound === 0 &&
-		reported.tryCount === 0 &&
-		!reported.completedAt
-	) {
-		return;
-	}
 	try {
-		await fetch(`/api/leaderboard/${dateKey}/anon/profile`, {
+		await fetch(`/api/leaderboard/${getTodayDateKey()}/anon/profile`, {
 			method: "POST",
 			headers: { "Content-Type": "application/json" },
-			body: JSON.stringify({ name }),
+			body: JSON.stringify({ name: normalized, previousName: identity.name }),
 		});
 	} catch {
-		// non-fatal: leaderboard profile refresh can quietly fail
+		// Guest preferences still work offline.
 	}
+	return true;
 }
 
 export function getSkipSharePreview(): boolean {

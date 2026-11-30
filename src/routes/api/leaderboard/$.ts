@@ -1,5 +1,6 @@
 import { createFileRoute } from "@tanstack/react-router";
 import { z } from "zod";
+import { isAdmin } from "@/lib/admin-access.server";
 import {
 	readAnonDeviceId,
 	resolveAnonSession,
@@ -7,6 +8,7 @@ import {
 } from "@/lib/anon-session.server";
 import { auth } from "@/lib/auth";
 import { getClueInbox } from "@/lib/clue-request.server";
+import { recordDisplayNameChange } from "@/lib/display-name-history.server";
 import {
 	anonParticipantId,
 	boundAnonProgress,
@@ -19,10 +21,7 @@ import {
 	updateLeaderboardProfile,
 	userParticipantId,
 } from "@/lib/leaderboard.server";
-import {
-	isLeaderboardModerator,
-	moderateLeaderboardParticipant,
-} from "@/lib/leaderboard-moderation.server";
+import { moderateLeaderboardParticipant } from "@/lib/leaderboard-moderation.server";
 import { isPlayableDateKey } from "@/lib/puzzle-dates";
 import { getDailyPuzzleWordCount } from "@/lib/puzzle-generation.server";
 import {
@@ -32,7 +31,10 @@ import {
 } from "@/lib/rate-limit.server";
 import { isRedisConfigured } from "@/lib/redis.server";
 import { createRedisSseStream } from "@/lib/redis-sse.server";
-import { normalizeDisplayNameInput } from "@/lib/user-profile";
+import {
+	DISPLAY_NAME_MAX_LENGTH,
+	normalizeDisplayNameInput,
+} from "@/lib/user-profile";
 
 export const Route = createFileRoute("/api/leaderboard/$")({
 	server: {
@@ -116,8 +118,7 @@ async function handleGet(request: Request) {
 				dateKey: parsed.dateKey,
 				participantId,
 				isModerator:
-					url.searchParams.get("manage") === "1" &&
-					isLeaderboardModerator(session?.user),
+					url.searchParams.get("manage") === "1" && isAdmin(session?.user),
 			}),
 			{ headers: { "Cache-Control": "private, no-store" } },
 		);
@@ -139,7 +140,14 @@ const anonSchema = z.object({
 });
 
 const anonProfileSchema = z.object({
-	name: z.string().min(1).max(48),
+	name: z.string().min(1).max(DISPLAY_NAME_MAX_LENGTH),
+	// Generated guest names can contain the Catalan middle dot.
+	previousName: z
+		.string()
+		.min(1)
+		.max(DISPLAY_NAME_MAX_LENGTH)
+		.regex(/^[\p{L}\p{M}\p{N} '.·-]+$/u)
+		.optional(),
 });
 
 function normalizeAnonLeaderboardName(name: string): string | null {
@@ -254,7 +262,7 @@ const moderationSchema = z.discriminatedUnion("kind", [
 
 async function handleModerationPost(request: Request, dateKey: string) {
 	const session = await auth.api.getSession({ headers: request.headers });
-	if (!session || !isLeaderboardModerator(session.user)) {
+	if (!session || !isAdmin(session.user)) {
 		return new Response("Forbidden", { status: 403 });
 	}
 	if (
@@ -297,14 +305,20 @@ async function handleAnonProfilePost(request: Request, dateKey: string) {
 	const session = resolveAnonSession(request);
 	const participantId = anonParticipantId(session.deviceId);
 
-	const rateLimit = await consumeRateLimit({
-		key: `lb:anon-profile:${participantId}`,
-		limit: 20,
-		windowSeconds: 60,
-	});
-	if (!rateLimit.allowed) {
-		return tooManyRequests(rateLimit);
-	}
+	const limits = await Promise.all([
+		consumeRateLimit({
+			key: `lb:anon-profile:${participantId}`,
+			limit: 20,
+			windowSeconds: 60,
+		}),
+		consumeRateLimit({
+			key: `lb:anon-profile:ip:${getClientAddress(request)}`,
+			limit: 100,
+			windowSeconds: 60,
+		}),
+	]);
+	const exceeded = limits.find((limit) => !limit.allowed);
+	if (exceeded) return tooManyRequests(exceeded);
 
 	let raw: unknown;
 	try {
@@ -321,12 +335,21 @@ async function handleAnonProfilePost(request: Request, dateKey: string) {
 	if (!normalizedName) {
 		return new Response("Invalid body", { status: 400 });
 	}
-	await updateLeaderboardProfile({
-		dateKey,
-		participantId,
-		name: normalizedName,
-		image: null,
-	});
+	const previousName = payload.previousName;
+	await Promise.all([
+		updateLeaderboardProfile({
+			dateKey,
+			participantId,
+			name: normalizedName,
+			image: null,
+		}),
+		previousName &&
+			recordDisplayNameChange({
+				participantId,
+				previousName,
+				name: normalizedName,
+			}),
+	]);
 	return withAnonCookie(
 		Response.json({ updated: true, participantId }),
 		session.setCookie,

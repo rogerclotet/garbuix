@@ -26,8 +26,7 @@ import {
 	getSkipSharePreview,
 	isVibrationEnabled,
 	type LetterLayout,
-	refreshAnonLeaderboardName,
-	setAnonDisplayName,
+	saveAnonDisplayName,
 	setLetterLayout,
 	setSkipSharePreview,
 	setVibrationPreference,
@@ -308,14 +307,11 @@ function PreferencesPage() {
 					}
 				}
 				await refreshAuthenticatedProfile();
-			} else {
-				if (!setAnonDisplayName(normalized)) {
-					setProfileError(
-						`Introdueix un nom d'entre 1 i ${DISPLAY_NAME_MAX_LENGTH} caràcters.`,
-					);
-					return;
-				}
-				await refreshAnonLeaderboardName(normalized);
+			} else if (!(await saveAnonDisplayName(normalized))) {
+				setProfileError(
+					`Introdueix un nom d'entre 1 i ${DISPLAY_NAME_MAX_LENGTH} caràcters.`,
+				);
+				return;
 			}
 
 			markProfileSaved();

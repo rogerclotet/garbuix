@@ -3,6 +3,7 @@ import { eq, sql } from "drizzle-orm";
 import { user } from "@/db/auth-schema";
 import { auth } from "@/lib/auth";
 import { db } from "@/lib/db";
+import { recordDisplayNameChange } from "@/lib/display-name-history.server";
 import {
 	leaderboardDisplayName,
 	updateLeaderboardProfile,
@@ -164,91 +165,76 @@ export async function updateUserProfileData(input: {
 			? undefined
 			: normalizeDisplayNameInput(input.displayName);
 
-	if (input.displayName !== undefined && normalizedName === null) {
+	if (normalizedName === null) {
 		throw new Error("Invalid display name");
 	}
 
-	const updates: {
-		displayName?: string | null;
-		useGoogleAvatar?: boolean;
-	} = {};
+	const fields = {
+		name: user.name,
+		displayName: user.displayName,
+		image: user.image,
+		useGoogleAvatar: user.useGoogleAvatar,
+	};
+	const hasUpdate =
+		normalizedName !== undefined || input.useGoogleAvatar !== undefined;
+	const { saved, previousName, changedAt } = await db.transaction(
+		async (tx) => {
+			const query = tx
+				.select(fields)
+				.from(user)
+				.where(eq(user.id, input.userId));
+			// Lock the row so overlapping saves each see the name they replace.
+			const [previous] = await (hasUpdate ? query.for("update") : query);
+			if (!previous) throw new Error("User not found");
+			const previousName = resolveDisplayName(previous);
+			if (!hasUpdate)
+				return { saved: previous, previousName, changedAt: new Date() };
 
-	if (normalizedName !== undefined) {
-		const profiles = await db
-			.select({ name: user.name })
-			.from(user)
-			.where(eq(user.id, input.userId))
-			.limit(1);
-		const oauthName = profiles[0]?.name.trim();
-		const normalizedOauthName =
-			(oauthName ? normalizeDisplayNameInput(oauthName) : null) ?? oauthName;
-		updates.displayName =
-			normalizedName && normalizedName !== normalizedOauthName
-				? normalizedName
-				: null;
-	}
+			const oauthName = previous.name.trim();
+			const normalizedOauthName =
+				normalizeDisplayNameInput(oauthName) ?? oauthName;
+			const [saved] = await tx
+				.update(user)
+				.set({
+					displayName:
+						normalizedName === normalizedOauthName ? null : normalizedName,
+					useGoogleAvatar: input.useGoogleAvatar,
+				})
+				.where(eq(user.id, input.userId))
+				.returning(fields);
+			return { saved, previousName, changedAt: new Date() };
+		},
+	);
+	const name = resolveDisplayName(saved);
+	const image = resolveAvatarImage(saved);
+	const profile = {
+		displayName: saved.displayName,
+		useGoogleAvatar: saved.useGoogleAvatar,
+		name,
+		image,
+	};
+	if (!hasUpdate) return profile;
 
-	if (input.useGoogleAvatar !== undefined) {
-		updates.useGoogleAvatar = input.useGoogleAvatar;
-	}
-
-	if (Object.keys(updates).length === 0) {
-		const profile = await db
-			.select({
-				name: user.name,
-				displayName: user.displayName,
-				image: user.image,
-				useGoogleAvatar: user.useGoogleAvatar,
-			})
-			.from(user)
-			.where(eq(user.id, input.userId))
-			.limit(1);
-		const saved = profile[0];
-		if (!saved) {
-			throw new Error("User not found");
-		}
-		return {
-			displayName: saved.displayName,
-			useGoogleAvatar: saved.useGoogleAvatar,
-			name: resolveDisplayName(saved),
-			image: resolveAvatarImage(saved),
-		};
-	}
-
-	await db.update(user).set(updates).where(eq(user.id, input.userId));
-
-	const profile = await db
-		.select({
-			name: user.name,
-			displayName: user.displayName,
-			image: user.image,
-			useGoogleAvatar: user.useGoogleAvatar,
-		})
-		.from(user)
-		.where(eq(user.id, input.userId))
-		.limit(1);
-	const saved = profile[0];
-	if (!saved) {
-		throw new Error("User not found");
-	}
+	const participantId = userParticipantId(input.userId);
+	await recordDisplayNameChange({
+		participantId,
+		previousName,
+		name,
+		changedAt,
+	});
 
 	try {
 		await updateLeaderboardProfile({
 			dateKey: getTodayDateKey(),
-			participantId: userParticipantId(input.userId),
-			name: leaderboardDisplayName(resolveDisplayName(saved)),
-			image: resolveAvatarImage(saved),
+			participantId,
+			name: leaderboardDisplayName(name),
+			image,
 		});
 	} catch (error) {
 		console.warn("[leaderboard] profile refresh failed", error);
 	}
 
-	return {
-		displayName: saved.displayName,
-		useGoogleAvatar: saved.useGoogleAvatar,
-		name: resolveDisplayName(saved),
-		image: resolveAvatarImage(saved),
-	};
+	return profile;
 }
 
 export async function decodeRevealedWords(
