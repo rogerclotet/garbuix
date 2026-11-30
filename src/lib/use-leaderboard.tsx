@@ -9,6 +9,7 @@ import {
 	useState,
 } from "react";
 import {
+	LEADERBOARD_REFRESH_PARAM,
 	type LeaderboardEntry,
 	type LeaderboardSnapshot,
 	type LeaderboardStreamMessage,
@@ -80,7 +81,9 @@ export function LeaderboardProvider({
 		}
 
 		setStatus("connecting");
-		const source = new EventSource(`/api/leaderboard/${dateKey}/stream`);
+		const source = new EventSource(
+			`/api/leaderboard/${dateKey}/stream?${LEADERBOARD_REFRESH_PARAM}=1`,
+		);
 
 		const handleSnapshot = (event: MessageEvent) => {
 			try {

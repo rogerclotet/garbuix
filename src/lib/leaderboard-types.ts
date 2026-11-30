@@ -100,6 +100,8 @@ export type LeaderboardStreamMessage = z.infer<
 	typeof leaderboardStreamMessageSchema
 >;
 
+export const LEADERBOARD_REFRESH_PARAM = "refresh";
+
 export function userParticipantId(userId: string): string {
 	return `user:${userId}`;
 }

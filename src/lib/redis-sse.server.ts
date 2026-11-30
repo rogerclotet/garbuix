@@ -132,6 +132,7 @@ type RedisSseOptions = {
 	fallbackSnapshot: unknown;
 	logPrefix: string;
 	subscribeBeforeSnapshot?: boolean;
+	reconnectOnMessage?: string;
 };
 
 export function createRedisSseStream({
@@ -141,6 +142,7 @@ export function createRedisSseStream({
 	fallbackSnapshot,
 	logPrefix,
 	subscribeBeforeSnapshot = false,
+	reconnectOnMessage,
 }: RedisSseOptions): ReadableStream<Uint8Array> {
 	const sub = getRedisSub();
 	const encoder = new TextEncoder();
@@ -158,11 +160,12 @@ export function createRedisSseStream({
 
 	return new ReadableStream({
 		async start(controller) {
-			unregisterOpenStream = registerOpenStream(() => {
+			const close = () => {
 				if (closed) return;
 				cleanup();
 				controller.close();
-			});
+			};
+			unregisterOpenStream = registerOpenStream(close);
 			const send = (chunk: string) => {
 				if (closed) return;
 				try {
@@ -193,6 +196,10 @@ export function createRedisSseStream({
 				await connectionSettled(sub);
 				if (closed) return;
 				subscription = subscribe(sub, channels, (_channel, message) => {
+					if (message === reconnectOnMessage) {
+						close();
+						return;
+					}
 					const chunk = `event: ${event}\ndata: ${message}\n\n`;
 					if (buffered) buffered.push(chunk);
 					else send(chunk);
@@ -202,12 +209,12 @@ export function createRedisSseStream({
 				} catch (error) {
 					if (closed) return;
 					console.warn(`${logPrefix} subscribe failed`, error);
-					cleanup();
 					// EventSource reconnects and fetches a fresh snapshot.
-					controller.close();
+					close();
 					return;
 				}
 			}
+			if (closed) return;
 			if (buffered) {
 				await sendSnapshot();
 				for (const chunk of buffered) send(chunk);
