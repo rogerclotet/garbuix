@@ -36,7 +36,6 @@ export function ModeratedLeaderboard({
 	dateKey,
 	entries,
 	emptyMessage,
-	collapsedCount,
 	showBans = false,
 	showNameHistory = false,
 	showStandings = true,
@@ -44,7 +43,6 @@ export function ModeratedLeaderboard({
 	dateKey: string;
 	entries: LeaderboardEntry[];
 	emptyMessage: string;
-	collapsedCount?: number;
 	showBans?: boolean;
 	showNameHistory?: boolean;
 	showStandings?: boolean;
@@ -143,7 +141,6 @@ export function ModeratedLeaderboard({
 				<LeaderboardList
 					entries={entries}
 					localParticipantId={localParticipantId}
-					collapsedCount={collapsedCount}
 					emptyMessage={emptyMessage}
 					selfHidden={
 						self?.entry ? { entry: self.entry, reason: self.reason } : undefined

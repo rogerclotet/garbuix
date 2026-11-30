@@ -39,8 +39,6 @@ import { useLeaderboard } from "@/lib/use-leaderboard";
 
 const rootRoute = getRouteApi("__root__");
 
-const LEADERBOARD_COLLAPSED_COUNT = 10;
-
 type AccountHistoryPage = {
 	entries: HistorySummaryEntry[];
 	hasMore: boolean;
@@ -441,7 +439,6 @@ export function HistoryView({
 									<ModeratedLeaderboard
 										dateKey={yesterdayLeaderboard.dateKey}
 										entries={yesterdayLeaderboard.entries}
-										collapsedCount={LEADERBOARD_COLLAPSED_COUNT}
 										emptyMessage="Ningú no va aparèixer ahir al rànquing."
 									/>
 								</div>
