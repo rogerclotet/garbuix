@@ -1,26 +1,55 @@
+import { z } from "zod";
+
 export type LeaderboardParticipantKind = "user" | "anon";
 
-export type LeaderboardEntry = {
-	participantId: string;
-	kind: LeaderboardParticipantKind;
-	name: string;
-	image: string | null;
-	wordsFound: number;
-	totalWords: number;
+const leaderboardEntrySchema = z.object({
+	participantId: z.string(),
+	kind: z.enum(["user", "anon"]),
+	name: z.string(),
+	image: z.string().nullable(),
+	wordsFound: z.number(),
+	totalWords: z.number(),
 	// Clues used while solving: the 3 free clues plus any a friend gave. Fewer
 	// ranks higher on the leaderboard.
-	clueCount: number;
+	clueCount: z.number(),
 	// Total guesses made. Breaks ties between players with equal clues: fewer
 	// tries ranks higher.
-	tryCount: number;
-	completedAt: string | null;
-	updatedAt: string;
-};
+	tryCount: z.number(),
+	completedAt: z.string().nullable(),
+	updatedAt: z.string(),
+});
+export type LeaderboardEntry = z.infer<typeof leaderboardEntrySchema>;
 
-export type LeaderboardSnapshot = {
-	dateKey: string;
-	entries: LeaderboardEntry[];
-};
+export const leaderboardSnapshotSchema = z.object({
+	dateKey: z.string(),
+	entries: z.array(leaderboardEntrySchema),
+});
+export type LeaderboardSnapshot = z.infer<typeof leaderboardSnapshotSchema>;
+
+const hiddenReasonSchema = z.enum(["suspect", "banned"]);
+export type LeaderboardHiddenReason = z.infer<typeof hiddenReasonSchema>;
+
+const hiddenEntrySchema = z.object({
+	entry: leaderboardEntrySchema,
+	reason: hiddenReasonSchema,
+});
+export type HiddenLeaderboardEntry = z.infer<typeof hiddenEntrySchema>;
+
+export const leaderboardViewerSchema = z.object({
+	self: hiddenEntrySchema
+		.extend({ entry: leaderboardEntrySchema.nullable() })
+		.nullable(),
+	moderator: z
+		.object({
+			hidden: z.array(hiddenEntrySchema),
+			strikes: z.record(z.string(), z.number()),
+			banned: z.array(
+				z.object({ participantId: z.string(), name: z.string() }),
+			),
+		})
+		.nullable(),
+});
+export type LeaderboardViewer = z.infer<typeof leaderboardViewerSchema>;
 
 // Canonical leaderboard ordering, shared by the live ("same day") view and the
 // historical ("previous day") view so a board never reorders between them.
@@ -49,17 +78,27 @@ export function sortLeaderboardEntries(
 	});
 }
 
-export type LeaderboardEventDelta = {
-	wordsAdded: number;
-	justCompleted: boolean;
-};
+const leaderboardDeltaSchema = z.object({
+	wordsAdded: z.number(),
+	justCompleted: z.boolean(),
+});
+export type LeaderboardEventDelta = z.infer<typeof leaderboardDeltaSchema>;
 
-export type LeaderboardEvent = {
-	type: "update";
-	dateKey: string;
-	entry: LeaderboardEntry;
-	delta: LeaderboardEventDelta;
-};
+const leaderboardEventSchema = z.object({
+	type: z.literal("update"),
+	dateKey: z.string(),
+	entry: leaderboardEntrySchema,
+	delta: leaderboardDeltaSchema,
+});
+export type LeaderboardEvent = z.infer<typeof leaderboardEventSchema>;
+
+export const leaderboardStreamMessageSchema = z.discriminatedUnion("type", [
+	leaderboardEventSchema,
+	z.object({ type: z.literal("refresh") }),
+]);
+export type LeaderboardStreamMessage = z.infer<
+	typeof leaderboardStreamMessageSchema
+>;
 
 export function userParticipantId(userId: string): string {
 	return `user:${userId}`;

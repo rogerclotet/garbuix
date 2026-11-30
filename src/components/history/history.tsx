@@ -3,15 +3,16 @@ import { getRouteApi } from "@tanstack/react-router";
 import { useServerFn } from "@tanstack/react-start";
 import { type ReactNode, useEffect, useMemo, useRef, useState } from "react";
 import { toast } from "sonner";
-import { LeaderboardList } from "@/components/leaderboard/leaderboard-list";
+import { ModeratedLeaderboard } from "@/components/leaderboard/moderated-leaderboard";
 import { type PuzzleBoard, PuzzleGrid } from "@/components/puzzle/puzzle-grid";
 import { PuzzleTitle } from "@/components/puzzle-title";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { Progress } from "@/components/ui/progress";
-import type {
-	LeaderboardEntry,
-	LeaderboardSnapshot,
+import {
+	type LeaderboardEntry,
+	type LeaderboardSnapshot,
+	leaderboardSnapshotSchema,
 } from "@/lib/leaderboard-types";
 import { formatPuzzleDate } from "@/lib/puzzle-dates";
 import {
@@ -55,7 +56,6 @@ type HistoryData = {
 		dateKey: string;
 		preview: DailyPuzzlePreview;
 	} | null;
-	yesterdayLeaderboard?: LeaderboardSnapshot;
 };
 
 const EMPTY_STATS: HistoryStats = {
@@ -73,7 +73,33 @@ export function History({ initialData }: { initialData: HistoryData }) {
 	const { activeUser, sessionConfirmed } = useActiveSessionUser(
 		rootData.sessionUser,
 	);
-	const { localParticipantId } = useLeaderboard();
+	const { revision } = useLeaderboard();
+	const [board, setBoard] = useState<{
+		revision: number;
+		snapshot: LeaderboardSnapshot;
+	}>();
+	const previousDateKey = yesterdayPuzzle?.dateKey;
+	const yesterdayLeaderboard =
+		board?.revision === revision && board.snapshot.dateKey === previousDateKey
+			? board.snapshot
+			: undefined;
+
+	// Standings come from the network, outside the cached offline puzzle history.
+	useEffect(() => {
+		if (!previousDateKey) return;
+		const controller = new AbortController();
+		fetch(`/api/leaderboard/${previousDateKey}`, {
+			cache: "no-store",
+			signal: controller.signal,
+		})
+			.then(async (response) => {
+				if (!response.ok) return;
+				const snapshot = leaderboardSnapshotSchema.parse(await response.json());
+				if (!controller.signal.aborted) setBoard({ revision, snapshot });
+			})
+			.catch(() => {});
+		return () => controller.abort();
+	}, [previousDateKey, revision]);
 	const fetchHistory = useServerFn(getHistoryPageData);
 	const fetchMoreHistory = useServerFn(getMoreHistoryEntries);
 	const importProgress = useServerFn(importAnonymousProgress);
@@ -211,8 +237,7 @@ export function History({ initialData }: { initialData: HistoryData }) {
 			entries={entries}
 			stats={stats}
 			yesterdayPuzzle={yesterdayPuzzle}
-			yesterdayLeaderboard={initialData.yesterdayLeaderboard}
-			localParticipantId={localParticipantId}
+			yesterdayLeaderboard={yesterdayLeaderboard}
 			hasMore={hasMore}
 			isLoadingMore={isLoadingMore}
 			onLoadMore={handleLoadMore}
@@ -225,7 +250,6 @@ export function HistoryView({
 	stats,
 	yesterdayPuzzle,
 	yesterdayLeaderboard,
-	localParticipantId = null,
 	hasMore,
 	isLoadingMore,
 	onLoadMore,
@@ -239,7 +263,6 @@ export function HistoryView({
 		| HistoryData["yesterdayPuzzle"]
 		| { dateKey: string; solution: ReactNode };
 	yesterdayLeaderboard?: LeaderboardSnapshot;
-	localParticipantId?: string | null;
 	hasMore: boolean;
 	isLoadingMore: boolean;
 	onLoadMore: () => void;
@@ -415,9 +438,9 @@ export function HistoryView({
 											</p>
 										) : null}
 									</div>
-									<LeaderboardList
+									<ModeratedLeaderboard
+										dateKey={yesterdayLeaderboard.dateKey}
 										entries={yesterdayLeaderboard.entries}
-										localParticipantId={localParticipantId}
 										collapsedCount={LEADERBOARD_COLLAPSED_COUNT}
 										emptyMessage="Ningú no va aparèixer ahir al rànquing."
 									/>

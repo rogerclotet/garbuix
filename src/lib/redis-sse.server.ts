@@ -131,6 +131,7 @@ type RedisSseOptions = {
 	snapshot: () => Promise<unknown>;
 	fallbackSnapshot: unknown;
 	logPrefix: string;
+	subscribeBeforeSnapshot?: boolean;
 };
 
 export function createRedisSseStream({
@@ -139,6 +140,7 @@ export function createRedisSseStream({
 	snapshot,
 	fallbackSnapshot,
 	logPrefix,
+	subscribeBeforeSnapshot = false,
 }: RedisSseOptions): ReadableStream<Uint8Array> {
 	const sub = getRedisSub();
 	const encoder = new TextEncoder();
@@ -170,21 +172,30 @@ export function createRedisSseStream({
 				}
 			};
 
-			try {
-				const data = await snapshot();
-				send(`event: snapshot\ndata: ${JSON.stringify(data)}\n\n`);
-			} catch (error) {
-				if (closed) return;
-				console.warn(`${logPrefix} initial snapshot failed`, error);
-				send(`event: snapshot\ndata: ${JSON.stringify(fallbackSnapshot)}\n\n`);
-			}
+			const sendSnapshot = async () => {
+				try {
+					const data = await snapshot();
+					send(`event: snapshot\ndata: ${JSON.stringify(data)}\n\n`);
+				} catch (error) {
+					if (closed) return;
+					console.warn(`${logPrefix} initial snapshot failed`, error);
+					send(
+						`event: snapshot\ndata: ${JSON.stringify(fallbackSnapshot)}\n\n`,
+					);
+				}
+			};
+			let buffered: string[] | null = subscribeBeforeSnapshot ? [] : null;
+
+			if (!subscribeBeforeSnapshot) await sendSnapshot();
 			if (closed) return;
 
 			if (sub) {
 				await connectionSettled(sub);
 				if (closed) return;
 				subscription = subscribe(sub, channels, (_channel, message) => {
-					send(`event: ${event}\ndata: ${message}\n\n`);
+					const chunk = `event: ${event}\ndata: ${message}\n\n`;
+					if (buffered) buffered.push(chunk);
+					else send(chunk);
 				});
 				try {
 					await subscription.ready;
@@ -196,6 +207,11 @@ export function createRedisSseStream({
 					controller.close();
 					return;
 				}
+			}
+			if (buffered) {
+				await sendSnapshot();
+				for (const chunk of buffered) send(chunk);
+				buffered = null;
 			}
 			if (closed) return;
 

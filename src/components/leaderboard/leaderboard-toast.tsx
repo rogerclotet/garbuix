@@ -1,6 +1,9 @@
 import { useEffect, useRef } from "react";
 import { toast } from "sonner";
-import type { LeaderboardEvent } from "@/lib/leaderboard-types";
+import type {
+	LeaderboardEvent,
+	LeaderboardStreamMessage,
+} from "@/lib/leaderboard-types";
 import { useLeaderboard } from "@/lib/use-leaderboard";
 
 const COALESCE_WINDOW_MS = 5_000;
@@ -24,6 +27,16 @@ export function LeaderboardToasts() {
 	const nextEmitAtRef = useRef<number>(0);
 
 	useEffect(() => {
+		const pendingEmits = new Set<number>();
+		const clearPending = () => {
+			for (const batch of pendingRef.current.values()) {
+				if (batch.timer) clearTimeout(batch.timer);
+			}
+			pendingRef.current.clear();
+			for (const timer of pendingEmits) clearTimeout(timer);
+			pendingEmits.clear();
+			nextEmitAtRef.current = 0;
+		};
 		const flushBatch = (participantId: string) => {
 			const batch = pendingRef.current.get(participantId);
 			if (!batch) return;
@@ -33,7 +46,8 @@ export function LeaderboardToasts() {
 			const wait = Math.max(0, nextEmitAtRef.current - now);
 			nextEmitAtRef.current = now + wait + GLOBAL_TOAST_GAP_MS;
 
-			window.setTimeout(() => {
+			const timer = window.setTimeout(() => {
+				pendingEmits.delete(timer);
 				if (document.visibilityState !== "visible") return;
 				const progress =
 					batch.totalWords > 0
@@ -53,9 +67,14 @@ export function LeaderboardToasts() {
 					onAutoClose: () => {},
 				});
 			}, wait);
+			pendingEmits.add(timer);
 		};
 
-		const handleEvent = (event: LeaderboardEvent) => {
+		const handleEvent = (event: LeaderboardStreamMessage) => {
+			if (event.type === "refresh") {
+				clearPending();
+				return;
+			}
 			if (event.entry.participantId === localParticipantId) {
 				return;
 			}
@@ -109,10 +128,7 @@ export function LeaderboardToasts() {
 		const unsubscribe = subscribe(handleEvent);
 		return () => {
 			unsubscribe();
-			for (const batch of pendingRef.current.values()) {
-				if (batch.timer) clearTimeout(batch.timer);
-			}
-			pendingRef.current.clear();
+			clearPending();
 		};
 	}, [subscribe, localParticipantId]);
 

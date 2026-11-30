@@ -1,15 +1,28 @@
 import { createFileRoute } from "@tanstack/react-router";
 import { z } from "zod";
-import { resolveAnonSession, withAnonCookie } from "@/lib/anon-session.server";
+import {
+	readAnonDeviceId,
+	resolveAnonSession,
+	withAnonCookie,
+} from "@/lib/anon-session.server";
+import { auth } from "@/lib/auth";
 import { getClueInbox } from "@/lib/clue-request.server";
 import {
 	anonParticipantId,
 	boundAnonProgress,
+	findLeaderboardEntry,
 	getLeaderboard,
+	getLeaderboardViewer,
 	leaderboardChannel,
 	recordProgress,
+	refreshLeaderboards,
 	updateLeaderboardProfile,
+	userParticipantId,
 } from "@/lib/leaderboard.server";
+import {
+	isLeaderboardModerator,
+	moderateLeaderboardParticipant,
+} from "@/lib/leaderboard-moderation.server";
 import { isPlayableDateKey } from "@/lib/puzzle-dates";
 import { getDailyPuzzleWordCount } from "@/lib/puzzle-generation.server";
 import {
@@ -32,6 +45,8 @@ export const Route = createFileRoute("/api/leaderboard/$")({
 
 type ParsedPath =
 	| { kind: "snapshot"; dateKey: string }
+	| { kind: "view"; dateKey: string }
+	| { kind: "moderation"; dateKey: string }
 	| { kind: "stream"; dateKey: string }
 	| { kind: "anon"; dateKey: string }
 	| { kind: "anonProfile"; dateKey: string }
@@ -53,6 +68,12 @@ function parsePath(pathname: string): ParsedPath {
 	}
 	if (rest.length === 2 && rest[1] === "stream") {
 		return { kind: "stream", dateKey };
+	}
+	if (rest.length === 2 && rest[1] === "view") {
+		return { kind: "view", dateKey };
+	}
+	if (rest.length === 2 && rest[1] === "moderation") {
+		return { kind: "moderation", dateKey };
 	}
 	if (rest.length === 2 && rest[1] === "anon") {
 		return { kind: "anon", dateKey };
@@ -82,6 +103,25 @@ async function handleGet(request: Request) {
 	if (parsed.kind === "stream") {
 		return openSseStream(parsed.dateKey);
 	}
+	if (parsed.kind === "view") {
+		const session = await auth.api.getSession({ headers: request.headers });
+		const deviceId = readAnonDeviceId(request);
+		const participantId = session
+			? userParticipantId(session.user.id)
+			: deviceId
+				? anonParticipantId(deviceId)
+				: null;
+		return Response.json(
+			await getLeaderboardViewer({
+				dateKey: parsed.dateKey,
+				participantId,
+				isModerator:
+					url.searchParams.get("manage") === "1" &&
+					isLeaderboardModerator(session?.user),
+			}),
+			{ headers: { "Cache-Control": "private, no-store" } },
+		);
+	}
 	return new Response("Method Not Allowed", { status: 405 });
 }
 
@@ -109,6 +149,9 @@ function normalizeAnonLeaderboardName(name: string): string | null {
 async function handlePost(request: Request) {
 	const url = new URL(request.url);
 	const parsed = parsePath(url.pathname);
+	if (parsed.kind === "moderation" && isValidDateKey(parsed.dateKey)) {
+		return handleModerationPost(request, parsed.dateKey);
+	}
 	if (parsed.kind === "anonProfile" && isValidDateKey(parsed.dateKey)) {
 		return handleAnonProfilePost(request, parsed.dateKey);
 	}
@@ -195,6 +238,61 @@ async function handlePost(request: Request) {
 	);
 }
 
+const participantIdSchema = z
+	.string()
+	.max(160)
+	.regex(/^(user|anon):[\w-]+$/);
+const moderationSchema = z.discriminatedUnion("kind", [
+	z.object({
+		kind: z.literal("mark"),
+		participantId: participantIdSchema,
+		confirmBan: z.boolean(),
+	}),
+	z.object({ kind: z.literal("undo"), participantId: participantIdSchema }),
+	z.object({ kind: z.literal("unban"), participantId: participantIdSchema }),
+]);
+
+async function handleModerationPost(request: Request, dateKey: string) {
+	const session = await auth.api.getSession({ headers: request.headers });
+	if (!session || !isLeaderboardModerator(session.user)) {
+		return new Response("Forbidden", { status: 403 });
+	}
+	if (
+		request.headers.get("content-type")?.split(";")[0] !== "application/json"
+	) {
+		return new Response("Unsupported Media Type", { status: 415 });
+	}
+	const input = moderationSchema.safeParse(
+		await request.json().catch(() => null),
+	);
+	if (!input.success) {
+		return new Response("Invalid body", { status: 400 });
+	}
+	const { data } = input;
+	const result = await moderateLeaderboardParticipant(
+		data.participantId,
+		session.user.id,
+		data.kind === "mark"
+			? {
+					kind: "mark",
+					dateKey,
+					confirmBan: data.confirmBan,
+					readName: async () =>
+						(await findLeaderboardEntry(dateKey, data.participantId))?.name ??
+						null,
+				}
+			: data.kind === "undo"
+				? { kind: "undo", dateKey }
+				: { kind: "unban" },
+	);
+	if (result === "not-found") return new Response("Not Found", { status: 404 });
+	if (result === "changed") await refreshLeaderboards([dateKey]);
+	return Response.json(
+		{ result },
+		{ headers: { "Cache-Control": "private, no-store" } },
+	);
+}
+
 async function handleAnonProfilePost(request: Request, dateKey: string) {
 	const session = resolveAnonSession(request);
 	const participantId = anonParticipantId(session.deviceId);
@@ -259,6 +357,7 @@ function openSseStream(dateKey: string): Response {
 		snapshot: () => getLeaderboard(dateKey),
 		fallbackSnapshot: { dateKey, entries: [] },
 		logPrefix: "[leaderboard:sse]",
+		subscribeBeforeSnapshot: true,
 	});
 
 	return new Response(stream, {

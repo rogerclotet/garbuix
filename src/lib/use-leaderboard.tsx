@@ -10,8 +10,10 @@ import {
 } from "react";
 import {
 	type LeaderboardEntry,
-	type LeaderboardEvent,
 	type LeaderboardSnapshot,
+	type LeaderboardStreamMessage,
+	leaderboardSnapshotSchema,
+	leaderboardStreamMessageSchema,
 	sortLeaderboardEntries,
 } from "@/lib/leaderboard-types";
 
@@ -21,8 +23,9 @@ type LeaderboardContextValue = {
 	dateKey: string | null;
 	entries: LeaderboardEntry[];
 	status: LeaderboardStatus;
+	revision: number;
 	localParticipantId: string | null;
-	subscribe(listener: (event: LeaderboardEvent) => void): () => void;
+	subscribe(listener: (event: LeaderboardStreamMessage) => void): () => void;
 	refresh(): void;
 };
 
@@ -59,11 +62,12 @@ export function LeaderboardProvider({
 		initialSnapshot ? sortEntries(initialSnapshot.entries) : [],
 	);
 	const [status, setStatus] = useState<LeaderboardStatus>("idle");
+	const [revision, setRevision] = useState(0);
 	// Bumping this token tears down and reopens the EventSource, which re-pulls a
 	// fresh snapshot from the server. Used to force a refresh when the user opens
 	// the leaderboard, in case the long-lived stream has gone stale.
 	const [refreshToken, setRefreshToken] = useState(0);
-	const listenersRef = useRef<Set<(event: LeaderboardEvent) => void>>(
+	const listenersRef = useRef<Set<(event: LeaderboardStreamMessage) => void>>(
 		new Set(),
 	);
 
@@ -80,8 +84,10 @@ export function LeaderboardProvider({
 
 		const handleSnapshot = (event: MessageEvent) => {
 			try {
-				const snapshot = JSON.parse(event.data) as LeaderboardSnapshot;
-				setEntries(sortEntries(snapshot.entries ?? []));
+				const snapshot = leaderboardSnapshotSchema.parse(
+					JSON.parse(event.data),
+				);
+				setEntries(sortEntries(snapshot.entries));
 				setStatus("open");
 			} catch {
 				// ignore
@@ -90,8 +96,18 @@ export function LeaderboardProvider({
 
 		const handleUpdate = (event: MessageEvent) => {
 			try {
-				const payload = JSON.parse(event.data) as LeaderboardEvent;
-				setEntries((current) => applyEntry(current, payload.entry));
+				const payload = leaderboardStreamMessageSchema.parse(
+					JSON.parse(event.data),
+				);
+				if (payload.type === "refresh") {
+					source.close();
+					setEntries([]);
+					setStatus("connecting");
+					setRevision((current) => current + 1);
+					setRefreshToken((token) => token + 1);
+				} else {
+					setEntries((current) => applyEntry(current, payload.entry));
+				}
 				for (const listener of listenersRef.current) {
 					listener(payload);
 				}
@@ -103,7 +119,6 @@ export function LeaderboardProvider({
 		source.addEventListener("snapshot", handleSnapshot);
 		source.addEventListener("update", handleUpdate);
 		source.onerror = () => setStatus("error");
-		source.onopen = () => setStatus("open");
 
 		return () => {
 			source.removeEventListener("snapshot", handleSnapshot);
@@ -114,7 +129,7 @@ export function LeaderboardProvider({
 	}, [dateKey, enabled, refreshToken]);
 
 	const subscribe = useCallback(
-		(listener: (event: LeaderboardEvent) => void) => {
+		(listener: (event: LeaderboardStreamMessage) => void) => {
 			listenersRef.current.add(listener);
 			return () => {
 				listenersRef.current.delete(listener);
@@ -124,6 +139,7 @@ export function LeaderboardProvider({
 	);
 
 	const refresh = useCallback(() => {
+		setRevision((current) => current + 1);
 		setRefreshToken((token) => token + 1);
 	}, []);
 
@@ -132,11 +148,20 @@ export function LeaderboardProvider({
 			dateKey,
 			entries,
 			status,
+			revision,
 			localParticipantId,
 			subscribe,
 			refresh,
 		}),
-		[dateKey, entries, status, localParticipantId, subscribe, refresh],
+		[
+			dateKey,
+			entries,
+			status,
+			revision,
+			localParticipantId,
+			subscribe,
+			refresh,
+		],
 	);
 
 	return (
@@ -153,6 +178,7 @@ export function useLeaderboard(): LeaderboardContextValue {
 			dateKey: null,
 			entries: [],
 			status: "idle",
+			revision: 0,
 			localParticipantId: null,
 			subscribe: () => () => {},
 			refresh: () => {},

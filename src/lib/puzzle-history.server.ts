@@ -7,9 +7,13 @@ import {
 } from "@/db/schema";
 import { db } from "@/lib/db";
 import {
-	getLeaderboard,
+	anonParticipantId,
+	leaderboardDisplayName,
 	mergeAnonLeaderboardForUser,
+	refreshLeaderboards,
+	userParticipantId,
 } from "@/lib/leaderboard.server";
+import { carryGuestLeaderboardModeration } from "@/lib/leaderboard-moderation.server";
 import { getTodayDateKey, getYesterdayDateKey } from "@/lib/puzzle-dates";
 import { readDailyPuzzleRow } from "@/lib/puzzle-generation.server";
 import { publishLeaderboardForUser } from "@/lib/puzzle-leaderboard.server";
@@ -266,8 +270,6 @@ export async function getHistoryPageDataForUser(
 				stats: await getHistoryStatsForUser(userId),
 			}
 		: null;
-	const yesterdayLeaderboard = await getLeaderboard(dateKey);
-
 	return {
 		accountHistory,
 		yesterdayPuzzle: yesterdayPuzzleRow
@@ -282,7 +284,6 @@ export async function getHistoryPageDataForUser(
 					}),
 				}
 			: null,
-		yesterdayLeaderboard,
 	};
 }
 
@@ -390,7 +391,7 @@ export async function importAnonymousProgressForUser(options: {
 		...payload.historyEntries.map((entry) => entry.dateKey),
 	];
 
-	try {
+	if (anonDeviceId) {
 		const profiles = await db
 			.select({
 				name: user.name,
@@ -402,17 +403,26 @@ export async function importAnonymousProgressForUser(options: {
 			.where(eq(user.id, userId))
 			.limit(1);
 		const profile = profiles[0];
-		if (profile && anonDeviceId) {
+		if (profile) {
+			const name = resolveDisplayName(profile);
+			// Older guest score rows may have expired from Redis by the time
+			// the player imports real puzzle progress into the account.
+			if (importedForLeaderboard.some(({ wordsFound }) => wordsFound > 0)) {
+				const carried = await carryGuestLeaderboardModeration(
+					anonParticipantId(anonDeviceId),
+					userParticipantId(userId),
+					leaderboardDisplayName(name),
+				);
+				if (carried) await refreshLeaderboards();
+			}
 			await mergeAnonLeaderboardForUser({
 				deviceId: anonDeviceId,
 				userId,
-				name: resolveDisplayName(profile),
+				name,
 				image: resolveAvatarImage(profile),
 				dateKeys: dateKeysForLeaderboardMerge,
 			});
 		}
-	} catch (error) {
-		console.warn("[leaderboard] merge anon on import failed", error);
 	}
 
 	for (const imported of importedForLeaderboard) {
