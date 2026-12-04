@@ -134,9 +134,6 @@ export function ModeratedLeaderboard({
 
 	return (
 		<div className="space-y-4">
-			{showNameHistory && moderator ? (
-				<AdminDisplayNameHistory participantId={localParticipantId} />
-			) : null}
 			{showStandings || self?.entry ? (
 				<LeaderboardList
 					entries={entries}
@@ -204,6 +201,9 @@ export function ModeratedLeaderboard({
 						))}
 					</ul>
 				</details>
+			) : null}
+			{showNameHistory && moderator ? (
+				<AdminDisplayNameHistory participantId={localParticipantId} />
 			) : null}
 			<AlertDialog
 				open={Boolean(confirm && moderator)}
