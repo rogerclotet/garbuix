@@ -12,11 +12,6 @@ import {
 	useHowToPlayOpen,
 } from "@/components/daily/how-to-play-store";
 import { MiniHelpDialog } from "@/components/mini/mini-help-dialog";
-import { ProfilePreferencesTipDialog } from "@/components/profile-preferences-tip-dialog";
-import {
-	setProfilePreferencesTipOpen,
-	useProfilePreferencesTipOpen,
-} from "@/components/profile-preferences-tip-store";
 import { QuadratHelpDialog } from "@/components/quadrat/quadrat-help-dialog";
 import { QuadratTutorialDialog } from "@/components/quadrat/quadrat-tutorial-dialog";
 import {
@@ -59,7 +54,6 @@ export default function Header() {
 	const innerTitle = INNER_PAGE_TITLES[pathname];
 	const howToPlayOpen = useHowToPlayOpen();
 	const quadratTutorialOpen = useQuadratTutorialOpen();
-	const profilePreferencesTipOpen = useProfilePreferencesTipOpen();
 	const dailySummary = useDailyHeaderSummary();
 	const navigate = useNavigate();
 	const router = useRouter();
@@ -176,10 +170,6 @@ export default function Header() {
 			) : (
 				<HowToPlayDialog open={howToPlayOpen} onOpenChange={setHowToPlayOpen} />
 			)}
-			<ProfilePreferencesTipDialog
-				open={profilePreferencesTipOpen}
-				onOpenChange={setProfilePreferencesTipOpen}
-			/>
 		</>
 	);
 

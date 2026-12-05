@@ -2,7 +2,6 @@ import { createFileRoute } from "@tanstack/react-router";
 import { Loader2 } from "lucide-react";
 import { useEffect } from "react";
 import { ModeratedLeaderboard } from "@/components/leaderboard/moderated-leaderboard";
-import { ModerationAnnouncementDialog } from "@/components/leaderboard/moderation-announcement-dialog";
 import { TriesHistogram } from "@/components/leaderboard/tries-histogram";
 import { PuzzleTitle } from "@/components/puzzle-title";
 import { getTodayDateKey } from "@/lib/puzzle-dates";
@@ -75,7 +74,6 @@ function LeaderboardPage() {
 					No s’ha pogut carregar la classificació.
 				</p>
 			) : null}
-			<ModerationAnnouncementDialog />
 		</div>
 	);
 }

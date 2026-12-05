@@ -1,5 +1,6 @@
-import { Lightbulb, LogIn, MoreVertical, Share, Sparkles } from "lucide-react";
+import { Lightbulb, LogIn, MoreVertical, Share } from "lucide-react";
 import { useMemo } from "react";
+import { openSignIn } from "@/components/sign-in/sign-in-store";
 import {
 	AlertDialog,
 	AlertDialogAction,
@@ -14,7 +15,6 @@ import {
 type WelcomeDialogProps = {
 	open: boolean;
 	onOpenChange: (open: boolean) => void;
-	onSignIn: () => void;
 };
 
 type Platform = "ios" | "android" | "other";
@@ -42,11 +42,7 @@ function isInStandaloneMode(): boolean {
 	return iosStandalone === true;
 }
 
-export function WelcomeDialog({
-	open,
-	onOpenChange,
-	onSignIn,
-}: WelcomeDialogProps) {
+export function WelcomeDialog({ open, onOpenChange }: WelcomeDialogProps) {
 	const platform = useMemo(() => detectPlatform(), []);
 	const showPwaTip = useMemo(
 		() => platform !== "other" && !isInStandaloneMode(),
@@ -75,16 +71,13 @@ export function WelcomeDialog({
 						</strong>
 						.
 					</p>
-					<p className="flex items-start gap-2">
-						<Sparkles className="size-4 shrink-0 text-primary" />
-						<span>
-							Desbloqueges{" "}
-							<strong className="font-medium text-foreground">
-								pistes descriptives amb IA
-							</strong>
-							, que t'expliquen cada paraula en comptes de revelar-te una
-							lletra.
-						</span>
+					<p>
+						A{" "}
+						<strong className="font-medium text-foreground">
+							Preferències
+						</strong>{" "}
+						pots canviar el nom que es mostra a la classificació i quan demanes
+						o dones pistes, i triar l'avatar si tens una foto de Google.
 					</p>
 					<p>
 						<strong className="font-medium text-foreground">
@@ -137,7 +130,7 @@ export function WelcomeDialog({
 
 				<AlertDialogFooter>
 					<AlertDialogCancel>Ara no</AlertDialogCancel>
-					<AlertDialogAction onClick={onSignIn}>
+					<AlertDialogAction onClick={openSignIn}>
 						<LogIn className="size-4" />
 						Entrar
 					</AlertDialogAction>
