@@ -21,7 +21,6 @@ import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { decodeRevealedAnswers } from "@/lib/puzzle-client";
 import {
 	getSortedAnonymousHistoryEntries,
-	hasSeenQuadratAnnouncement,
 	hasSeenWordRulesAnnouncement,
 } from "@/lib/puzzle-local";
 import type { HistorySummaryEntry, SessionUser } from "@/lib/puzzle-types";
@@ -52,13 +51,8 @@ const {
 	applyLocalEventMock,
 	hasSeenHowToPlayMock,
 	markHowToPlaySeenMock,
-	hasSeenProfilePreferencesTipMock,
-	markProfilePreferencesTipSeenMock,
-	hasSeenWelcomeMock,
 	isWelcomePostponedTodayMock,
-	markWelcomeSeenMock,
 	openHowToPlayMock,
-	openProfilePreferencesTipMock,
 	openSignInMock,
 } = vi.hoisted(() => ({
 	getWordCluesMock: vi.fn(),
@@ -66,13 +60,8 @@ const {
 	applyLocalEventMock: vi.fn(),
 	hasSeenHowToPlayMock: vi.fn(() => true),
 	markHowToPlaySeenMock: vi.fn(),
-	hasSeenProfilePreferencesTipMock: vi.fn(() => true),
-	markProfilePreferencesTipSeenMock: vi.fn(),
-	hasSeenWelcomeMock: vi.fn(() => true),
 	isWelcomePostponedTodayMock: vi.fn(() => false),
-	markWelcomeSeenMock: vi.fn(),
 	openHowToPlayMock: vi.fn(),
-	openProfilePreferencesTipMock: vi.fn(),
 	openSignInMock: vi.fn(),
 }));
 
@@ -101,21 +90,12 @@ vi.mock("@/lib/puzzle-local", async () => ({
 	getSortedAnonymousHistoryEntries: vi.fn(() => []),
 	hasSeenHowToPlay: hasSeenHowToPlayMock,
 	markHowToPlaySeen: markHowToPlaySeenMock,
-	hasSeenProfilePreferencesTip: hasSeenProfilePreferencesTipMock,
-	markProfilePreferencesTipSeen: markProfilePreferencesTipSeenMock,
-	hasSeenWelcome: hasSeenWelcomeMock,
 	isWelcomePostponedToday: isWelcomePostponedTodayMock,
-	markWelcomeSeen: markWelcomeSeenMock,
 }));
 
 vi.mock("./how-to-play-store", () => ({
 	openHowToPlay: openHowToPlayMock,
 	useHowToPlayOpen: vi.fn(() => false),
-}));
-
-vi.mock("@/components/profile-preferences-tip-store", () => ({
-	openProfilePreferencesTip: openProfilePreferencesTipMock,
-	useProfilePreferencesTipOpen: vi.fn(() => false),
 }));
 
 vi.mock("@/components/sign-in/sign-in-store", () => ({
@@ -185,7 +165,9 @@ function installMatchMediaMock(matches = false) {
 	});
 }
 
-function installLocalStorageMock(initial: Record<string, string> = {}) {
+function installLocalStorageMock(
+	initial: Record<string, string> = { "paraules-welcome-seen-v1": "1" },
+) {
 	const store = new Map<string, string>(Object.entries(initial));
 	Object.defineProperty(window, "localStorage", {
 		configurable: true,
@@ -304,21 +286,6 @@ function playedEntry(dateKey: string): HistorySummaryEntry {
 	};
 }
 
-const quadratSave = {
-	puzzleId: "quadrat:2026-04-10",
-	guessHashes: [],
-	guessedWordIds: [0],
-	revealedWordTokens: {},
-	hintedCells: [],
-	clueWordIds: [],
-	hintsUsed: 0,
-	guessCount: 1,
-	bonusWordsFound: 0,
-	shuffledLetters: [],
-	completedAt: null,
-	lastSyncedAt: null,
-};
-
 function renderDaily() {
 	return render(dailyView());
 }
@@ -330,16 +297,11 @@ function renderAnnouncementVisit() {
 		path: "/",
 		component: dailyView,
 	});
-	const quadrat = createRoute({
-		getParentRoute: () => root,
-		path: "/quadrat",
-		component: () => <h1>Quadrat game</h1>,
-	});
 	const router = createRouter({
-		routeTree: root.addChildren([home, quadrat]),
+		routeTree: root.addChildren([home]),
 		history: createMemoryHistory({ initialEntries: ["/"] }),
 	});
-	return { ...render(<RouterProvider router={router} />), router };
+	return render(<RouterProvider router={router} />);
 }
 
 async function submitCurrentGuess() {
@@ -370,7 +332,7 @@ async function submitCurrentGuess() {
 
 describe("Daily submit feedback", () => {
 	beforeEach(() => {
-		installLocalStorageMock({ "garbuix-quadrat-announcement-seen-v1": "1" });
+		installLocalStorageMock();
 		dailyDataState.dateKey = "2026-04-11";
 		dailyDataState.historyEntries = null;
 		sessionState.activeUser = null;
@@ -387,17 +349,10 @@ describe("Daily submit feedback", () => {
 		hasSeenHowToPlayMock.mockReset();
 		hasSeenHowToPlayMock.mockReturnValue(true);
 		markHowToPlaySeenMock.mockReset();
-		hasSeenProfilePreferencesTipMock.mockReset();
-		hasSeenProfilePreferencesTipMock.mockReturnValue(true);
-		markProfilePreferencesTipSeenMock.mockReset();
-		hasSeenWelcomeMock.mockReset();
-		hasSeenWelcomeMock.mockReturnValue(true);
 		isWelcomePostponedTodayMock.mockReset();
 		isWelcomePostponedTodayMock.mockReturnValue(false);
-		markWelcomeSeenMock.mockReset();
 		openHowToPlayMock.mockReset();
 		openSignInMock.mockReset();
-		openProfilePreferencesTipMock.mockReset();
 		installMatchMediaMock(false);
 		installResizeObserverMock();
 	});
@@ -619,7 +574,7 @@ describe("Daily submit feedback", () => {
 
 	it("starts new players in practice before showing a welcome dialog", async () => {
 		hasSeenHowToPlayMock.mockReturnValue(false);
-		hasSeenWelcomeMock.mockReturnValue(false);
+		installLocalStorageMock({});
 		renderDaily();
 		await waitFor(() => expect(openHowToPlayMock).toHaveBeenCalledTimes(1));
 		expect(screen.queryByText("Desa el teu progrés")).toBeNull();
@@ -643,203 +598,53 @@ describe("Daily submit feedback", () => {
 		expect(markHowToPlaySeenMock).not.toHaveBeenCalled();
 	});
 
-	it("opens the profile preferences tip after the how-to-play tutorial and marks it seen", async () => {
-		hasSeenHowToPlayMock.mockReturnValueOnce(true);
-		hasSeenProfilePreferencesTipMock.mockReturnValueOnce(false);
-
+	it("holds the welcome dialog back on the day of the tutorial", async () => {
+		installLocalStorageMock({});
+		isWelcomePostponedTodayMock.mockReturnValue(true);
 		renderDaily();
+		await screen.findByTestId("daily-grid");
+		expect(
+			screen.queryByRole("alertdialog", { name: "Desa el teu progrés" }),
+		).toBeNull();
+	});
 
-		await waitFor(() => {
-			expect(markProfilePreferencesTipSeenMock).toHaveBeenCalledTimes(1);
+	it("explains personalization in the welcome dialog and shows it only once", async () => {
+		installLocalStorageMock({});
+		const first = renderDaily();
+		const welcome = await screen.findByRole("alertdialog", {
+			name: "Desa el teu progrés",
 		});
-		expect(openProfilePreferencesTipMock).toHaveBeenCalledTimes(1);
-	});
-
-	it("does not auto-open the profile preferences tip on first visit before how-to-play", async () => {
-		hasSeenHowToPlayMock.mockReturnValue(false);
-
-		renderDaily();
-
-		await waitFor(() => {
-			expect(openHowToPlayMock).toHaveBeenCalledTimes(1);
-		});
-		expect(openProfilePreferencesTipMock).not.toHaveBeenCalled();
-		expect(markProfilePreferencesTipSeenMock).not.toHaveBeenCalled();
-	});
-
-	it("does not auto-open the profile preferences tip once it has been seen", async () => {
-		hasSeenHowToPlayMock.mockReturnValueOnce(true);
-		hasSeenProfilePreferencesTipMock.mockReturnValueOnce(true);
+		expect(within(welcome).getByText(/pots canviar el nom/)).toBeTruthy();
+		fireEvent.click(within(welcome).getByRole("button", { name: "Ara no" }));
+		await waitFor(() => expect(screen.queryByRole("alertdialog")).toBeNull());
+		first.unmount();
 
 		renderDaily();
-
-		expect(openProfilePreferencesTipMock).not.toHaveBeenCalled();
-		expect(markProfilePreferencesTipSeenMock).not.toHaveBeenCalled();
+		await screen.findByTestId("daily-grid");
+		expect(screen.queryByRole("alertdialog")).toBeNull();
 	});
 
-	it.each(["local", "google"])(
-		"announces Quadrat only once for an existing %s session",
-		async (kind) => {
-			installLocalStorageMock();
-			if (kind === "local") progressState.guessCount = 3;
-			else
-				sessionState.activeUser = {
-					id: "parent",
-					name: "Parent",
-					email: "parent@example.com",
-				};
-			const first = renderAnnouncementVisit();
-			await screen.findByRole("alertdialog", { name: "Garbuix quadrat" });
-			expect(screen.getByText("Quinze paraules en setze lletres")).toBeTruthy();
-			expect(
-				screen
-					.getByRole("link", { name: "Provar Garbuix quadrat" })
-					.getAttribute("href"),
-			).toBe("/quadrat");
-			expect(hasSeenQuadratAnnouncement()).toBe(true);
-			for (const key of "cosa") fireEvent.keyDown(window, { key });
-			fireEvent.keyDown(window, { key: "Enter" });
-			expect(resolveGuessMock).not.toHaveBeenCalled();
-			fireEvent.click(
-				screen.getByRole("button", { name: "Continuar amb Garbuix" }),
-			);
-			await waitFor(() => expect(screen.queryByRole("alertdialog")).toBeNull());
-			first.unmount();
-			renderAnnouncementVisit();
+	it.each(["1", String(Date.UTC(2026, 0, 1))])(
+		"honors an existing welcome marker (%s)",
+		async (marker) => {
+			installLocalStorageMock({ "paraules-welcome-seen-v1": marker });
+			renderDaily();
 			await screen.findByTestId("daily-grid");
 			expect(screen.queryByRole("alertdialog")).toBeNull();
 		},
 	);
 
-	it("lets a returning local player open Quadrat even before starting today's puzzle", async () => {
-		installLocalStorageMock();
-		vi.mocked(getSortedAnonymousHistoryEntries).mockReturnValue([
-			{
-				dateKey: "2026-04-10",
-				seed: 260410,
-				totalWords: 8,
-				guessedWords: 3,
-				guessCount: 4,
-				hintsUsed: 0,
-				completed: false,
-				lastUpdated: "2026-04-10T12:00:00Z",
-			},
-		]);
-		const { router } = renderAnnouncementVisit();
-		fireEvent.click(
-			await screen.findByRole("link", { name: "Provar Garbuix quadrat" }),
-		);
-		await screen.findByRole("heading", { name: "Quadrat game" });
-		expect(router.state.location.pathname).toBe("/quadrat");
-		expect(hasSeenQuadratAnnouncement()).toBe(true);
-	});
-
-	it.each([
-		[
-			"finished the Quadrat tutorial",
-			{ "garbuix-quadrat-tutorial-seen-v1": "1" },
-		],
-		[
-			"has a guest Quadrat save",
-			{
-				"garbuix-quadrat-v1:guest": JSON.stringify({
-					"2026-04-10": quadratSave,
-				}),
-			},
-		],
-	])("does not announce Quadrat to a player who %s", async (_, storage) => {
-		installLocalStorageMock(storage);
-		progressState.guessCount = 3;
+	it("opens sign-in when the player chooses Entrar", async () => {
+		installLocalStorageMock({});
 		renderDaily();
-		await screen.findByTestId("daily-grid");
-		expect(screen.queryByRole("alertdialog")).toBeNull();
-		expect(hasSeenQuadratAnnouncement()).toBe(false);
-	});
-
-	it("does not announce Quadrat to an account that played it on this device", async () => {
-		installLocalStorageMock({
-			"garbuix-quadrat-v1:parent": JSON.stringify({
-				"2026-04-10": quadratSave,
-			}),
+		const welcome = await screen.findByRole("alertdialog", {
+			name: "Desa el teu progrés",
 		});
-		sessionState.activeUser = {
-			id: "parent",
-			name: "Parent",
-			email: "parent@example.com",
-		};
-		renderDaily();
-		await screen.findByTestId("daily-grid");
-		expect(screen.queryByRole("alertdialog")).toBeNull();
-	});
-
-	it("does not announce Quadrat to a new local player or interrupt their first guesses", async () => {
-		installLocalStorageMock();
-		const view = renderDaily();
-		await screen.findByTestId("daily-grid");
-		expect(screen.queryByRole("alertdialog")).toBeNull();
-		progressState.guessCount = 1;
-		view.rerender(dailyView());
-		expect(screen.queryByRole("alertdialog")).toBeNull();
-		expect(hasSeenQuadratAnnouncement()).toBe(false);
-	});
-
-	it("holds the welcome dialog back on the day of the tutorial", async () => {
-		installLocalStorageMock();
-		hasSeenWelcomeMock.mockReturnValue(false);
-		isWelcomePostponedTodayMock.mockReturnValue(true);
-		renderDaily();
-		await screen.findByTestId("daily-grid");
-		expect(screen.queryByText("Desa el teu progrés")).toBeNull();
-	});
-
-	it("keeps the welcome dialog and does not follow it with a Quadrat announcement", async () => {
-		installLocalStorageMock();
-		progressState.guessCount = 3;
-		hasSeenWelcomeMock.mockReturnValue(false);
-		renderDaily();
-		await screen.findByRole("alertdialog", { name: "Desa el teu progrés" });
-		expect(screen.queryByText("Quinze paraules en setze lletres")).toBeNull();
-		fireEvent.click(screen.getByRole("button", { name: "Ara no" }));
-		await waitFor(() => expect(screen.queryByRole("alertdialog")).toBeNull());
-		expect(hasSeenQuadratAnnouncement()).toBe(false);
-	});
-
-	it("opens only the sign-in dialog when the welcome ends in Entrar", async () => {
-		installLocalStorageMock();
-		hasSeenWelcomeMock.mockReturnValue(false);
-		hasSeenProfilePreferencesTipMock.mockReturnValue(false);
-		renderDaily();
-		await screen.findByRole("alertdialog", { name: "Desa el teu progrés" });
-		fireEvent.click(screen.getByRole("button", { name: "Entrar" }));
+		fireEvent.click(within(welcome).getByRole("button", { name: "Entrar" }));
 		await waitFor(() => expect(screen.queryByRole("alertdialog")).toBeNull());
 		expect(openSignInMock).toHaveBeenCalledOnce();
-		expect(markWelcomeSeenMock).toHaveBeenCalled();
-		expect(openProfilePreferencesTipMock).not.toHaveBeenCalled();
 		expect(openHowToPlayMock).not.toHaveBeenCalled();
 	});
-
-	it.each(["tutorial", "profile tip"])(
-		"defers Quadrat for the whole visit when the %s is due",
-		async (kind) => {
-			installLocalStorageMock();
-			progressState.guessCount = 3;
-			if (kind === "tutorial") hasSeenHowToPlayMock.mockReturnValue(false);
-			else hasSeenProfilePreferencesTipMock.mockReturnValue(false);
-			const view = renderDaily();
-			await waitFor(() =>
-				expect(
-					kind === "tutorial"
-						? openHowToPlayMock
-						: openProfilePreferencesTipMock,
-				).toHaveBeenCalledTimes(1),
-			);
-			hasSeenHowToPlayMock.mockReturnValue(true);
-			hasSeenProfilePreferencesTipMock.mockReturnValue(true);
-			view.rerender(dailyView());
-			expect(screen.queryByRole("alertdialog")).toBeNull();
-			expect(hasSeenQuadratAnnouncement()).toBe(false);
-		},
-	);
 
 	it.each(["local", "google"])(
 		"explains the new word rules once to a returning %s player",
@@ -861,7 +666,6 @@ describe("Daily submit feedback", () => {
 			const first = renderAnnouncementVisit();
 			await screen.findByRole("alertdialog", { name: "Més paraules vàlides" });
 			expect(hasSeenWordRulesAnnouncement()).toBe(true);
-			expect(hasSeenQuadratAnnouncement()).toBe(false);
 			for (const key of "cosa") fireEvent.keyDown(window, { key });
 			fireEvent.keyDown(window, { key: "Enter" });
 			expect(resolveGuessMock).not.toHaveBeenCalled();
@@ -869,18 +673,17 @@ describe("Daily submit feedback", () => {
 			await waitFor(() => expect(screen.queryByRole("alertdialog")).toBeNull());
 			first.unmount();
 			renderAnnouncementVisit();
-			await screen.findByRole("alertdialog", { name: "Garbuix quadrat" });
+			await screen.findByTestId("daily-grid");
 			expect(screen.queryByText("Més paraules vàlides")).toBeNull();
 		},
 	);
 
 	it("explains the new word rules before the welcome dialog", async () => {
-		installLocalStorageMock({ "garbuix-quadrat-announcement-seen-v1": "1" });
+		installLocalStorageMock({});
 		dailyDataState.dateKey = "2026-11-09";
 		vi.mocked(getSortedAnonymousHistoryEntries).mockReturnValue([
 			playedEntry("2026-10-26"),
 		]);
-		hasSeenWelcomeMock.mockReturnValue(false);
 		renderAnnouncementVisit();
 		await screen.findByRole("alertdialog", { name: "Més paraules vàlides" });
 		expect(screen.queryByText("Desa el teu progrés")).toBeNull();
@@ -893,7 +696,7 @@ describe("Daily submit feedback", () => {
 	])(
 		"does not explain the new word rules %s",
 		async (_, dateKey, playedDateKey) => {
-			installLocalStorageMock({ "garbuix-quadrat-announcement-seen-v1": "1" });
+			installLocalStorageMock();
 			dailyDataState.dateKey = dateKey;
 			vi.mocked(getSortedAnonymousHistoryEntries).mockReturnValue([
 				playedEntry(playedDateKey),
@@ -929,7 +732,10 @@ describe("Daily submit feedback", () => {
 	});
 
 	it("does not vibrate when the user has disabled vibration", async () => {
-		installLocalStorageMock({ "paraules-vibration-v1": "0" });
+		installLocalStorageMock({
+			"paraules-welcome-seen-v1": "1",
+			"paraules-vibration-v1": "0",
+		});
 		const vibrateMock = installVibrateMock();
 
 		renderDaily();
@@ -961,7 +767,10 @@ describe("Daily submit feedback", () => {
 
 	it("vibrates when the user enabled vibration despite reduced motion", async () => {
 		installMatchMediaMock(true);
-		installLocalStorageMock({ "paraules-vibration-v1": "1" });
+		installLocalStorageMock({
+			"paraules-welcome-seen-v1": "1",
+			"paraules-vibration-v1": "1",
+		});
 		const vibrateMock = installVibrateMock();
 
 		renderDaily();

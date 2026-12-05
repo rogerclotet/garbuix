@@ -12,7 +12,6 @@ import { useDecodedProgress } from "@/components/puzzle/use-decoded-progress";
 import { useLetterLayout } from "@/components/puzzle/use-letter-layout";
 import { usePuzzleAnimations } from "@/components/puzzle/use-puzzle-animations";
 import { usePuzzleKeyboard } from "@/components/puzzle/use-puzzle-keyboard";
-import { QuadratAnnouncementDialog } from "@/components/quadrat/quadrat-announcement-dialog";
 import { openSignIn } from "@/components/sign-in/sign-in-store";
 import { WORD_LIST_SECTION_ID } from "@/lib/clue-request-types";
 import {
@@ -175,19 +174,15 @@ function DailyGame({
 	});
 	const {
 		welcomeOpen,
-		quadratAnnouncementOpen,
-		setQuadratAnnouncementOpen,
 		wordRulesAnnouncementOpen,
 		setWordRulesAnnouncementOpen,
 		tutorialOpen,
-		handleWelcomeOpenChange,
-		handleWelcomeSignIn,
+		setWelcomeOpen,
 	} = useDailyOnboarding({
 		activeUser,
 		puzzleDateKey: puzzle.dateKey,
 		accountHistoryEntries: initialData.historyEntries,
 		isPresentable,
-		derivedProgress,
 		sharePreviewOpen,
 		winDialogOpen,
 	});
@@ -238,7 +233,6 @@ function DailyGame({
 			isPresentable &&
 			!isComplete &&
 			!tutorialOpen &&
-			!quadratAnnouncementOpen &&
 			!wordRulesAnnouncementOpen,
 		letters: derivedProgress.shuffledLetters,
 		guess: currentGuess,
@@ -381,15 +375,7 @@ function DailyGame({
 					</div>
 				</div>
 			</div>
-			<WelcomeDialog
-				open={welcomeOpen}
-				onOpenChange={handleWelcomeOpenChange}
-				onSignIn={handleWelcomeSignIn}
-			/>
-			<QuadratAnnouncementDialog
-				open={quadratAnnouncementOpen}
-				onOpenChange={setQuadratAnnouncementOpen}
-			/>
+			<WelcomeDialog open={welcomeOpen} onOpenChange={setWelcomeOpen} />
 			<WordRulesAnnouncementDialog
 				open={wordRulesAnnouncementOpen}
 				onOpenChange={setWordRulesAnnouncementOpen}

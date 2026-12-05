@@ -15,19 +15,10 @@ const ACCOUNT_CACHE_PREFIX = "paraules-account-cache-v1:";
 const IMPORT_MARKER_PREFIX = "paraules-account-import-v1:";
 const DEVICE_ID_KEY = "paraules-device-id-v1";
 const HOW_TO_PLAY_SEEN_KEY = "paraules-how-to-play-seen-v1";
-const PROFILE_PREFERENCES_TIP_SEEN_KEY =
-	"paraules-profile-preferences-tip-seen-v1";
 const WELCOME_SEEN_KEY = "paraules-welcome-seen-v1";
 const WELCOME_POSTPONED_DATE_KEY = "garbuix-welcome-postponed-date-v1";
-const QUADRAT_ANNOUNCEMENT_SEEN_KEY = "garbuix-quadrat-announcement-seen-v1";
 const WORD_RULES_ANNOUNCEMENT_SEEN_KEY =
 	"garbuix-word-rules-announcement-seen-v1";
-const LEADERBOARD_MODERATION_SEEN_KEY =
-	"garbuix-leaderboard-moderation-seen-v1";
-// Re-show the welcome dialog to anonymous users periodically so they keep
-// getting nudged to sign in. We store the last-shown timestamp and only
-// suppress the dialog within this cooldown window.
-const WELCOME_RESHOW_COOLDOWN_MS = 7 * 24 * 60 * 60 * 1000;
 
 function readJson<T>(key: string): T | null {
 	if (typeof window === "undefined") return null;
@@ -191,25 +182,10 @@ export function markHowToPlaySeen() {
 	window.localStorage.setItem(HOW_TO_PLAY_SEEN_KEY, "1");
 }
 
-export function hasSeenProfilePreferencesTip(): boolean {
-	if (typeof window === "undefined") return true;
-	return window.localStorage.getItem(PROFILE_PREFERENCES_TIP_SEEN_KEY) === "1";
-}
-
-export function markProfilePreferencesTipSeen() {
-	if (typeof window === "undefined") return;
-	window.localStorage.setItem(PROFILE_PREFERENCES_TIP_SEEN_KEY, "1");
-}
-
 export function hasSeenWelcome(): boolean {
 	if (typeof window === "undefined") return true;
-	const raw = window.localStorage.getItem(WELCOME_SEEN_KEY);
-	if (!raw) return false;
-	// Legacy installs stored "1"; Number("1") is far enough in the past to fall
-	// outside the cooldown, so those users see the refreshed dialog once more.
-	const lastSeen = Number(raw);
-	if (!Number.isFinite(lastSeen)) return false;
-	return Date.now() - lastSeen < WELCOME_RESHOW_COOLDOWN_MS;
+	// Previous releases stored either "1" or a last-seen timestamp.
+	return Boolean(window.localStorage.getItem(WELCOME_SEEN_KEY));
 }
 
 export function markWelcomeSeen() {
@@ -251,22 +227,6 @@ function markAnnouncementSeen(key: string): void {
 		// A blocked storage write must not interrupt the game.
 		if (!(error instanceof DOMException)) throw error;
 	}
-}
-
-export function hasSeenQuadratAnnouncement(): boolean {
-	return hasSeenAnnouncement(QUADRAT_ANNOUNCEMENT_SEEN_KEY);
-}
-
-export function markQuadratAnnouncementSeen(): void {
-	markAnnouncementSeen(QUADRAT_ANNOUNCEMENT_SEEN_KEY);
-}
-
-export function hasSeenLeaderboardModeration(): boolean {
-	return hasSeenAnnouncement(LEADERBOARD_MODERATION_SEEN_KEY);
-}
-
-export function markLeaderboardModerationSeen(): void {
-	markAnnouncementSeen(LEADERBOARD_MODERATION_SEEN_KEY);
 }
 
 export function hasSeenWordRulesAnnouncement(): boolean {

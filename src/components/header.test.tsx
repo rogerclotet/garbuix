@@ -33,10 +33,6 @@ vi.mock("@/components/daily/how-to-play-dialog", () => ({
 vi.mock("@/components/mini/mini-help-dialog", () => ({
 	MiniHelpDialog: () => null,
 }));
-vi.mock("@/components/profile-preferences-tip-dialog", () => ({
-	ProfilePreferencesTipDialog: () => null,
-}));
-
 beforeEach(() => {
 	vi.spyOn(window, "scrollTo").mockImplementation(() => {});
 });

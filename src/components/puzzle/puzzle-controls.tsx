@@ -304,7 +304,7 @@ export function PuzzleControls({
 					mini
 						? "Mantén premut per revelar una lletra. Pistes il·limitades."
 						: aiClueMode
-							? "Mantén premut per rebre una pista de la IA"
+							? "Mantén premut per rebre una pista descriptiva"
 							: "Mantén premut per revelar una lletra"
 				}
 				highlighted={tutorialTarget?.kind === "hint"}
