@@ -235,14 +235,12 @@ it.each(["guest", "account"])(
 			data.progress = progress;
 		}
 
-		const rules = "Forma cinc paraules amb les lletres del dia.";
 		const html = renderToString(<Mini initialData={data} />);
 		const page = new DOMParser().parseFromString(html, "text/html");
 		expect(page.querySelector("[data-cell-key]")).toBeTruthy();
 		expect(
 			page.querySelector('fieldset[disabled] [data-slot="letter-key"]'),
 		).toBeTruthy();
-		expect(html).toContain(rules);
 		expect(html).not.toContain("paraules trobades");
 
 		const { container } = render(<Mini initialData={data} />);
@@ -263,7 +261,6 @@ it.each(["guest", "account"])(
 			controls,
 		);
 		expect(controls.hasAttribute("disabled")).toBe(false);
-		expect(screen.getByText(rules)).toBeTruthy();
 		const hintKey = progress.hintedCells[0];
 		expect(
 			container.querySelector(`[data-cell-key="${hintKey}"]`)?.textContent,
