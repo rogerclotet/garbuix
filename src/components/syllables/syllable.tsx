@@ -206,9 +206,6 @@ function SyllableGame({
 				<PuzzleConfetti fire={celebrate && displayComplete} />
 				{displayComplete ? (
 					<PuzzleCompletion
-						game="syllables"
-						dateKey={puzzle.dateKey}
-						userId={userId}
 						justCompleted={celebrate}
 						recap={{ kind: "stars", stars: wordProgress }}
 					/>

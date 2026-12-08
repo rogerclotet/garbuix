@@ -1,23 +1,15 @@
 import { Check, Flame } from "lucide-react";
 import type { ReactNode } from "react";
-import type { GameMode } from "@/lib/use-rendered-route";
-import { OtherDailyGames } from "./other-daily-games";
 
 type CompletionRecap =
 	| { kind: "stars"; stars: ReactNode }
 	| { kind: "stats"; attempts: number; clues: number; streak: number };
 
 export function PuzzleCompletion({
-	game,
-	dateKey,
-	userId,
 	justCompleted,
 	recap,
 	actions,
 }: {
-	game: GameMode;
-	dateKey: string;
-	userId: string | null;
 	justCompleted: boolean;
 	recap: CompletionRecap;
 	actions?: ReactNode;
@@ -61,14 +53,6 @@ export function PuzzleCompletion({
 					</div>
 				</div>
 				{actions}
-			</div>
-			<div className="mt-3 empty:hidden">
-				<OtherDailyGames
-					key={`${game}:${dateKey}:${userId ?? ""}`}
-					game={game}
-					dateKey={dateKey}
-					userId={userId}
-				/>
 			</div>
 		</section>
 	);
