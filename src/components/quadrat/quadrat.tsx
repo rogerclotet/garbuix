@@ -43,7 +43,7 @@ import {
 } from "@/lib/quadrat-server-fns";
 import { QUADRAT_MIN_WORD_LENGTH } from "@/lib/quadrat-types";
 import { useWordClues } from "@/lib/use-word-clues";
-import { QuadratBoard } from "./quadrat-board";
+import { QUADRAT_CLUE_HIGHLIGHT_MS, QuadratBoard } from "./quadrat-board";
 import { QuadratShareDialog } from "./quadrat-share-dialog";
 import { openQuadratTutorial } from "./quadrat-tutorial-store";
 import { QuadratWordList } from "./quadrat-word-list";
@@ -99,6 +99,11 @@ function QuadratGame({
 	const { flashPath, flashFoundPath, clearFlashPath } = useFlashPath();
 	const [celebrate, setCelebrate] = useState(false);
 	const [busy, setBusy] = useState(false);
+	const [cluePlayback, setCluePlayback] = useState<{
+		wordId: number;
+		sequence: number;
+	} | null>(null);
+	const [wordSheetOpen, setWordSheetOpen] = useState(false);
 	const submitting = useRef(false);
 	// Clues the player just asked for, announced once their text arrives.
 	const pendingClueToastsRef = useRef(new Set<number>());
@@ -121,13 +126,26 @@ function QuadratGame({
 		pendingEventCount: syncPending ? 1 : 0,
 		fetchClues: getQuadratClues,
 	});
-	const clueStarts = useMemo(
-		() =>
-			Object.entries(frame?.clueStarts ?? {})
-				.filter(([id]) => !visibleProgress.guessedWordIds.includes(Number(id)))
-				.map(([, start]) => start),
-		[frame, visibleProgress.guessedWordIds],
-	);
+	const clueCells =
+		cluePlayback &&
+		!complete &&
+		!expired &&
+		!visibleProgress.guessedWordIds.includes(cluePlayback.wordId)
+			? frame?.clueStarts[cluePlayback.wordId]
+			: undefined;
+	const clueVisible = clueCells !== undefined;
+
+	useEffect(() => {
+		if (!cluePlayback || !clueVisible) return;
+		const timer = window.setTimeout(
+			() =>
+				setCluePlayback((current) =>
+					current === cluePlayback ? null : current,
+				),
+			QUADRAT_CLUE_HIGHLIGHT_MS,
+		);
+		return () => window.clearTimeout(timer);
+	}, [cluePlayback, clueVisible]);
 
 	useEffect(() => {
 		for (const wordId of [...pendingClueToastsRef.current]) {
@@ -247,6 +265,13 @@ function QuadratGame({
 		],
 	);
 
+	const playClue = (wordId: number) => {
+		setCluePlayback((current) => ({
+			wordId,
+			sequence: (current?.sequence ?? 0) + 1,
+		}));
+	};
+
 	const handleHint = () => {
 		if (!canUseHint) return;
 		const choice =
@@ -256,6 +281,7 @@ function QuadratGame({
 			dispatch(createPuzzleEvent("text_hint_requested", { wordId: choice.id }))
 		) {
 			pendingClueToastsRef.current.add(choice.id);
+			playClue(choice.id);
 		}
 	};
 
@@ -277,7 +303,11 @@ function QuadratGame({
 			path={path}
 			interactive={interactive}
 			complete={frame !== null && displayComplete}
-			clueStarts={clueStarts}
+			clueHighlight={
+				cluePlayback && clueCells
+					? { cells: clueCells, sequence: cluePlayback.sequence }
+					: undefined
+			}
 			flashPath={flashPath}
 			onPathChange={handlePathChange}
 			onRelease={(released) => void handleRelease(released)}
@@ -305,8 +335,19 @@ function QuadratGame({
 			wordSlots={puzzle.wordSlots}
 			guessedWordIds={visibleProgress.guessedWordIds}
 			answers={frame.answers}
-			clueWordIds={visibleProgress.clueWordIds}
 			clueTexts={clueTexts}
+			clues={{
+				prefixes: new Map(
+					Object.entries(frame.clueStarts).map(([id, cells]) => [
+						Number(id),
+						getWordFromPath(puzzle.letters, cells).toUpperCase(),
+					]),
+				),
+				onReplay: (wordId) => {
+					setWordSheetOpen(false);
+					playClue(wordId);
+				},
+			}}
 		/>
 	);
 
@@ -418,6 +459,8 @@ function QuadratGame({
 								<QuadratWordSheet
 									foundCount={foundCount}
 									totalWords={totalWords}
+									open={wordSheetOpen}
+									onOpenChange={setWordSheetOpen}
 								>
 									{wordList}
 								</QuadratWordSheet>

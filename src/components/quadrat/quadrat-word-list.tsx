@@ -1,6 +1,7 @@
-import { Check, Circle, Info, Sparkles } from "lucide-react";
+import { Check, Circle, Info, LocateFixed, Sparkles } from "lucide-react";
 import { getOptimotDefinitionUrl } from "@/lib/puzzle-helpers";
 import type { QuadratWordSlot } from "@/lib/quadrat-types";
+import { cn } from "@/lib/utils";
 
 function ClueLine({ text }: { text: string }) {
 	return (
@@ -10,22 +11,23 @@ function ClueLine({ text }: { text: string }) {
 	);
 }
 
-// The same rows as the classic list, without the grid to point at.
 export function QuadratWordList({
 	wordSlots,
 	guessedWordIds,
 	answers,
-	clueWordIds,
 	clueTexts,
+	clues,
 }: {
 	wordSlots: Pick<QuadratWordSlot, "id" | "length">[];
 	guessedWordIds: number[];
 	answers: Record<number, string>;
-	clueWordIds: number[];
 	clueTexts: Record<number, string>;
+	clues?: {
+		prefixes: ReadonlyMap<number, string>;
+		onReplay: (wordId: number) => void;
+	};
 }) {
 	const foundOrder = new Map(guessedWordIds.map((id, index) => [id, index]));
-	const clued = new Set(clueWordIds);
 	// Latest find first, as in the classic list.
 	const foundSlots = wordSlots
 		.filter((slot) => foundOrder.has(slot.id) && answers[slot.id])
@@ -37,7 +39,8 @@ export function QuadratWordList({
 		.filter((slot) => !foundOrder.has(slot.id))
 		.sort(
 			(left, right) =>
-				Number(clued.has(right.id)) - Number(clued.has(left.id)) ||
+				Number(clues?.prefixes.has(right.id) ?? false) -
+					Number(clues?.prefixes.has(left.id) ?? false) ||
 				left.length - right.length ||
 				left.id - right.id,
 		);
@@ -52,19 +55,27 @@ export function QuadratWordList({
 					</h4>
 				) : null}
 				{missingSlots.map((slot) => {
-					const isClued = clued.has(slot.id);
+					const prefix = clues?.prefixes.get(slot.id);
 					const clueText = clueTexts[slot.id];
+					const canReplay = clues !== undefined && prefix !== undefined;
+					const Row = canReplay ? "button" : "div";
 					return (
-						<div
+						<Row
 							key={slot.id}
-							className={`relative flex min-w-0 flex-col border-b border-border/60 py-2 pl-2 ${isClued ? "word-clue-marker" : ""}`}
+							type={canReplay ? "button" : undefined}
+							className={cn(
+								"flex min-w-0 flex-col border-b border-border/60 py-2 pl-2",
+								canReplay &&
+									"relative w-full cursor-pointer text-left hover:bg-muted/40 focus-visible:outline-2 focus-visible:outline-ring before:pointer-events-none before:absolute before:inset-y-3 before:left-0 before:w-0.5 before:rounded-full before:bg-pangram",
+							)}
+							onClick={canReplay ? () => clues.onReplay(slot.id) : undefined}
 						>
-							<div className="flex min-h-9 items-center gap-2">
+							<span className="flex min-h-9 w-full items-center gap-2">
 								<span
-									className={`flex size-5 shrink-0 items-center justify-center ${isClued ? "text-primary" : "text-muted-foreground"}`}
+									className={`flex size-5 shrink-0 items-center justify-center ${prefix ? "text-pangram-foreground" : "text-muted-foreground"}`}
 									aria-hidden="true"
 								>
-									{isClued ? (
+									{prefix ? (
 										<Sparkles className="size-4" />
 									) : (
 										<Circle className="size-2" />
@@ -74,21 +85,25 @@ export function QuadratWordList({
 									className="min-w-0 font-bold tracking-[0.3em] text-muted-foreground"
 									aria-hidden="true"
 								>
-									{"_".repeat(slot.length)}
+									{prefix ? (
+										<span className="text-foreground">{prefix}</span>
+									) : null}
+									{"_".repeat(slot.length - (prefix ? 2 : 0))}
 								</span>
-								<span className="sr-only">Paraula per descobrir</span>
-								<span className="ml-auto shrink-0 text-[0.625rem] text-muted-foreground font-ui">
+								<span className="sr-only">
+									{prefix
+										? `Mostra al tauler la pista de ${prefix}.`
+										: "Paraula per descobrir"}
+								</span>
+								<span className="ml-auto flex shrink-0 items-center gap-2 text-[0.625rem] text-muted-foreground font-ui">
 									{slot.length} lletres
+									{prefix ? (
+										<LocateFixed className="size-4" aria-hidden />
+									) : null}
 								</span>
-							</div>
-							{/* The board already marks the first letter, so a clue whose
-							    text never arrives still helps. */}
-							{isClued ? (
-								<ClueLine
-									text={clueText ?? "Comença per la lletra marcada al tauler."}
-								/>
-							) : null}
-						</div>
+							</span>
+							{canReplay && clueText ? <ClueLine text={clueText} /> : null}
+						</Row>
 					);
 				})}
 				{foundSlots.length > 0 ? (

@@ -511,7 +511,7 @@ code {
 		color-mix(in srgb, var(--color-primary) 42%, transparent);
 }
 
-/* Clues share the same green-to-blue accent in the word list and grid. */
+/* Classic clues share the same green-to-blue accent in the word list and grid. */
 :root {
 	--clue-gradient: linear-gradient(
 		120deg,
@@ -554,11 +554,29 @@ code {
 	}
 }
 
-/* Garbuix quadrat's tiles have a thicker border, which the clue ring covers
-   instead of sitting inside. */
-.quadrat-cell.clue-gradient-cell::before {
+@keyframes quadrat-clue-fade {
+	0%,
+	85% {
+		opacity: 1;
+	}
+	100% {
+		opacity: 0;
+	}
+}
+
+.quadrat-clue-fade {
+	animation-name: quadrat-clue-fade;
+	animation-timing-function: ease-out;
+	animation-fill-mode: forwards;
+}
+
+.quadrat-clue-ring {
+	position: absolute;
 	inset: -2px;
-	border-width: 2px;
+	border: 2px solid var(--color-pangram);
+	border-radius: inherit;
+	corner-shape: inherit;
+	pointer-events: none;
 }
 
 /* When the requested-clue ring has been lit for its 5s window, fade it back to
@@ -601,6 +619,10 @@ code {
 }
 
 @media (prefers-reduced-motion: reduce) {
+	.quadrat-clue-fade {
+		animation-name: none;
+	}
+
 	.grid-word-just-guessed-cell {
 		animation: none;
 	}

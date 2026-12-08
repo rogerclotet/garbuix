@@ -28,6 +28,10 @@ const START_HIT_RADIUS = 0.7;
 const FLASH_STAGGER_MS = 34;
 const CELLS = Array.from({ length: QUADRAT_CELL_COUNT }, (_, cell) => cell);
 const NO_GUIDE: number[] = [];
+export const QUADRAT_CLUE_HIGHLIGHT_MS = 4_000;
+const CLUE_FADE_TIMING = {
+	animationDuration: `${QUADRAT_CLUE_HIGHLIGHT_MS}ms`,
+};
 
 function toPercent(units: number): string {
 	return `${(units / SPAN) * 100}%`;
@@ -74,6 +78,37 @@ function ConnectionLine({
 	);
 }
 
+function ClueLine({ cells }: { cells: readonly [number, number] }) {
+	const gradientId = useId();
+	const start = getQuadratCellCenter(cells[0]);
+	const end = getQuadratCellCenter(cells[1]);
+	return (
+		<>
+			<defs>
+				<linearGradient
+					id={gradientId}
+					gradientUnits="userSpaceOnUse"
+					x1={start.x}
+					y1={start.y}
+					x2={end.x}
+					y2={end.y}
+				>
+					{/* The tiles cover roughly the first and last thirds of the line. */}
+					<stop offset="30%" stopColor="var(--color-pangram)" />
+					<stop offset="68%" stopColor="var(--color-pangram)" stopOpacity={0} />
+				</linearGradient>
+			</defs>
+			<ConnectionLine
+				cells={cells}
+				className="quadrat-clue-fade"
+				style={CLUE_FADE_TIMING}
+				stroke={`url(#${gradientId})`}
+				width={0.16}
+			/>
+		</>
+	);
+}
+
 export function QuadratBoard({
 	ariaLabel = "Tauler de lletres. Arrossega d'una lletra a l'altra per formar una paraula.",
 	letters,
@@ -82,7 +117,7 @@ export function QuadratBoard({
 	path,
 	interactive,
 	complete,
-	clueStarts,
+	clueHighlight,
 	flashPath,
 	guidePath = NO_GUIDE,
 	onPathChange,
@@ -97,7 +132,7 @@ export function QuadratBoard({
 	interactive: boolean;
 	// A finished board shows every letter and line plainly, without counts.
 	complete: boolean;
-	clueStarts: Array<[number, number]>;
+	clueHighlight?: { cells: readonly [number, number]; sequence: number };
 	// The word just found, lit letter by letter while it shows above the board.
 	flashPath: number[] | null;
 	// The tutorial's marked route: its tiles and lines stand out, and its
@@ -109,16 +144,12 @@ export function QuadratBoard({
 	const boardRef = useRef<HTMLFieldSetElement>(null);
 	// The live drag, read by pointer handlers between renders.
 	const dragRef = useRef<{ pointerId: number; path: number[] } | null>(null);
-	const gradientIdPrefix = useId();
 	const visibleConnections = complete
 		? connections
 		: connections.filter(({ cells: [from, to] }) =>
 				isConnectionAvailable(board, from, to),
 			);
-	const clueStartCells = useMemo(
-		() => new Set(clueStarts.map(([first]) => first)),
-		[clueStarts],
-	);
+	const clue = complete ? undefined : clueHighlight;
 	const guideCells = useMemo(() => new Set(guidePath), [guidePath]);
 
 	const toBoardUnits = (event: { clientX: number; clientY: number }) => {
@@ -212,28 +243,6 @@ export function QuadratBoard({
 				className="pointer-events-none absolute inset-0 size-full overflow-visible"
 				aria-hidden
 			>
-				<defs>
-					{clueStarts.map(([from, to]) => {
-						const start = getQuadratCellCenter(from);
-						const end = getQuadratCellCenter(to);
-						return (
-							// User-space coordinates: a bounding-box gradient on a
-							// straight line has zero height and paints nothing.
-							<linearGradient
-								key={`${from}-${to}`}
-								id={`${gradientIdPrefix}-clue-${from}-${to}`}
-								gradientUnits="userSpaceOnUse"
-								x1={start.x}
-								y1={start.y}
-								x2={end.x}
-								y2={end.y}
-							>
-								<stop offset="0%" stopColor="var(--color-green-500)" />
-								<stop offset="100%" stopColor="var(--color-blue-500)" />
-							</linearGradient>
-						);
-					})}
-				</defs>
 				{visibleConnections.map(({ cells }) => (
 					<ConnectionLine
 						key={`${cells[0]}-${cells[1]}`}
@@ -243,16 +252,7 @@ export function QuadratBoard({
 						width={0.09}
 					/>
 				))}
-				{complete
-					? null
-					: clueStarts.map(([from, to]) => (
-							<ConnectionLine
-								key={`clue-${from}-${to}`}
-								cells={[from, to]}
-								stroke={`url(#${gradientIdPrefix}-clue-${from}-${to})`}
-								width={0.16}
-							/>
-						))}
+				{clue ? <ClueLine key={clue.sequence} cells={clue.cells} /> : null}
 				{guideConnections.map((cells) => (
 					<ConnectionLine
 						key={`guide-${cells[0]}-${cells[1]}`}
@@ -321,12 +321,19 @@ export function QuadratBoard({
 								"quadrat-guide-start",
 							// A tile the word used up dims once its light goes out.
 							!complete && uses === 0 && !flashing && "opacity-30",
-							!complete && clueStartCells.has(cell) && "clue-gradient-cell",
 							flashing && "quadrat-found-cell",
 						)}
 						style={style}
 					>
 						{label}
+						{cell === clue?.cells[0] ? (
+							<span
+								key={clue.sequence}
+								aria-hidden
+								className="quadrat-clue-ring quadrat-clue-fade"
+								style={CLUE_FADE_TIMING}
+							/>
+						) : null}
 						{!complete && uses > 0 ? (
 							<span
 								aria-hidden
