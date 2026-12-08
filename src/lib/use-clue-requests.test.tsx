@@ -2,7 +2,9 @@
 
 import { act, cleanup, render } from "@testing-library/react";
 import { StrictMode } from "react";
+import { renderToStaticMarkup } from "react-dom/server";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
+import { DailyWordList } from "@/components/daily/daily-word-list";
 import type { ClueRequestStreamEvent } from "@/lib/clue-request-types";
 import { ClueRequestsProvider, useClueRequests } from "./use-clue-requests";
 
@@ -122,6 +124,59 @@ describe("ClueRequestsProvider snapshot replay", () => {
 		vi.useRealTimers();
 		vi.unstubAllGlobals();
 		vi.restoreAllMocks();
+	});
+
+	it("server-renders saved help confirmations before the stream connects", () => {
+		const helped = {
+			requesterId: "asker-1",
+			requesterName: "Anna",
+			wordId: 3,
+			text: "El que tens al teu voltant",
+			at: "2026-06-11T08:00:00.000Z",
+		};
+		function HelpConfirmations() {
+			const { helpGivenRecords } = useClueRequests();
+			return (
+				<DailyWordList
+					puzzle={{
+						wordSlots: [
+							{
+								id: 3,
+								startRow: 0,
+								startCol: 0,
+								direction: "horizontal",
+								length: 4,
+							},
+						],
+					}}
+					guessedWordIds={[3]}
+					revealedAnswers={{ 3: "cosa" }}
+					cellLetters={new Map()}
+					helpGivenRecords={helpGivenRecords}
+				/>
+			);
+		}
+		const view = (
+			<ClueRequestsProvider
+				dateKey={DATE_KEY}
+				localUserId={USER_ID}
+				initialHelpGiven={[helped]}
+			>
+				<HelpConfirmations />
+				<Probe />
+			</ClueRequestsProvider>
+		);
+
+		expect(renderToStaticMarkup(view)).toContain("Has ajudat Anna");
+		expect(MockEventSource.instances).toHaveLength(0);
+
+		render(view);
+		expect(context().helpGivenRecords).toEqual([helped]);
+		const next = { ...helped, requesterId: "asker-2", requesterName: "Pau" };
+		act(() => {
+			lastEventSource().emit("snapshot", { helpGiven: [helped, next] });
+		});
+		expect(context().helpGivenRecords).toEqual([helped, next]);
 	});
 
 	it("renders replayed clues already seen on another device without re-notifying", () => {
