@@ -235,9 +235,6 @@ function MiniGame({ data, expired }: { data: MiniPageData; expired: boolean }) {
 				<PuzzleFlyingLetters {...flyingLettersProps} />
 				{displayComplete ? (
 					<PuzzleCompletion
-						game="mini"
-						dateKey={puzzle.dateKey}
-						userId={userId}
 						justCompleted={celebrate}
 						recap={{ kind: "stars", stars: wordProgress }}
 					/>

@@ -288,9 +288,6 @@ function DailyGame({
 						>
 							{displayComplete ? (
 								<PuzzleCompletion
-									game="regular"
-									dateKey={puzzle.dateKey}
-									userId={activeUser?.id ?? null}
 									justCompleted={shouldFireConfetti}
 									recap={{
 										kind: "stats",

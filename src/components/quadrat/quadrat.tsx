@@ -360,9 +360,6 @@ function QuadratGame({
 					{displayComplete ? (
 						<>
 							<PuzzleCompletion
-								game="quadrat"
-								dateKey={puzzle.dateKey}
-								userId={userId}
 								justCompleted={celebrate}
 								recap={{
 									kind: "stats",
