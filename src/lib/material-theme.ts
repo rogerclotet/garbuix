@@ -71,6 +71,29 @@ export const appScheme = {
 	},
 } as const;
 
+export const quadratDarkScheme = {
+	background: "#161c26",
+	foreground: "#e3eaf5",
+	card: "#161c26",
+	"card-foreground": "#e3eaf5",
+	popover: "#161c26",
+	"popover-foreground": "#e3eaf5",
+	primary: "#a6c8ff",
+	"primary-foreground": "#0d2a52",
+	secondary: "#27344a",
+	"secondary-foreground": "#e3eaf5",
+	muted: "#212c3d",
+	"muted-foreground": "#a3b2c7",
+	accent: "#27344a",
+	"accent-foreground": "#e3eaf5",
+	border: "#35455e",
+	input: "#35455e",
+	ring: "var(--game-quadrat)",
+	"quadrat-accent": "#f6c46b",
+	"quadrat-found": "#4ade80",
+	"locate-color": "#5d82b8",
+} as const;
+
 function toCssVariables(tokens: Record<string, string>) {
 	return Object.entries(tokens)
 		.map(([name, value]) => `\t--${name}: ${value};`)
@@ -94,7 +117,7 @@ ${toCssVariables({
 	"game-regular": appScheme.dark.primary,
 	"game-mini": "#c7a3ed",
 	"game-syllables": "#ffb782",
-	"game-quadrat": "#a6c8ff",
+	"game-quadrat": quadratDarkScheme.primary,
 })}
 }
 
@@ -220,26 +243,8 @@ ${toCssVariables({
 
 :root.dark[data-game="quadrat"] {
 ${toCssVariables({
-	background: "#161c26",
-	foreground: "#e3eaf5",
-	card: "#161c26",
-	"card-foreground": "#e3eaf5",
-	popover: "#161c26",
-	"popover-foreground": "#e3eaf5",
+	...quadratDarkScheme,
 	primary: "var(--game-quadrat)",
-	"primary-foreground": "#0d2a52",
-	secondary: "#27344a",
-	"secondary-foreground": "#e3eaf5",
-	muted: "#212c3d",
-	"muted-foreground": "#a3b2c7",
-	accent: "#27344a",
-	"accent-foreground": "#e3eaf5",
-	border: "#35455e",
-	input: "#35455e",
-	ring: "var(--game-quadrat)",
-	"quadrat-accent": "#f6c46b",
-	"quadrat-found": "#4ade80",
-	"locate-color": "#5d82b8",
 })}
 }
 `.trim();
@@ -253,4 +258,7 @@ export const materialThemeMetaColors = {
 
 export const syllableThemeMetaColors = { light: "#fff9f3", dark: "#291d16" };
 
-export const quadratThemeMetaColors = { light: "#f8faff", dark: "#161c26" };
+export const quadratThemeMetaColors = {
+	light: "#f8faff",
+	dark: quadratDarkScheme.background,
+};

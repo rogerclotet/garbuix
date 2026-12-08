@@ -1,11 +1,19 @@
-// Draws the puzzle card the share image is made of: the board's shape, the
-// day's letters below it, and optional completion stats.
-
-import { appScheme } from "@/lib/material-theme";
-import { formatShortPuzzleDate, getPuzzleNumber } from "@/lib/puzzle-number";
+import { appScheme, quadratDarkScheme } from "@/lib/material-theme";
+import {
+	FIRST_QUADRAT_PUZZLE_DATE_KEY,
+	formatShortPuzzleDate,
+	getPuzzleNumber,
+} from "@/lib/puzzle-number";
+import type { PuzzleProgressState } from "@/lib/puzzle-types";
+import { getQuadratCellCenter, QUADRAT_BOARD_SPAN } from "@/lib/quadrat-board";
+import {
+	QUADRAT_CELL_COUNT,
+	type QuadratPuzzlePublic,
+} from "@/lib/quadrat-types";
 
 const CELL_SIZE = 48;
 const CELL_GAP = 4;
+const QUADRAT_TILE_SIZE = 60;
 const PADDING = 24;
 const HEADER_HEIGHT = 48;
 const DOT_RADIUS = 6;
@@ -17,7 +25,8 @@ const STATS_HEIGHT = 64;
 const STATS_GAP = 8;
 const STATS_RADIUS = 10;
 const LOGO_HEIGHT = 24;
-const WORDMARK = "Garbuix!";
+const SHARE_FONT_FAMILY =
+	"'Nunito Variable', system-ui, -apple-system, sans-serif";
 // Space between the wordmark, the puzzle number and the date.
 const HEADER_GAP = 16;
 // Matches the app header, where the wordmark is as tall as the logo.
@@ -42,18 +51,25 @@ type PuzzleCardColors = {
 
 // Always the dark theme, whatever the player's setting, so every shared image
 // looks the same. Brand is the teal the dark theme uses for the logo.
-const COLORS: PuzzleCardColors = {
-	background: appScheme.dark.background,
-	brand: appScheme.dark.primary,
-	muted: appScheme.dark.muted,
-	border: appScheme.dark.border,
-	foreground: appScheme.dark.foreground,
-	mutedForeground: appScheme.dark["muted-foreground"],
-};
+function cardColors(scheme: typeof appScheme.dark | typeof quadratDarkScheme) {
+	return {
+		background: scheme.background,
+		brand: scheme.primary,
+		muted: scheme.muted,
+		border: scheme.border,
+		foreground: scheme.foreground,
+		mutedForeground: scheme["muted-foreground"],
+	};
+}
 
 export type PuzzleCardStat = { value: string; label: string };
+export type PuzzleAttemptCounts = Pick<
+	PuzzleProgressState,
+	"guessCount" | "hintsUsed"
+>;
 
-export type PuzzleCardInput = {
+type ClassicPuzzleCard = {
+	kind: "classic";
 	rows: number;
 	cols: number;
 	gridMask: readonly (readonly (unknown | null)[])[];
@@ -66,12 +82,24 @@ export type PuzzleCardInput = {
 	stats: readonly PuzzleCardStat[];
 };
 
+export type QuadratStartingBoard = Pick<
+	QuadratPuzzlePublic,
+	"dateKey" | "letters" | "cellUses" | "connections"
+>;
+
+type QuadratPuzzleCard = {
+	kind: "quadrat";
+	puzzle: QuadratStartingBoard;
+	stats: readonly PuzzleCardStat[];
+};
+
+export type PuzzleCardInput = ClassicPuzzleCard | QuadratPuzzleCard;
+
 type PuzzleCardLayout = {
 	width: number;
 	height: number;
 	gridLeft: number;
 	gridTop: number;
-	gridHeight: number;
 	lettersLeft: number;
 	lettersTop: number;
 	statsTop: number;
@@ -83,14 +111,22 @@ function rowWidth(count: number, size: number, gap: number): number {
 }
 
 function layoutPuzzleCard(input: PuzzleCardInput): PuzzleCardLayout {
-	const gridWidth = rowWidth(input.cols, CELL_SIZE, CELL_GAP);
-	const gridHeight = rowWidth(input.rows, CELL_SIZE, CELL_GAP);
-	const lettersWidth = rowWidth(input.letters.length, LETTER_SIZE, LETTER_GAP);
+	const quadrat = input.kind === "quadrat";
+	const quadratSize = Math.round(QUADRAT_BOARD_SPAN * QUADRAT_TILE_SIZE);
+	const gridWidth = quadrat
+		? quadratSize
+		: rowWidth(input.cols, CELL_SIZE, CELL_GAP);
+	const gridHeight = quadrat
+		? quadratSize
+		: rowWidth(input.rows, CELL_SIZE, CELL_GAP);
+	const lettersWidth = quadrat
+		? 0
+		: rowWidth(input.letters.length, LETTER_SIZE, LETTER_GAP);
 	const contentWidth = Math.max(MIN_CONTENT_WIDTH, gridWidth, lettersWidth);
 	const gridTop = PADDING + HEADER_HEIGHT;
 	const lettersTop = gridTop + gridHeight + LETTERS_TOP_GAP;
 	const lettersBottom =
-		input.letters.length > 0 ? lettersTop + LETTER_SIZE : gridTop + gridHeight;
+		lettersWidth > 0 ? lettersTop + LETTER_SIZE : gridTop + gridHeight;
 	const statsTop = lettersBottom + STATS_TOP_GAP;
 	const statsBottom =
 		input.stats.length > 0 ? statsTop + STATS_HEIGHT : lettersBottom;
@@ -100,12 +136,24 @@ function layoutPuzzleCard(input: PuzzleCardInput): PuzzleCardLayout {
 		height: statsBottom + PADDING,
 		gridLeft: PADDING + (contentWidth - gridWidth) / 2,
 		gridTop,
-		gridHeight,
 		lettersLeft: PADDING + (contentWidth - lettersWidth) / 2,
 		lettersTop,
 		statsTop,
 		contentWidth,
 	};
+}
+
+export function buildPuzzleAttemptStats({
+	guessCount,
+	hintsUsed,
+}: PuzzleAttemptCounts): PuzzleCardStat[] {
+	return [
+		{
+			value: String(guessCount),
+			label: guessCount === 1 ? "Intent" : "Intents",
+		},
+		{ value: String(hintsUsed), label: hintsUsed === 1 ? "Pista" : "Pistes" },
+	];
 }
 
 export function measurePuzzleCard(input: PuzzleCardInput): {
@@ -202,8 +250,13 @@ function drawLogo(
 }
 
 // Days before #1 have no number, only the date.
-function headerParts(dateKey: string): string[] {
-	const number = getPuzzleNumber(dateKey);
+function headerParts(input: PuzzleCardInput): string[] {
+	const quadrat = input.kind === "quadrat";
+	const dateKey = quadrat ? input.puzzle.dateKey : input.dateKey;
+	const number = getPuzzleNumber(
+		dateKey,
+		quadrat ? FIRST_QUADRAT_PUZZLE_DATE_KEY : undefined,
+	);
 	const date = formatShortPuzzleDate(dateKey);
 	return number === null ? [date] : [`#${number}`, date];
 }
@@ -224,18 +277,25 @@ function drawHeader(
 	ctx.textAlign = "left";
 	ctx.font = `bold ${WORDMARK_FONT_SIZE}px ${fontFamily}`;
 	const wordmarkX = PADDING + LOGO_HEIGHT + 10;
+	const wordmark = input.kind === "quadrat" ? "garbuix " : "Garbuix!";
 	ctx.fillStyle = colors.brand;
-	ctx.fillText(WORDMARK, wordmarkX, baseline);
+	ctx.fillText(wordmark, wordmarkX, baseline);
 
-	let x = wordmarkX + ctx.measureText(WORDMARK).width + HEADER_GAP;
+	let x = wordmarkX + ctx.measureText(wordmark).width;
+	if (input.kind === "quadrat") {
+		ctx.fillStyle = quadratDarkScheme["quadrat-accent"];
+		ctx.fillText("quadrat", x, baseline);
+		x += ctx.measureText("quadrat").width;
+	}
+	x += HEADER_GAP;
 	ctx.font = `bold 18px ${fontFamily}`;
 	ctx.fillStyle = colors.foreground;
-	for (const part of headerParts(input.dateKey)) {
+	for (const part of headerParts(input)) {
 		ctx.fillText(part, x, baseline);
 		x += ctx.measureText(part).width + HEADER_GAP;
 	}
 
-	if (!input.detail) return;
+	if (input.kind !== "classic" || !input.detail) return;
 	ctx.fillStyle = colors.mutedForeground;
 	ctx.font = `14px ${fontFamily}`;
 	ctx.textAlign = "right";
@@ -289,7 +349,7 @@ function drawHiddenCell(
 
 function drawGrid(
 	ctx: CanvasRenderingContext2D,
-	input: PuzzleCardInput,
+	input: ClassicPuzzleCard,
 	layout: PuzzleCardLayout,
 	colors: PuzzleCardColors,
 ) {
@@ -312,7 +372,7 @@ function drawGrid(
 // here in the brand teal.
 function drawLetters(
 	ctx: CanvasRenderingContext2D,
-	input: PuzzleCardInput,
+	input: ClassicPuzzleCard,
 	layout: PuzzleCardLayout,
 	colors: PuzzleCardColors,
 	fontFamily: string,
@@ -343,6 +403,61 @@ function drawLetters(
 	});
 
 	ctx.textAlign = "left";
+}
+
+function drawQuadratBoard(
+	ctx: CanvasRenderingContext2D,
+	puzzle: QuadratStartingBoard,
+	layout: PuzzleCardLayout,
+	colors: PuzzleCardColors,
+	fontFamily: string,
+) {
+	const size = QUADRAT_TILE_SIZE;
+	const center = (cell: number) => {
+		const { x, y } = getQuadratCellCenter(cell);
+		return { x: layout.gridLeft + x * size, y: layout.gridTop + y * size };
+	};
+
+	ctx.save();
+	ctx.strokeStyle = colors.border;
+	ctx.lineWidth = size * 0.09;
+	ctx.lineCap = "round";
+	ctx.beginPath();
+	for (const {
+		cells: [from, to],
+	} of puzzle.connections) {
+		const start = center(from);
+		const end = center(to);
+		ctx.moveTo(start.x, start.y);
+		ctx.lineTo(end.x, end.y);
+	}
+	ctx.stroke();
+	ctx.restore();
+
+	for (let cell = 0; cell < QUADRAT_CELL_COUNT; cell++) {
+		const { x, y } = center(cell);
+		squircle(ctx, x - size / 2, y - size / 2, size);
+		ctx.fillStyle = colors.background;
+		ctx.fill();
+		ctx.strokeStyle = colors.border;
+		ctx.lineWidth = 2;
+		ctx.stroke();
+
+		ctx.textAlign = "center";
+		ctx.textBaseline = "middle";
+		ctx.font = `bold 28px ${fontFamily}`;
+		ctx.fillStyle = colors.foreground;
+		ctx.fillText((puzzle.letters[cell] ?? "").toUpperCase(), x, y + 1);
+
+		const uses = puzzle.cellUses[cell] ?? 0;
+		if (uses > 0) {
+			ctx.textAlign = "right";
+			ctx.textBaseline = "top";
+			ctx.font = `600 12px ${fontFamily}`;
+			ctx.fillStyle = colors.mutedForeground;
+			ctx.fillText(String(uses), x + size * 0.37, y - size * 0.4);
+		}
+	}
 }
 
 function drawStats(
@@ -394,16 +509,41 @@ export function drawPuzzleCard(
 	input: PuzzleCardInput,
 	fontFamily: string,
 ): void {
-	const colors = COLORS;
+	const colors = cardColors(
+		input.kind === "quadrat" ? quadratDarkScheme : appScheme.dark,
+	);
 	const layout = layoutPuzzleCard(input);
 
 	ctx.fillStyle = colors.background;
 	ctx.fillRect(0, 0, layout.width, layout.height);
 
 	drawHeader(ctx, input, layout, colors, fontFamily);
-	drawGrid(ctx, input, layout, colors);
-	drawLetters(ctx, input, layout, colors, fontFamily);
+	if (input.kind === "quadrat") {
+		drawQuadratBoard(ctx, input.puzzle, layout, colors, fontFamily);
+	} else {
+		drawGrid(ctx, input, layout, colors);
+		drawLetters(ctx, input, layout, colors, fontFamily);
+	}
 	if (input.stats.length > 0) {
 		drawStats(ctx, input, layout, colors, fontFamily);
 	}
+}
+
+export function renderPuzzleCardCanvas(
+	input: PuzzleCardInput,
+): HTMLCanvasElement {
+	const { width, height } = measurePuzzleCard(input);
+	const dpr = Math.min(window.devicePixelRatio || 1, 3);
+	const canvas = document.createElement("canvas");
+	canvas.width = width * dpr;
+	canvas.height = height * dpr;
+	canvas.style.width = `${width}px`;
+	canvas.style.height = `${height}px`;
+
+	const ctx = canvas.getContext("2d");
+	if (!ctx) throw new Error("Canvas 2D context is unavailable.");
+	ctx.scale(dpr, dpr);
+	drawPuzzleCard(ctx, input, SHARE_FONT_FAMILY);
+
+	return canvas;
 }

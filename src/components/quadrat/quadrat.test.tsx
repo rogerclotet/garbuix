@@ -11,6 +11,8 @@ import {
 import type { ReactNode } from "react";
 import { toast } from "sonner";
 import { afterEach, beforeAll, beforeEach, expect, it, vi } from "vitest";
+import { getSkipSharePreview } from "@/lib/anon-identity";
+import { renderPuzzleCardCanvas } from "@/lib/puzzle-card";
 import { createGuessHash } from "@/lib/puzzle-crypto";
 import { createEmptyProgressState } from "@/lib/puzzle-progress";
 import {
@@ -31,6 +33,7 @@ import type {
 	QuadratPuzzlePrivate,
 	QuadratPuzzlePublic,
 } from "@/lib/quadrat-types";
+import { shareCanvasImage } from "@/lib/share-image";
 import { quadratFixture } from "@/test/quadrat-fixture";
 import { Quadrat } from "./quadrat";
 import {
@@ -42,6 +45,16 @@ vi.mock("@/lib/quadrat-server-fns", () => ({
 	getQuadratPageData: vi.fn(),
 	syncQuadratProgress: vi.fn(),
 	getQuadratClues: vi.fn(),
+}));
+
+vi.mock("@/lib/puzzle-card", async (importOriginal) => ({
+	...(await importOriginal<typeof import("@/lib/puzzle-card")>()),
+	renderPuzzleCardCanvas: vi.fn(),
+}));
+
+vi.mock("@/lib/share-image", async (importOriginal) => ({
+	...(await importOriginal<typeof import("@/lib/share-image")>()),
+	shareCanvasImage: vi.fn(),
 }));
 
 // Matches the board's layout: tiles one unit wide with 0.55-unit gaps.
@@ -353,10 +366,15 @@ it("counts saved extras and unlocks a requestable hint on the fifth distinct wor
 	expect(readQuadratSaves(null)[puzzle.dateKey]?.hintsUsed).toBe(4);
 });
 
-it("lists the day's words and the extra ones under a finished board", async () => {
+it("lists found words and shares the starting board after completion", async () => {
 	renderQuadrat();
 	const board = await screen.findByRole("group", { name: /Tauler de lletres/ });
 	const extra = findExtraWordPath();
+	const shareButton = () =>
+		screen.queryByRole("button", { name: "Compartir resultat" });
+	expect(shareButton()).toBeNull();
+	fireEvent.click(screen.getByRole("button", { name: "Pista (3)" }));
+	await screen.findByRole("button", { name: "Pista (2)" });
 
 	drag(board, extra.path);
 	await waitFor(() =>
@@ -389,6 +407,55 @@ it("lists the day's words and the extra ones under a finished board", async () =
 	expect(
 		within(wordsPanel).getAllByRole("link", { name: /a l'Optimot$/ }),
 	).toHaveLength(privateSnapshot.words.length);
+
+	const canvas = document.createElement("canvas");
+	vi.spyOn(canvas, "toBlob").mockImplementation((callback) => {
+		callback(new Blob([], { type: "image/png" }));
+	});
+	vi.stubGlobal(
+		"URL",
+		class extends URL {
+			static createObjectURL = vi.fn(() => "blob:quadrat-preview");
+			static revokeObjectURL = vi.fn();
+		},
+	);
+	vi.mocked(renderPuzzleCardCanvas).mockReturnValue(canvas);
+	vi.mocked(shareCanvasImage).mockResolvedValue("shared");
+
+	fireEvent.click(screen.getByRole("button", { name: "Compartir resultat" }));
+	const preview = screen.getByRole("alertdialog", {
+		name: "Compartir el resultat",
+	});
+	await within(preview).findByRole("img", {
+		name: "Vista prèvia de la imatge a compartir",
+	});
+	expect(renderPuzzleCardCanvas).toHaveBeenLastCalledWith({
+		kind: "quadrat",
+		puzzle: {
+			dateKey: puzzle.dateKey,
+			letters: puzzle.letters,
+			cellUses: puzzle.cellUses,
+			connections: puzzle.connections,
+		},
+		stats: [
+			{ value: String(privateSnapshot.words.length + 1), label: "Intents" },
+			{ value: "1", label: "Pista" },
+		],
+	});
+
+	fireEvent.click(
+		within(preview).getByRole("switch", { name: "No ho tornis a mostrar" }),
+	);
+	fireEvent.click(within(preview).getByRole("button", { name: "Compartir" }));
+	expect(shareCanvasImage).toHaveBeenCalledWith({
+		canvas,
+		filename: `garbuix-quadrat-${puzzle.dateKey}.png`,
+		text: "Garbuix quadrat https://garbuix.app/quadrat",
+	});
+	expect(getSkipSharePreview()).toBe(true);
+	fireEvent.click(screen.getByRole("button", { name: "Compartir resultat" }));
+	expect(screen.queryByRole("alertdialog")).toBeNull();
+	expect(shareCanvasImage).toHaveBeenCalledTimes(2);
 });
 
 function TutorialProbe() {

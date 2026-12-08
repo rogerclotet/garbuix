@@ -2,6 +2,7 @@
 // Counted from a fixed date rather than from stored rows, because the backfill
 // script can create puzzles for days before launch.
 export const FIRST_PUZZLE_DATE_KEY = "2026-03-11";
+export const FIRST_QUADRAT_PUZZLE_DATE_KEY = "2026-10-18";
 
 const ONE_DAY_IN_MS = 24 * 60 * 60 * 1000;
 
@@ -10,10 +11,12 @@ function dateKeyToUtcMs(dateKey: string): number {
 }
 
 // Returns null for days before #1, which have no number to show.
-export function getPuzzleNumber(dateKey: string): number | null {
+export function getPuzzleNumber(
+	dateKey: string,
+	firstDateKey = FIRST_PUZZLE_DATE_KEY,
+): number | null {
 	const days = Math.round(
-		(dateKeyToUtcMs(dateKey) - dateKeyToUtcMs(FIRST_PUZZLE_DATE_KEY)) /
-			ONE_DAY_IN_MS,
+		(dateKeyToUtcMs(dateKey) - dateKeyToUtcMs(firstDateKey)) / ONE_DAY_IN_MS,
 	);
 	return days >= 0 ? days + 1 : null;
 }

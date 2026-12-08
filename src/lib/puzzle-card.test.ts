@@ -1,8 +1,11 @@
 import { describe, expect, it } from "vitest";
 import { measurePuzzleCard, type PuzzleCardInput } from "@/lib/puzzle-card";
 
-function card(overrides: Partial<PuzzleCardInput> = {}): PuzzleCardInput {
+type ClassicPuzzleCard = Extract<PuzzleCardInput, { kind: "classic" }>;
+
+function card(overrides: Partial<ClassicPuzzleCard> = {}): ClassicPuzzleCard {
 	return {
+		kind: "classic",
 		rows: 3,
 		cols: 2,
 		gridMask: [

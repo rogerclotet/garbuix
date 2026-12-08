@@ -3,7 +3,11 @@ import { toast } from "sonner";
 import { getSkipSharePreview } from "@/lib/anon-identity";
 import type { DailyPuzzlePublic } from "@/lib/puzzle-types";
 import { setDailyHeaderSummary } from "./daily-header-store";
-import { type ShareCompletionStats, shareProgress } from "./share-progress";
+import {
+	renderProgressCanvas,
+	type ShareCompletionStats,
+	shareProgress,
+} from "./share-progress";
 
 export function useDailyShare({
 	puzzle,
@@ -48,6 +52,18 @@ export function useDailyShare({
 		}
 	}, [completionStats, puzzle, revealedCells, guessedCount, totalWords]);
 
+	const renderShareCanvas = useCallback(
+		() =>
+			renderProgressCanvas(
+				puzzle,
+				revealedCells,
+				guessedCount,
+				totalWords,
+				completionStats,
+			),
+		[puzzle, revealedCells, guessedCount, totalWords, completionStats],
+	);
+
 	// Kept current every render: the header's share button reaches the handler
 	// through this ref, and openShare is published to the header only once.
 	handleShareRef.current = handleShare;
@@ -60,5 +76,10 @@ export function useDailyShare({
 
 	useEffect(() => () => setDailyHeaderSummary(null), []);
 
-	return { sharePreviewOpen, setSharePreviewOpen, handleShare };
+	return {
+		sharePreviewOpen,
+		setSharePreviewOpen,
+		handleShare,
+		renderShareCanvas,
+	};
 }
