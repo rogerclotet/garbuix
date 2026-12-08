@@ -25,15 +25,17 @@ const STATS_HEIGHT = 64;
 const STATS_GAP = 8;
 const STATS_RADIUS = 10;
 const LOGO_HEIGHT = 24;
+// The logo's SVG viewBox is 64×108.
+const LOGO_SCALE = LOGO_HEIGHT / 108;
+const LOGO_WIDTH = 64 * LOGO_SCALE;
 const SHARE_FONT_FAMILY =
 	"'Nunito Variable', system-ui, -apple-system, sans-serif";
-// Space between the wordmark, the puzzle number and the date.
+// Space between the header items.
 const HEADER_GAP = 16;
 // Matches the app header, where the wordmark is as tall as the logo.
 const WORDMARK_FONT_SIZE = 24;
 const HEADER_BASELINE = 22;
-// Narrow boards would otherwise squeeze the wordmark, number, date and detail into
-// each other.
+// Reserve space for the full header even on narrow boards.
 const MIN_CONTENT_WIDTH = 440;
 // Bézier handle length, as a fraction of the half-side, that traces the CSS
 // `corner-shape: squircle` (a superellipse with exponent 4) the board's cells
@@ -211,14 +213,11 @@ function drawLogo(
 	ctx: CanvasRenderingContext2D,
 	x: number,
 	y: number,
-	height: number,
 	color: string,
 ) {
-	// The logo SVG viewBox is 64x108. Scale to fit the given height.
-	const scale = height / 108;
 	ctx.save();
 	ctx.translate(x, y);
-	ctx.scale(scale, scale);
+	ctx.scale(LOGO_SCALE, LOGO_SCALE);
 	ctx.fillStyle = color;
 
 	// 10 squircles forming a 'G' with a descender
@@ -268,7 +267,8 @@ function drawHeader(
 	colors: PuzzleCardColors,
 	fontFamily: string,
 ) {
-	drawLogo(ctx, PADDING, PADDING + 2, LOGO_HEIGHT, colors.brand);
+	const logoX = layout.width - PADDING - LOGO_WIDTH;
+	drawLogo(ctx, logoX, PADDING + 2, colors.brand);
 
 	// Texts of different sizes share a baseline, placed so the wordmark's
 	// capitals sit centred on the logo.
@@ -276,12 +276,11 @@ function drawHeader(
 	ctx.textBaseline = "alphabetic";
 	ctx.textAlign = "left";
 	ctx.font = `bold ${WORDMARK_FONT_SIZE}px ${fontFamily}`;
-	const wordmarkX = PADDING + LOGO_HEIGHT + 10;
-	const wordmark = input.kind === "quadrat" ? "garbuix " : "Garbuix!";
+	const wordmark = input.kind === "quadrat" ? "Garbuix " : "Garbuix!";
 	ctx.fillStyle = colors.brand;
-	ctx.fillText(wordmark, wordmarkX, baseline);
+	ctx.fillText(wordmark, PADDING, baseline);
 
-	let x = wordmarkX + ctx.measureText(wordmark).width;
+	let x = PADDING + ctx.measureText(wordmark).width;
 	if (input.kind === "quadrat") {
 		ctx.fillStyle = quadratDarkScheme["quadrat-accent"];
 		ctx.fillText("quadrat", x, baseline);
@@ -299,7 +298,7 @@ function drawHeader(
 	ctx.fillStyle = colors.mutedForeground;
 	ctx.font = `14px ${fontFamily}`;
 	ctx.textAlign = "right";
-	ctx.fillText(input.detail, layout.width - PADDING, baseline);
+	ctx.fillText(input.detail, logoX - HEADER_GAP, baseline);
 	ctx.textAlign = "left";
 }
 
