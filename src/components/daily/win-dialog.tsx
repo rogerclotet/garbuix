@@ -26,13 +26,17 @@ type WinDialogProps = {
 	onSignIn: () => void;
 };
 
+const percentageFormat = new Intl.NumberFormat("ca", {
+	style: "percent",
+});
+
 function Stat({ value, label }: { value: string; label: string }) {
 	return (
 		<div className="bg-muted/50 flex flex-col items-center justify-center rounded-lg border border-border/50 px-2 py-2">
 			<div className="text-foreground text-xl font-semibold tabular-nums">
 				{value}
 			</div>
-			<div className="text-muted-foreground mt-0.5 text-xs uppercase tracking-wide font-ui">
+			<div className="text-muted-foreground mt-0.5 text-center text-xs uppercase tracking-wide font-ui">
 				{label}
 			</div>
 		</div>
@@ -55,6 +59,14 @@ export function WinDialog({
 	const { viewer } = useLeaderboardViewer(open ? dateKey : null);
 	const completion = completedAt ? new Date(completedAt) : null;
 	const formattedTime = completion ? formatMadridTime(completion) : null;
+	const localIndex = entries.findIndex(
+		(entry) =>
+			entry.participantId === localParticipantId && entry.completedAt !== null,
+	);
+	const rankPercentage =
+		localIndex >= 0 && entries.length > 1
+			? Math.ceil(((localIndex + 1) * 100) / entries.length) / 100
+			: null;
 
 	return (
 		<AlertDialog open={open} onOpenChange={onOpenChange}>
@@ -83,6 +95,12 @@ export function WinDialog({
 					/>
 					{formattedTime ? (
 						<Stat value={formattedTime} label="Acabat a les" />
+					) : null}
+					{rankPercentage !== null ? (
+						<Stat
+							value={`Top ${percentageFormat.format(rankPercentage)}`}
+							label="Classificació del dia"
+						/>
 					) : null}
 				</div>
 
