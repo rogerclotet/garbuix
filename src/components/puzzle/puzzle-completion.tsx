@@ -24,7 +24,7 @@ export function PuzzleCompletion({
 }) {
 	return (
 		<section
-			className="mx-auto w-full max-w-lg shrink-0 rounded-xl border border-border/80 bg-card px-3 py-2.5 sm:px-4"
+			className="mx-auto w-full max-w-lg shrink-0 py-2.5"
 			aria-label="Resultat del joc"
 		>
 			<div className="flex flex-wrap items-start justify-between gap-x-3 gap-y-1.5">
@@ -62,7 +62,7 @@ export function PuzzleCompletion({
 				</div>
 				{actions}
 			</div>
-			<div className="mt-2 empty:hidden">
+			<div className="mt-3 empty:hidden">
 				<OtherDailyGames
 					key={`${game}:${dateKey}:${userId ?? ""}`}
 					game={game}

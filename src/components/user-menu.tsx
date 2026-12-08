@@ -14,7 +14,7 @@ import {
 import { useTheme } from "next-themes";
 import { useEffect, useState } from "react";
 import { openHowToPlay } from "@/components/daily/how-to-play-store";
-import { Logo, QuadratLogo } from "@/components/logo";
+import { GameLinkLabel } from "@/components/game-link-label";
 import { openSignIn } from "@/components/sign-in/sign-in-store";
 import { Avatar, AvatarFallback, AvatarImage } from "@/components/ui/avatar";
 import { Button } from "@/components/ui/button";
@@ -27,7 +27,11 @@ import {
 } from "@/components/ui/dropdown-menu";
 import { Switch } from "@/components/ui/switch";
 import { useActiveSessionUser } from "@/lib/use-active-session-user";
-import { type GameMode, useRenderedGame } from "@/lib/use-rendered-route";
+import {
+	GAME_PATHS,
+	type GameMode,
+	useRenderedGame,
+} from "@/lib/use-rendered-route";
 import { initialsFromName } from "@/lib/user-profile";
 
 const REDDIT_COMMUNITY_URL = "https://www.reddit.com/r/garbuix";
@@ -39,37 +43,8 @@ const HISTORY_PATHS = {
 	quadrat: "/quadrat/dies-anteriors",
 } as const satisfies Record<GameMode, string>;
 
-// The other games, in the order the menu lists them. Garbuix! itself has its
-// own entry because returning to it rewinds the browser history. name is the
-// word after "Garbuix", drawn in the game's colour.
-const OTHER_GAMES = [
-	{
-		game: "quadrat",
-		to: "/quadrat",
-		name: "quadrat",
-		color: "var(--game-quadrat)",
-		Icon: QuadratLogo,
-		// A full square of cells outweighs the narrow G at the same size. The
-		// padding shrinks it inside the same slot, so the labels stay aligned.
-		iconClassName: "size-4 p-0.5",
-	},
-	{
-		game: "mini",
-		to: "/mini",
-		name: "mini",
-		color: "var(--game-mini)",
-		Icon: Logo,
-		iconClassName: "size-4",
-	},
-	{
-		game: "syllables",
-		to: "/sillabes",
-		name: "síl·labes",
-		color: "var(--game-syllables)",
-		Icon: Logo,
-		iconClassName: "size-4",
-	},
-] as const;
+// Garbuix! has its own entry because returning to it rewinds the browser history.
+const OTHER_GAMES = ["quadrat", "mini", "syllables"] as const;
 
 const rootRoute = getRouteApi("__root__");
 
@@ -242,26 +217,14 @@ export function UserMenu({
 								}
 							}}
 						>
-							<Logo
-								className="size-4"
-								style={{ color: "var(--game-regular)" }}
-								aria-hidden
-							/>
-							<span>Garbuix!</span>
+							<GameLinkLabel game="regular" />
 						</Link>
 					</DropdownMenuItem>
 				)}
-				{OTHER_GAMES.filter((other) => other.game !== game).map((other) => (
-					<DropdownMenuItem key={other.game} asChild>
-						<Link to={other.to}>
-							<other.Icon
-								className={other.iconClassName}
-								style={{ color: other.color }}
-								aria-hidden
-							/>
-							<span>
-								Garbuix <span style={{ color: other.color }}>{other.name}</span>
-							</span>
+				{OTHER_GAMES.filter((other) => other !== game).map((other) => (
+					<DropdownMenuItem key={other} asChild>
+						<Link to={GAME_PATHS[other]}>
+							<GameLinkLabel game={other} />
 						</Link>
 					</DropdownMenuItem>
 				))}
