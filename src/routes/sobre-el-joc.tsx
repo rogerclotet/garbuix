@@ -1,11 +1,16 @@
 import { createFileRoute, Link } from "@tanstack/react-router";
 import { Logo } from "@/components/logo";
+import { pageHead } from "@/components/meta";
 import { APP_RELEASE } from "@/lib/app-version";
 
 export const Route = createFileRoute("/sobre-el-joc")({
-	head: () => ({
-		meta: [{ title: "Sobre el joc - Garbuix!" }],
-	}),
+	head: () =>
+		pageHead({
+			path: "/sobre-el-joc",
+			title: "Sobre el joc · Garbuix!",
+			description:
+				"Descobreix com es creen els mots encreuats de Garbuix, d’on surten les paraules i com funcionen les pistes.",
+		}),
 	component: AboutPage,
 });
 
@@ -46,8 +51,7 @@ function AboutPage() {
 				</p>
 				<p>
 					Garbuix mini i Garbuix síl·labes fan servir una selecció pròpia de
-					paraules curtes i quotidianes, pensada per a infants que comencen a
-					llegir.
+					paraules curtes i quotidianes.
 				</p>
 				<p>
 					Garbuix quadrat tria les paraules del mateix diccionari i amb el

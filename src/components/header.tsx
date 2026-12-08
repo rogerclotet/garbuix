@@ -5,13 +5,13 @@ import {
 	useRouterState,
 } from "@tanstack/react-router";
 import { ChevronLeft, HelpingHand, Share2, Trophy } from "lucide-react";
-import { useDailyHeaderSummary } from "@/components/daily/daily-header-store";
 import { HowToPlayDialog } from "@/components/daily/how-to-play-dialog";
 import {
 	setHowToPlayOpen,
 	useHowToPlayOpen,
 } from "@/components/daily/how-to-play-store";
 import { MiniHelpDialog } from "@/components/mini/mini-help-dialog";
+import { useGameShareAction } from "@/components/puzzle/game-share-store";
 import { QuadratHelpDialog } from "@/components/quadrat/quadrat-help-dialog";
 import { QuadratTutorialDialog } from "@/components/quadrat/quadrat-tutorial-dialog";
 import {
@@ -54,7 +54,7 @@ export default function Header() {
 	const innerTitle = INNER_PAGE_TITLES[pathname];
 	const howToPlayOpen = useHowToPlayOpen();
 	const quadratTutorialOpen = useQuadratTutorialOpen();
-	const dailySummary = useDailyHeaderSummary();
+	const shareAction = useGameShareAction();
 	const navigate = useNavigate();
 	const router = useRouter();
 	const { incomingRequests } = useClueRequests();
@@ -102,13 +102,15 @@ export default function Header() {
 	// preferències) drop the share and ranking actions.
 	const actionButtons = (showNav: boolean) => (
 		<div className="flex items-center gap-1">
-			{showNav && dailySummary ? (
+			{pathname === gamePath && shareAction?.game === game ? (
 				<Button
 					variant="ghost"
 					size="icon"
-					onClick={dailySummary.onShare}
+					onClick={(event) => shareAction.onShare(event.currentTarget)}
 					className="rounded-full size-10 text-foreground hover:bg-muted hover:text-foreground focus-visible:border-ring focus-visible:ring-ring/20 sm:size-9"
-					aria-label="Compartir progrés"
+					aria-label={
+						game === "regular" ? "Compartir progrés" : "Compartir resultat"
+					}
 				>
 					<Share2 className="size-5" />
 				</Button>

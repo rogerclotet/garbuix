@@ -1,6 +1,12 @@
 // @vitest-environment jsdom
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import {
+	createMemoryHistory,
+	createRootRoute,
+	createRouter,
+	RouterContextProvider,
+} from "@tanstack/react-router";
+import {
 	cleanup,
 	fireEvent,
 	render,
@@ -9,8 +15,10 @@ import {
 	within,
 } from "@testing-library/react";
 import type { ReactNode } from "react";
+import { renderToString } from "react-dom/server";
 import { toast } from "sonner";
 import { afterEach, beforeAll, beforeEach, expect, it, vi } from "vitest";
+import { useGameShareAction } from "@/components/puzzle/game-share-store";
 import { getSkipSharePreview } from "@/lib/anon-identity";
 import { renderPuzzleCardCanvas } from "@/lib/puzzle-card";
 import { createGuessHash } from "@/lib/puzzle-crypto";
@@ -45,6 +53,7 @@ vi.mock("@/lib/quadrat-server-fns", () => ({
 	getQuadratPageData: vi.fn(),
 	syncQuadratProgress: vi.fn(),
 	getQuadratClues: vi.fn(),
+	getQuadratCompletedHistory: vi.fn(),
 }));
 
 vi.mock("@/lib/puzzle-card", async (importOriginal) => ({
@@ -109,11 +118,17 @@ function stubDesktopLayout() {
 }
 
 function renderQuadrat() {
+	const router = createRouter({
+		routeTree: createRootRoute(),
+		history: createMemoryHistory({ initialEntries: ["/quadrat"] }),
+	});
 	const queryClient = new QueryClient({
 		defaultOptions: { queries: { retry: false } },
 	});
 	const wrapper = ({ children }: { children: ReactNode }) => (
-		<QueryClientProvider client={queryClient}>{children}</QueryClientProvider>
+		<QueryClientProvider client={queryClient}>
+			<RouterContextProvider router={router}>{children}</RouterContextProvider>
+		</QueryClientProvider>
 	);
 	return render(
 		<Quadrat
@@ -156,6 +171,32 @@ function usesOf(cell: number): number {
 			?.getAttribute("aria-label") ?? "";
 	return Number(label.match(/(\d+) paraul/)?.[1] ?? 0);
 }
+
+it("server-renders the public letter tiles and connections before play", () => {
+	const html = renderToString(
+		<QueryClientProvider client={new QueryClient()}>
+			<Quadrat
+				initialData={{
+					puzzle,
+					progress: null,
+					userId: null,
+					rolloverAt: new Date(Date.now() + 60_000).toISOString(),
+				}}
+			/>
+		</QueryClientProvider>,
+	);
+	const document = new DOMParser().parseFromString(html, "text/html");
+	const tiles = [...document.querySelectorAll("[data-cell]")];
+
+	expect(tiles.map((tile) => tile.firstChild?.textContent)).toEqual(
+		puzzle.letters.map((letter) => letter.toUpperCase()),
+	);
+	expect(document.querySelectorAll("svg line")).toHaveLength(
+		puzzle.connections.length,
+	);
+	expect(document.querySelector('[data-slot="current-guess"]')).toBeNull();
+	expect(document.querySelector('[role="progressbar"]')).toBeNull();
+});
 
 it("finds a word by dragging, lowers its letters' counts and saves it", async () => {
 	const { container } = renderQuadrat();
@@ -367,7 +408,20 @@ it("counts saved extras and unlocks a requestable hint on the fifth distinct wor
 });
 
 it("lists found words and shares the starting board after completion", async () => {
+	const day = new Date(`${puzzle.dateKey}T12:00:00Z`);
+	for (let offset = 1; offset <= 2; offset++) {
+		day.setUTCDate(day.getUTCDate() - 1);
+		const dateKey = day.toISOString().slice(0, 10);
+		writeQuadratSave(null, dateKey, {
+			...createEmptyProgressState({
+				id: `quadrat:${dateKey}`,
+				initialShuffledLetters: puzzle.letters,
+			}),
+			completedAt: day.toISOString(),
+		});
+	}
 	renderQuadrat();
+	render(<ShareHeaderProbe />);
 	const board = await screen.findByRole("group", { name: /Tauler de lletres/ });
 	const extra = findExtraWordPath();
 	const shareButton = () =>
@@ -394,6 +448,13 @@ it("lists found words and shares the starting board after completion", async () 
 		{ name: "Paraules trobades" },
 		{ timeout: 5_000 },
 	);
+	expect(screen.getByRole("heading", { name: "Joc completat!" })).toBeTruthy();
+	expect(screen.getByText("Ratxa de 3 dies")).toBeTruthy();
+	expect(
+		within(
+			screen.getByRole("region", { name: "Resultat del joc" }),
+		).queryByRole("button", { name: "Compartir resultat" }),
+	).toBeNull();
 	const items = await within(list).findAllByRole("listitem");
 	expect(items).toHaveLength(privateSnapshot.words.length + 1);
 	for (const word of privateSnapshot.words) {
@@ -453,10 +514,23 @@ it("lists found words and shares the starting board after completion", async () 
 		text: "Garbuix quadrat https://garbuix.app/quadrat",
 	});
 	expect(getSkipSharePreview()).toBe(true);
+	await waitFor(() => expect(document.activeElement).toBe(shareButton()));
 	fireEvent.click(screen.getByRole("button", { name: "Compartir resultat" }));
 	expect(screen.queryByRole("alertdialog")).toBeNull();
 	expect(shareCanvasImage).toHaveBeenCalledTimes(2);
 });
+
+function ShareHeaderProbe() {
+	const action = useGameShareAction();
+	return action?.game === "quadrat" ? (
+		<button
+			type="button"
+			onClick={(event) => action.onShare(event.currentTarget)}
+		>
+			Compartir resultat
+		</button>
+	) : null;
+}
 
 function TutorialProbe() {
 	return useQuadratTutorialOpen() ? <p>Tutorial obert</p> : null;

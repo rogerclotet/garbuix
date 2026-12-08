@@ -1,4 +1,5 @@
 import { LogIn } from "lucide-react";
+import type { RefObject } from "react";
 import { TriesHistogram } from "@/components/leaderboard/tries-histogram";
 import {
 	AlertDialog,
@@ -10,18 +11,17 @@ import {
 	AlertDialogTitle,
 } from "@/components/ui/alert-dialog";
 import { Button } from "@/components/ui/button";
-import { formatMadridTime, getDateKeyForDate } from "@/lib/puzzle-dates";
+import { formatMadridTime } from "@/lib/puzzle-dates";
 import { useLeaderboard } from "@/lib/use-leaderboard";
 import { useLeaderboardViewer } from "@/lib/use-leaderboard-viewer";
-import { WinGameRecommendations } from "./win-game-recommendations";
 
 type WinDialogProps = {
 	open: boolean;
+	triggerRef: RefObject<HTMLButtonElement | null>;
 	onOpenChange: (open: boolean) => void;
 	guessCount: number;
 	hintsUsed: number;
 	completedAt: string | null;
-	currentStreak: number;
 	userId: string | null;
 	onSignIn: () => void;
 };
@@ -41,11 +41,11 @@ function Stat({ value, label }: { value: string; label: string }) {
 
 export function WinDialog({
 	open,
+	triggerRef,
 	onOpenChange,
 	guessCount,
 	hintsUsed,
 	completedAt,
-	currentStreak,
 	userId,
 	onSignIn,
 }: WinDialogProps) {
@@ -55,24 +55,24 @@ export function WinDialog({
 	const { viewer } = useLeaderboardViewer(open ? dateKey : null);
 	const completion = completedAt ? new Date(completedAt) : null;
 	const formattedTime = completion ? formatMadridTime(completion) : null;
-	const completionDay = completion ? getDateKeyForDate(completion) : null;
-	const showStreak = currentStreak >= 3;
 
 	return (
 		<AlertDialog open={open} onOpenChange={onOpenChange}>
-			<AlertDialogContent className="max-h-[calc(100dvh-2rem)] w-[calc(100%-2rem)] gap-3 overflow-y-auto data-[size=default]:max-w-sm data-[size=default]:sm:max-w-md">
+			<AlertDialogContent
+				className="max-h-[calc(100dvh-2rem)] w-[calc(100%-2rem)] gap-3 overflow-y-auto data-[size=default]:max-w-sm data-[size=default]:sm:max-w-md"
+				onCloseAutoFocus={(event) => {
+					event.preventDefault();
+					triggerRef.current?.focus();
+				}}
+			>
 				<AlertDialogHeader>
-					<AlertDialogTitle className="text-lg">
-						Felicitats! 🎉
-					</AlertDialogTitle>
+					<AlertDialogTitle className="text-lg">Estadístiques</AlertDialogTitle>
 					<AlertDialogDescription>
-						Has completat el joc d'avui. Aquí tens el teu resum.
+						El teu resultat d'avui.
 					</AlertDialogDescription>
 				</AlertDialogHeader>
 
-				<div
-					className={`grid gap-2 ${showStreak || formattedTime ? "grid-cols-2" : "grid-cols-2"}`}
-				>
+				<div className="grid grid-cols-2 gap-2">
 					<Stat
 						value={String(guessCount)}
 						label={guessCount === 1 ? "Intent" : "Intents"}
@@ -84,9 +84,6 @@ export function WinDialog({
 					{formattedTime ? (
 						<Stat value={formattedTime} label="Acabat a les" />
 					) : null}
-					{showStreak ? (
-						<Stat value={`${currentStreak} 🔥`} label="Ratxa (dies)" />
-					) : null}
 				</div>
 
 				<TriesHistogram
@@ -94,14 +91,6 @@ export function WinDialog({
 					highlightTries={viewer && !viewer.self ? guessCount : null}
 					selfParticipantId={localParticipantId}
 				/>
-
-				{completionDay ? (
-					<WinGameRecommendations
-						key={`${completionDay}:${userId ?? ""}`}
-						dateKey={completionDay}
-						userId={userId}
-					/>
-				) : null}
 
 				{userId === null ? (
 					<div className="rounded-lg border border-primary/20 bg-primary/5 p-3">

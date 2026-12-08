@@ -3,7 +3,8 @@ import { useCallback, useRef, useState } from "react";
 import { toast } from "sonner";
 import { CompletedPuzzleWordList } from "@/components/daily/completion-word-list";
 import { useMiniProgress } from "@/components/mini/use-mini-progress";
-import { PuzzleCompletionBanner } from "@/components/puzzle/puzzle-completion-banner";
+import { PublicCrosswordPreview } from "@/components/puzzle/public-puzzle-preview";
+import { PuzzleCompletion } from "@/components/puzzle/puzzle-completion";
 import { PuzzleConfetti } from "@/components/puzzle/puzzle-confetti";
 import { PuzzleControls } from "@/components/puzzle/puzzle-controls";
 import { PuzzleFlyingLetters } from "@/components/puzzle/puzzle-flying-letters";
@@ -205,19 +206,29 @@ function MiniGame({ data, expired }: { data: MiniPageData; expired: boolean }) {
 	};
 
 	if (!isPresentable) {
-		return (
+		return decoded.hasError ? (
 			<PuzzleLoadingPage
 				synchronizing={Boolean(userId)}
-				onRetry={decoded.hasError ? decoded.retry : undefined}
+				onRetry={decoded.retry}
+			/>
+		) : (
+			<PublicCrosswordPreview
+				game="mini"
+				puzzle={puzzle}
+				synchronizing={Boolean(userId)}
 			/>
 		);
 	}
 
 	const wordProgress = (
 		<div
-			className="flex shrink-0 justify-center gap-1"
+			className={`flex shrink-0 gap-1 ${displayComplete ? "justify-start" : "justify-center"}`}
 			role="img"
-			aria-label={`${visibleProgress.guessedWordIds.length} de 5 paraules trobades`}
+			aria-label={
+				displayComplete
+					? "Cinc estrelles"
+					: `${visibleProgress.guessedWordIds.length} de 5 paraules trobades`
+			}
 		>
 			{puzzle.wordSlots.map((slot, index) => (
 				<Star
@@ -234,7 +245,13 @@ function MiniGame({ data, expired }: { data: MiniPageData; expired: boolean }) {
 			<PuzzleConfetti fire={celebrate && displayComplete} />
 			<PuzzleFlyingLetters {...flyingLettersProps} />
 			{displayComplete ? (
-				<PuzzleCompletionBanner>{wordProgress}</PuzzleCompletionBanner>
+				<PuzzleCompletion
+					game="mini"
+					dateKey={puzzle.dateKey}
+					userId={userId}
+					justCompleted={celebrate}
+					recap={{ kind: "stars", stars: wordProgress }}
+				/>
 			) : (
 				wordProgress
 			)}

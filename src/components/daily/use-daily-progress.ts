@@ -402,6 +402,7 @@ export function useDailyProgress({
 			if (activeUserId) {
 				saveAccountPuzzleCache(activeUserId, puzzle.dateKey, {
 					puzzleId: puzzle.id,
+					totalWords,
 					...snapshot,
 				});
 				return;
@@ -422,6 +423,7 @@ export function useDailyProgress({
 			hasLoadedLocalState,
 			puzzle,
 			queuedEvents,
+			totalWords,
 		],
 	);
 

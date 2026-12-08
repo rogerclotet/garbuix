@@ -75,6 +75,7 @@ function ConnectionLine({
 }
 
 export function QuadratBoard({
+	ariaLabel = "Tauler de lletres. Arrossega d'una lletra a l'altra per formar una paraula.",
 	letters,
 	connections,
 	board,
@@ -87,6 +88,7 @@ export function QuadratBoard({
 	onPathChange,
 	onRelease,
 }: {
+	ariaLabel?: string;
 	letters: string[];
 	connections: QuadratConnection[];
 	board: QuadratBoardState;
@@ -197,7 +199,7 @@ export function QuadratBoard({
 	return (
 		<fieldset
 			ref={boardRef}
-			aria-label="Tauler de lletres. Arrossega d'una lletra a l'altra per formar una paraula."
+			aria-label={ariaLabel}
 			className="relative m-0 aspect-square w-full min-w-0 touch-none select-none border-0 p-0 [container-type:inline-size]"
 			onPointerDown={handlePointerDown}
 			onPointerMove={handlePointerMove}

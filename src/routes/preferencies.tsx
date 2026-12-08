@@ -8,6 +8,7 @@ import { LogOut } from "lucide-react";
 import { useTheme } from "next-themes";
 import { useEffect, useId, useState } from "react";
 import { toast } from "sonner";
+import { pageHead } from "@/components/meta";
 import { Avatar, AvatarFallback, AvatarImage } from "@/components/ui/avatar";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
@@ -139,6 +140,13 @@ function AvatarPreferencePreview({
 }
 
 export const Route = createFileRoute("/preferencies")({
+	head: () =>
+		pageHead({
+			path: "/preferencies",
+			title: "Preferències · Garbuix!",
+			description: "Configura l’aspecte i les opcions de joc de Garbuix.",
+			noIndex: true,
+		}),
 	component: PreferencesPage,
 });
 

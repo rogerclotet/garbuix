@@ -200,7 +200,7 @@ async function fixture() {
 }
 
 it.each(["guest", "account"])(
-	"keeps the board hidden until saved %s progress and letters are ready",
+	"shows the public board while saved %s progress and letters load",
 	async (source) => {
 		const { data, progress, word } = await fixture();
 		if (source === "guest") writeMiniSave(null, data.puzzle.dateKey, progress);
@@ -210,20 +210,21 @@ it.each(["guest", "account"])(
 		}
 
 		const html = renderToString(<Mini initialData={data} />);
-		expect(html).toContain('role="status"');
-		expect(html).not.toContain("data-cell-key");
+		expect(html).toContain("data-cell-key");
+		expect(html).toContain("Lletres del dia");
 		expect(html).not.toContain("paraules trobades");
+		expect(html).not.toContain('data-slot="letter-key"');
 
 		const { container } = render(<Mini initialData={data} />);
 		expect(
 			screen.getByRole("heading", {
-				name:
-					source === "guest"
-						? "Carregant el repte d'avui"
-						: "Sincronitzant el teu progrés",
+				name: "Mots encreuats breus en català",
 			}),
 		).toBeTruthy();
-		expect(container.querySelector("[data-cell-key]")).toBeNull();
+		expect(container.querySelector("[data-cell-key]")).toBeTruthy();
+		expect(
+			container.querySelector("[data-cell-key] span:not([aria-hidden])"),
+		).toBeNull();
 		expect(
 			screen.queryByRole("group", { name: "Forma una paraula" }),
 		).toBeNull();
@@ -235,7 +236,7 @@ it.each(["guest", "account"])(
 			screen.getByRole("img", { name: "1 de 5 paraules trobades" }),
 		).toBeTruthy();
 		expect(
-			screen.queryByRole("heading", { name: /Carregant|Sincronitzant/ }),
+			screen.queryByRole("heading", { name: "Mots encreuats breus en català" }),
 		).toBeNull();
 		const hintKey = progress.hintedCells[0];
 		expect(
@@ -354,9 +355,7 @@ it("plays Mini through hints, shuffles, completion, and restoring a finished sav
 		});
 	}
 	// Completing the save must not remove the source or resize the board mid-flight.
-	expect(
-		screen.queryByRole("heading", { name: "Les has trobades totes!" }),
-	).toBeNull();
+	expect(screen.queryByRole("heading", { name: "Joc completat!" })).toBeNull();
 	expect(
 		screen
 			.getByRole("group", { name: "Forma una paraula" })
@@ -365,12 +364,10 @@ it("plays Mini through hints, shuffles, completion, and restoring a finished sav
 	await waitFor(() => {
 		expect(document.querySelector("[data-flying-letter]")).not.toBeNull();
 	});
-	expect(
-		screen.queryByRole("heading", { name: "Les has trobades totes!" }),
-	).toBeNull();
+	expect(screen.queryByRole("heading", { name: "Joc completat!" })).toBeNull();
 	await screen.findByRole(
 		"heading",
-		{ name: "Les has trobades totes!" },
+		{ name: "Joc completat!" },
 		{ timeout: 2000 },
 	);
 	expect(document.querySelector("[data-flying-letter]")).toBeNull();
@@ -388,7 +385,8 @@ it("plays Mini through hints, shuffles, completion, and restoring a finished sav
 	).toBeNull();
 	unmount();
 	render(<Mini initialData={data} />, { wrapper });
-	await screen.findByRole("heading", { name: "Les has trobades totes!" });
+	await screen.findByRole("heading", { name: "Joc completat!" });
+	expect(screen.getByRole("img", { name: "Cinc estrelles" })).toBeTruthy();
 	expect(readMiniSaves(null)[data.puzzle.dateKey].bonusWordsFound).toBe(1);
 	await within(
 		screen.getByRole("region", { name: "Paraules trobades" }),

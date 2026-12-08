@@ -107,7 +107,7 @@ it.each([
 		expect(result.current.shouldFireConfetti).toBe(true);
 		expect(result.current.winDialogOpen).toBe(false);
 		act(() => vi.advanceTimersByTime(900));
-		expect(result.current.winDialogOpen).toBe(true);
+		expect(result.current.winDialogOpen).toBe(false);
 	},
 );
 
@@ -123,18 +123,14 @@ it("restores a completed puzzle without replaying the celebration", () => {
 	});
 });
 
-it.each([0, 520])(
-	"cancels pending completion work when the game unmounts after %i ms",
-	(elapsed) => {
-		const { result, rerender, unmount } = renderCompletion();
-		act(() => result.current.markCompleting());
-		rerender(complete);
-		act(() => vi.advanceTimersByTime(elapsed));
-		expect(vi.getTimerCount()).toBe(1);
-		unmount();
-		expect(vi.getTimerCount()).toBe(0);
-	},
-);
+it("cancels the pending celebration when the game unmounts", () => {
+	const { result, rerender, unmount } = renderCompletion();
+	act(() => result.current.markCompleting());
+	rerender(complete);
+	expect(vi.getTimerCount()).toBe(1);
+	unmount();
+	expect(vi.getTimerCount()).toBe(0);
+});
 
 it("counts clues delivered by friends alongside the free ones", () => {
 	clueRequests.receivedClues = {

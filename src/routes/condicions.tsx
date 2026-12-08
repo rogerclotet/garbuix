@@ -1,10 +1,15 @@
 import { createFileRoute, Link } from "@tanstack/react-router";
 import { ScrollText } from "lucide-react";
+import { pageHead } from "@/components/meta";
 
 export const Route = createFileRoute("/condicions")({
-	head: () => ({
-		meta: [{ title: "Condicions d'ús - Garbuix!" }],
-	}),
+	head: () =>
+		pageHead({
+			path: "/condicions",
+			title: "Condicions d’ús · Garbuix!",
+			description:
+				"Consulta les condicions d’ús de Garbuix i les normes de participació en el joc i la comunitat.",
+		}),
 	component: TermsPage,
 });
 

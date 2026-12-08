@@ -6,6 +6,7 @@ import {
 	createRootRoute,
 	createRoute,
 	createRouter,
+	RouterContextProvider,
 	RouterProvider,
 } from "@tanstack/react-router";
 import {
@@ -17,6 +18,7 @@ import {
 	waitFor,
 	within,
 } from "@testing-library/react";
+import { renderToString } from "react-dom/server";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { decodeRevealedAnswers } from "@/lib/puzzle-client";
 import {
@@ -287,7 +289,15 @@ function playedEntry(dateKey: string): HistorySummaryEntry {
 }
 
 function renderDaily() {
-	return render(dailyView());
+	const router = createRouter({
+		routeTree: createRootRoute(),
+		history: createMemoryHistory({ initialEntries: ["/"] }),
+	});
+	return render(dailyView(), {
+		wrapper: ({ children }) => (
+			<RouterContextProvider router={router}>{children}</RouterContextProvider>
+		),
+	});
 }
 
 function renderAnnouncementVisit() {
@@ -363,23 +373,47 @@ describe("Daily submit feedback", () => {
 		vi.mocked(decodeRevealedAnswers).mockResolvedValue({});
 	});
 
+	it("renders the public grid before saved progress is available", () => {
+		const html = renderToString(dailyView());
+
+		expect(html).toContain('data-testid="daily-grid"');
+		expect(html).toContain("Lletres del dia");
+		expect(html).not.toContain('aria-label="Paraules trobades"');
+		expect(html).not.toContain("Comprovar");
+	});
+
 	it("shows found words on the page when reopening a completed game without a dialog", async () => {
 		progressState.guessedWordIds = [0];
 		vi.mocked(decodeRevealedAnswers).mockResolvedValue({ 0: "cosa" });
 		renderDaily();
 
-		await screen.findByRole("heading", { name: "Has completat el joc" });
+		const result = await screen.findByRole("region", {
+			name: "Resultat del joc",
+		});
+		expect(
+			within(result).getByRole("heading", { name: "Joc completat!" }),
+		).toBeTruthy();
+		expect(within(result).queryByText("1 paraula trobada")).toBeNull();
+		expect(within(result).queryByText("Felicitats!")).toBeNull();
 		const words = await screen.findByRole("region", {
 			name: "Paraules trobades",
 		});
 		expect(await within(words).findByText("COSA")).toBeTruthy();
-		expect(screen.getByText("1 paraula trobada")).toBeTruthy();
 		expect(within(words).queryByRole("heading")).toBeNull();
 		expect(
 			screen.getByTestId("daily-grid").compareDocumentPosition(words) &
 				Node.DOCUMENT_POSITION_FOLLOWING,
 		).toBeTruthy();
 		expect(screen.queryByRole("alertdialog")).toBeNull();
+		const stats = within(result).getByRole("button", {
+			name: "Veure estadístiques",
+		});
+		fireEvent.click(stats);
+		const dialog = await screen.findByRole("alertdialog", {
+			name: "Estadístiques",
+		});
+		fireEvent.click(within(dialog).getByRole("button", { name: "Tancar" }));
+		await waitFor(() => expect(document.activeElement).toBe(stats));
 	});
 
 	it("keeps loaded clues through unrelated progress syncs", async () => {

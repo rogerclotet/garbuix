@@ -1,8 +1,7 @@
-import { Share2 } from "lucide-react";
-import { useCallback, useState } from "react";
+import { useCallback, useRef, useState } from "react";
 import { toast } from "sonner";
+import { usePublishGameShare } from "@/components/puzzle/game-share-store";
 import { SharePreviewDialog } from "@/components/puzzle/share-preview-dialog";
-import { Button } from "@/components/ui/button";
 import { getSkipSharePreview } from "@/lib/anon-identity";
 import {
 	buildPuzzleAttemptStats,
@@ -12,12 +11,13 @@ import {
 } from "@/lib/puzzle-card";
 import { shareCanvasImage } from "@/lib/share-image";
 
-export function QuadratShareButton({
+export function QuadratShareDialog({
 	puzzle: { dateKey, letters, cellUses, connections },
 	guessCount,
 	hintsUsed,
 }: PuzzleAttemptCounts & { puzzle: QuadratStartingBoard }) {
 	const [previewOpen, setPreviewOpen] = useState(false);
+	const shareTriggerRef = useRef<HTMLButtonElement | null>(null);
 	const renderCanvas = useCallback(
 		() =>
 			renderPuzzleCardCanvas({
@@ -28,7 +28,7 @@ export function QuadratShareButton({
 		[dateKey, letters, cellUses, connections, guessCount, hintsUsed],
 	);
 
-	const share = async () => {
+	const share = useCallback(async () => {
 		try {
 			const result = await shareCanvasImage({
 				canvas: renderCanvas(),
@@ -39,7 +39,19 @@ export function QuadratShareButton({
 		} catch {
 			toast.error("No s'ha pogut compartir");
 		}
-	};
+	}, [dateKey, renderCanvas]);
+	const openShare = useCallback(
+		(trigger: HTMLButtonElement) => {
+			if (getSkipSharePreview()) {
+				void share();
+				return;
+			}
+			shareTriggerRef.current = trigger;
+			setPreviewOpen(true);
+		},
+		[share],
+	);
+	usePublishGameShare("quadrat", openShare);
 
 	return (
 		<SharePreviewDialog
@@ -48,22 +60,8 @@ export function QuadratShareButton({
 			title="Compartir el resultat"
 			description="La imatge mostra el tauler inicial i el teu resultat sense fer espòilers."
 			renderCanvas={renderCanvas}
+			triggerRef={shareTriggerRef}
 			onConfirm={() => void share()}
-			trigger={
-				<Button
-					size="sm"
-					className="mt-3"
-					onClick={(event) => {
-						if (getSkipSharePreview()) {
-							event.preventDefault();
-							void share();
-						}
-					}}
-				>
-					<Share2 className="size-4" />
-					Compartir resultat
-				</Button>
-			}
 		/>
 	);
 }

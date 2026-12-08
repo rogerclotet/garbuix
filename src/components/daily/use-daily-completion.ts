@@ -28,7 +28,6 @@ export function useDailyCompletion({
 	const [isCompletionPending, setIsCompletionPending] = useState(false);
 	const [shouldFireConfetti, setShouldFireConfetti] = useState(false);
 	const [winDialogOpen, setWinDialogOpen] = useState(false);
-	const winDialogTimerRef = useRef<number | null>(null);
 	const [anonymousHistoryEntries, setAnonymousHistoryEntries] = useState(
 		() => initialData.historyEntries ?? [],
 	);
@@ -37,8 +36,6 @@ export function useDailyCompletion({
 		() => () => {
 			if (completionTransitionTimerRef.current != null)
 				window.clearTimeout(completionTransitionTimerRef.current);
-			if (winDialogTimerRef.current != null)
-				window.clearTimeout(winDialogTimerRef.current);
 		},
 		[],
 	);
@@ -79,8 +76,6 @@ export function useDailyCompletion({
 		if (!isComplete) {
 			if (completionTransitionTimerRef.current != null)
 				window.clearTimeout(completionTransitionTimerRef.current);
-			if (winDialogTimerRef.current != null)
-				window.clearTimeout(winDialogTimerRef.current);
 			completionScheduledRef.current = false;
 			setIsCompletionPending(false);
 			setShouldFireConfetti(false);
@@ -97,11 +92,6 @@ export function useDailyCompletion({
 				setIsCompletionPending(false);
 				setShouldFireConfetti(true);
 				completionTransitionTimerRef.current = null;
-				// Let confetti land before the modal pops up.
-				winDialogTimerRef.current = window.setTimeout(() => {
-					setWinDialogOpen(true);
-					winDialogTimerRef.current = null;
-				}, 900);
 			}, getSubmitFeedbackDuration());
 		} else {
 			// Puzzle was already complete on load — show immediately, no confetti

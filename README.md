@@ -52,8 +52,8 @@ visit instead gets its clues in the background. The theme is blue.
 
 ### Garbuix síl·labes
 
-`/sillabes` is a daily game for early readers, available alongside Garbuix and
-Mini in the menu. Five connected words share whole syllables, with exactly six
+`/sillabes` is a daily crossword where each cell holds a syllable, available
+alongside Garbuix and Mini in the menu. Five connected words share exactly six
 different syllables on the keypad. Tap syllables in order and submit a word;
 syllables can repeat within a word. Input ignores accents, while the crossword
 shows the correct spelling. Hold Pista to reveal a whole syllable, with no limit.
@@ -100,7 +100,7 @@ with `pnpm db:migrate` before running this mode.
 
 ### Garbuix mini
 
-`/mini` is a separate daily game for early readers, also available in the menu.
+`/mini` is a short daily crossword, also available in the menu.
 Each board has five connected words drawn from the curated Catalan vocabulary in
 `src/data/mini-words.ts`. All words have 3–5 letters. Hints reveal one hidden cell
 after holding Pista for 600 ms, with no limit, descriptive clues, or leaderboard.

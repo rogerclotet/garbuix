@@ -1,4 +1,4 @@
-// Familiar words for early readers, with explicit orthographic syllables.
+// Short, everyday Catalan words with explicit orthographic syllables.
 // Words and divisions were entered manually for this mode, not imported.
 // Dictionary generation and CI validate every division against hyphen-ca.
 // Keep the vocabulary curated; the broader dictionary is for extra words.

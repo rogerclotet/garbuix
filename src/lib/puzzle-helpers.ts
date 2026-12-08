@@ -7,7 +7,9 @@ import type {
 } from "@/lib/puzzle-types";
 
 export function buildHistoryEntry(
-	puzzle: DailyPuzzlePublic,
+	puzzle: Pick<DailyPuzzlePublic, "dateKey" | "seed"> & {
+		wordSlots: readonly unknown[];
+	},
 	progress: PuzzleProgressState,
 	peerClueCount = 0,
 ) {
