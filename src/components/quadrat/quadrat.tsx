@@ -91,8 +91,18 @@ function QuadratGame({
 		syncFailed,
 		syncPending,
 	} = useQuadratProgress({ puzzle, initialProgress: data.progress, userId });
-	const decoded = useQuadratDecoded({ puzzle, progress, enabled: ready });
+	const decoded = useQuadratDecoded({
+		puzzle,
+		progress,
+		enabled: ready,
+		initialFrame: data.initialFrame,
+	});
 	const frame = decoded.frame;
+	const retryBoard = loadFailed
+		? retryLoad
+		: decoded.hasError
+			? decoded.retry
+			: undefined;
 	const visibleProgress = frame?.progress ?? progress;
 	const complete = frame !== null && frame.progress.completedAt !== null;
 	const [path, setPath] = useState<number[]>([]);
@@ -125,6 +135,7 @@ function QuadratGame({
 		],
 		// The server serves an account's clue once it has the request.
 		pendingEventCount: syncPending ? 1 : 0,
+		initialClues: data.initialClues,
 		fetchClues: getQuadratClues,
 	});
 	const clueCells =
@@ -164,12 +175,16 @@ function QuadratGame({
 		queryKey: ["quadrat-completed-history", userId, puzzle.dateKey],
 		queryFn: () => getQuadratCompletedHistory(),
 		enabled: displayComplete && userId !== null,
+		initialData:
+			data.initialHistory && userId
+				? { userId, entries: data.initialHistory }
+				: undefined,
 	});
 	const currentStreak = useMemo(() => {
 		if (!displayComplete) return 0;
 		const entries = [
-			...quadratHistoryEntries(null),
-			...(userId ? quadratHistoryEntries(userId) : []),
+			...(ready ? quadratHistoryEntries(null) : []),
+			...(ready && userId ? quadratHistoryEntries(userId) : []),
 			...(accountHistory && accountHistory.userId === userId
 				? accountHistory.entries
 				: []),
@@ -178,12 +193,13 @@ function QuadratGame({
 			upsertHistoryEntry(entries, buildHistoryEntry(puzzle, visibleProgress)),
 			{ referenceDateKey: puzzle.dateKey },
 		).currentStreak;
-	}, [accountHistory, displayComplete, puzzle, userId, visibleProgress]);
+	}, [accountHistory, displayComplete, puzzle, ready, userId, visibleProgress]);
 	const completionWords = useCompletionWords({
 		puzzle,
 		guessHashes: visibleProgress.guessHashes,
 		revealedAnswers: frame?.answers ?? {},
 		enabled: displayComplete,
+		initialWords: frame?.completionWords,
 	});
 	const interactive = ready && frame !== null && !busy && !complete && !expired;
 	const clueCandidates = puzzle.wordSlots.filter(
@@ -365,15 +381,7 @@ function QuadratGame({
 						<div className="relative">
 							<div className="overflow-hidden rounded-lg">
 								{foundCount === null ? (
-									<PuzzleProgressPlaceholder
-										onRetry={
-											loadFailed
-												? retryLoad
-												: decoded.hasError
-													? decoded.retry
-													: undefined
-										}
-									/>
+									<PuzzleProgressPlaceholder onRetry={retryBoard} />
 								) : (
 									<>
 										<DailyWordsMeter
@@ -409,8 +417,8 @@ function QuadratGame({
 							connexió.
 						</p>
 					) : null}
-					{frame && decoded.hasError ? (
-						<Button variant="outline" onClick={decoded.retry} className="mt-2">
+					{frame && retryBoard ? (
+						<Button variant="outline" onClick={retryBoard} className="mt-2">
 							Torna a carregar el tauler
 						</Button>
 					) : null}

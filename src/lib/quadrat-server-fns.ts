@@ -1,7 +1,11 @@
 import { createServerFn } from "@tanstack/react-start";
-import { getRequestHeaders } from "@tanstack/react-start/server";
+import {
+	getRequestHeaders,
+	setResponseHeader,
+} from "@tanstack/react-start/server";
 import { z } from "zod";
 import { readAnonDeviceId } from "@/lib/anon-session.server";
+import { getInitialPuzzleFrame } from "@/lib/initial-puzzle-frame.server";
 import { getNextRolloverAt, getYesterdayDateKey } from "@/lib/puzzle-dates";
 import { progressStateSchema } from "@/lib/puzzle-event-schemas";
 import { getAuthSession } from "@/lib/puzzle-service.server";
@@ -14,21 +18,45 @@ import {
 	saveQuadratProgress,
 	toQuadratPublicPuzzle,
 } from "@/lib/quadrat.server";
+import { decodeQuadratReveals } from "@/lib/quadrat-client";
 import { consumeRateLimit, getClientAddress } from "@/lib/rate-limit.server";
 import type { WordCluesResult } from "@/lib/word-clues";
 
 export const getQuadratPageData = createServerFn({ method: "GET" }).handler(
 	async () => {
+		setResponseHeader("Cache-Control", "private, no-store");
 		const [row, session] = await Promise.all([
 			ensureQuadratPuzzle(),
 			getAuthSession(),
 		]);
+		const puzzle = toQuadratPublicPuzzle(row);
+		const userId = session?.user.id ?? null;
+		const progress = session
+			? await getQuadratProgress(session.user.id, row.id)
+			: null;
+		const [initialFrame, initialClues, initialHistory] = await Promise.all([
+			getInitialPuzzleFrame({
+				puzzle,
+				progress,
+				userId,
+				decode: decodeQuadratReveals,
+			}),
+			progress && userId
+				? getQuadratCluesData({
+						puzzleId: puzzle.id,
+						userId,
+						wordIds: [...progress.clueWordIds, ...progress.guessedWordIds],
+					})
+				: {},
+			progress?.completedAt && userId ? getQuadratHistory(userId) : null,
+		]);
 		return {
-			puzzle: toQuadratPublicPuzzle(row),
-			progress: session
-				? await getQuadratProgress(session.user.id, row.id)
-				: null,
-			userId: session?.user.id ?? null,
+			puzzle,
+			progress,
+			userId,
+			initialFrame,
+			initialClues,
+			initialHistory,
 			rolloverAt: getNextRolloverAt().toISOString(),
 		};
 	},

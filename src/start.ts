@@ -16,13 +16,13 @@ const securityHeadersMiddleware = createMiddleware({ type: "request" }).server(
 			process.env.NODE_ENV === "production",
 			env.VITE_SENTRY_DSN,
 		);
-		// A reload after a missing route bundle must get the current document,
-		// not cached HTML that still references the previous deployment's assets.
+		// HTML carries the requesting account's progress. A reload should fetch
+		// a fresh document for the current session and deployment.
 		if (
 			result.response.headers.get("Content-Type")?.startsWith("text/html") &&
 			!result.response.headers.has("Cache-Control")
 		) {
-			result.response.headers.set("Cache-Control", "no-cache");
+			result.response.headers.set("Cache-Control", "private, no-store");
 		}
 
 		for (const [name, value] of Object.entries(headers)) {

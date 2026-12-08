@@ -133,6 +133,9 @@ function renderQuadrat() {
 			initialData={{
 				puzzle,
 				progress: null,
+				initialFrame: null,
+				initialClues: {},
+				initialHistory: null,
 				userId: null,
 				rolloverAt: new Date(Date.now() + 60_000).toISOString(),
 			}}
@@ -177,6 +180,9 @@ it("server-renders the public letter tiles and connections before play", () => {
 				initialData={{
 					puzzle,
 					progress: null,
+					initialFrame: null,
+					initialClues: {},
+					initialHistory: null,
 					userId: null,
 					rolloverAt: new Date(Date.now() + 60_000).toISOString(),
 				}}

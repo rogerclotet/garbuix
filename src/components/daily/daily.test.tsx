@@ -267,6 +267,8 @@ function dailyView() {
 						],
 					},
 					progress: null,
+					initialFrame: null,
+					initialClues: {},
 					rolloverAt: new Date(Date.now() + 86_400_000).toISOString(),
 					sessionUser: null,
 				}}

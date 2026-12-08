@@ -36,6 +36,7 @@ export function useWordClues(options: {
 	userId: string | null;
 	wordIds: number[];
 	pendingEventCount: number;
+	initialClues?: Record<number, string>;
 	// Each game reads clues from its own table.
 	fetchClues?: FetchWordClues;
 }) {
@@ -43,6 +44,7 @@ export function useWordClues(options: {
 		puzzleId,
 		userId,
 		pendingEventCount,
+		initialClues,
 		fetchClues = getWordClues,
 	} = options;
 	const wordIdsKey = [...new Set(options.wordIds)]
@@ -57,12 +59,12 @@ export function useWordClues(options: {
 		() => ({
 			puzzleId,
 			userId,
-			clues: {},
+			clues: { ...initialClues },
 			pending: new Map<number, { attempts: number; retryAt: number }>(),
 			unavailable: new Set<number>(),
 			inFlight: false,
 		}),
-		[puzzleId, userId],
+		[puzzleId, userId, initialClues],
 	);
 
 	useEffect(() => {

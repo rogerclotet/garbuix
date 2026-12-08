@@ -19,12 +19,14 @@ import {
 import type { ReactNode } from "react";
 import { renderToString } from "react-dom/server";
 import { afterEach, beforeEach, expect, it, vi } from "vitest";
+import { getInitialPuzzleFrame } from "@/lib/initial-puzzle-frame.server";
 import { getMiniDictionary } from "@/lib/mini-dictionary.server";
 import { generateMiniCrossword } from "@/lib/mini-generator";
 import { readMiniSaves, writeMiniSave } from "@/lib/mini-local";
 import { applyMiniEvent } from "@/lib/mini-progress";
 import { syncMiniProgress } from "@/lib/mini-server-fns";
 import { createPuzzleEvent, resolveGuess } from "@/lib/puzzle-client";
+import { decodeCrosswordReveals } from "@/lib/puzzle-frame";
 import { getWordCellKeys } from "@/lib/puzzle-helpers";
 import { createEmptyProgressState } from "@/lib/puzzle-progress";
 import { buildPuzzleSnapshots } from "@/lib/puzzle-snapshot";
@@ -188,6 +190,7 @@ async function fixture() {
 	const data: MiniPageData = {
 		puzzle: { ...puzzle, ...getMiniDictionary(puzzle.letters) },
 		progress: null,
+		initialFrame: null,
 		userId: null,
 		rolloverAt: new Date(Date.now() + 60_000).toISOString(),
 	};
@@ -198,6 +201,29 @@ async function fixture() {
 		words: privateSnapshot.wordSlots.map((slot) => slot.displayWord),
 	};
 }
+
+it("server-renders a signed-in player's saved letters and progress", async () => {
+	const { data, progress, word } = await fixture();
+	const userId = "parent";
+	const initialFrame = await getInitialPuzzleFrame({
+		puzzle: data.puzzle,
+		progress,
+		userId,
+		decode: decodeCrosswordReveals,
+	});
+	const accountData = { ...data, userId, progress, initialFrame };
+	const html = renderToString(<Mini initialData={accountData} />);
+	const page = new DOMParser().parseFromString(html, "text/html");
+
+	expect(
+		page.querySelector('[aria-label="1 de 5 paraules trobades"]'),
+	).toBeTruthy();
+	const keys = getWordCellKeys(data.puzzle.wordSlots[0]);
+	const letters = [...keys].map(
+		(key) => page.querySelector(`[data-cell-key="${key}"]`)?.textContent,
+	);
+	expect(letters.join("")).toBe(word.toUpperCase());
+});
 
 it.each(["guest", "account"])(
 	"keeps the game layout while saved %s progress and letters load",

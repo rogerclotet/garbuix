@@ -61,6 +61,7 @@ function MiniGame({ data, expired }: { data: MiniPageData; expired: boolean }) {
 		progress,
 		userId,
 		enabled: ready,
+		initialFrame: data.initialFrame,
 	});
 	const [guess, setGuess] = useState("");
 	const {
@@ -78,6 +79,7 @@ function MiniGame({ data, expired }: { data: MiniPageData; expired: boolean }) {
 	const submitting = useRef(false);
 	const snapshot = decoded.snapshot;
 	const isPresentable = snapshot !== null;
+	const canPlay = ready && isPresentable;
 	const visibleProgress = snapshot?.progress;
 	const complete = snapshot !== null && snapshot.progress.completedAt !== null;
 	// Keep the board still and the feedback visible until the last word lands.
@@ -90,14 +92,14 @@ function MiniGame({ data, expired }: { data: MiniPageData; expired: boolean }) {
 	);
 	const revealedCells = buildRevealedCells(puzzle, progress);
 	const canUseHint =
-		isPresentable &&
+		canPlay &&
 		!complete &&
 		puzzle.hintCapsules.some(({ cellKey }) => !revealedCells.has(cellKey));
 
 	useRevealedWords({
 		puzzle,
 		snapshot,
-		enabled: !expired && !complete,
+		enabled: canPlay && !expired && !complete,
 		onFound: (guesses) => {
 			for (const guess of guesses) dispatch(guess);
 			if (
@@ -125,7 +127,7 @@ function MiniGame({ data, expired }: { data: MiniPageData; expired: boolean }) {
 	}, [clearSubmitFeedback]);
 	const submit = useCallback(async () => {
 		if (
-			!isPresentable ||
+			!canPlay ||
 			expired ||
 			progress.completedAt ||
 			!isMiniWordLength(guess.length) ||
@@ -169,7 +171,7 @@ function MiniGame({ data, expired }: { data: MiniPageData; expired: boolean }) {
 		dispatch,
 		expired,
 		guess,
-		isPresentable,
+		canPlay,
 		progress,
 		puzzle,
 		showSubmitFeedback,
@@ -177,7 +179,7 @@ function MiniGame({ data, expired }: { data: MiniPageData; expired: boolean }) {
 	]);
 
 	usePuzzleKeyboard({
-		enabled: isPresentable && !expired && !complete,
+		enabled: canPlay && !expired && !complete,
 		letters: puzzle.letters,
 		guess,
 		minimumGuessLength: MINI_MIN_WORD_LENGTH,
@@ -197,7 +199,7 @@ function MiniGame({ data, expired }: { data: MiniPageData; expired: boolean }) {
 	};
 
 	const shuffle = () => {
-		if (!isPresentable || complete || expired || busy) return;
+		if (!canPlay || complete || expired || busy) return;
 		dispatch(
 			createPuzzleEvent("letters_shuffled", {
 				shuffledLetters: shuffleArray(progress.shuffledLetters),
@@ -289,7 +291,7 @@ function MiniGame({ data, expired }: { data: MiniPageData; expired: boolean }) {
 					{!displayComplete ? (
 						<div className="-mx-4 w-[calc(100%+2rem)] shrink-0 touch-none space-y-1 rounded-t-2xl border-t border-border/60 bg-background px-4 pt-2 lg:mx-0 lg:w-full lg:max-w-sm lg:touch-auto lg:space-y-3 lg:rounded-none lg:border-0 lg:bg-transparent lg:p-0">
 							<fieldset
-								disabled={!isPresentable || busy || expired || complete}
+								disabled={!canPlay || busy || expired || complete}
 								aria-label="Forma una paraula"
 							>
 								<PuzzleControls
@@ -328,6 +330,7 @@ function MiniGame({ data, expired }: { data: MiniPageData; expired: boolean }) {
 						puzzle={puzzle}
 						guessHashes={snapshot.progress.guessHashes}
 						revealedAnswers={snapshot.answers}
+						initialWords={snapshot.completionWords}
 						displayWords={puzzle.displayWords}
 					/>
 				) : null}

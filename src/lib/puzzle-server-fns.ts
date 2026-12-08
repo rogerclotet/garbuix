@@ -1,14 +1,22 @@
 import { createServerFn } from "@tanstack/react-start";
-import { getRequestHeaders } from "@tanstack/react-start/server";
+import {
+	getRequestHeaders,
+	setResponseHeader,
+} from "@tanstack/react-start/server";
 import { z } from "zod";
 import { readAnonDeviceId } from "@/lib/anon-session.server";
+import { getInitialPuzzleFrame } from "@/lib/initial-puzzle-frame.server";
 import { getMiniProgress } from "@/lib/mini.server";
 import { getTodayDateKey, isPlayableDateKey } from "@/lib/puzzle-dates";
 import {
 	anonymousImportPayloadSchema,
 	puzzleClientEventsSchema,
 } from "@/lib/puzzle-event-schemas";
-import { getPuzzlePlayStatus } from "@/lib/puzzle-progress";
+import { decodeCrosswordReveals } from "@/lib/puzzle-frame";
+import {
+	getCompatibleProgress,
+	getPuzzlePlayStatus,
+} from "@/lib/puzzle-progress";
 import {
 	checkDailyPuzzleExists,
 	getAuthSession,
@@ -53,6 +61,34 @@ export const getDailyPuzzlePublic = createServerFn({ method: "GET" })
 		return getDailyPuzzlePublicData(data?.dateKey);
 	});
 
+async function loadDailyGame(dateKey: string) {
+	setResponseHeader("Cache-Control", "private, no-store");
+	const dailyData = await getDailyPuzzlePublicData(dateKey);
+	const { puzzle, sessionUser } = dailyData;
+	const progress = sessionUser
+		? getCompatibleProgress(
+				await getUserPuzzleProgressData(puzzle.id, sessionUser.id),
+				puzzle,
+			)
+		: null;
+	const [initialFrame, initialClues] = await Promise.all([
+		getInitialPuzzleFrame({
+			puzzle,
+			progress,
+			userId: sessionUser?.id ?? null,
+			decode: decodeCrosswordReveals,
+		}),
+		progress && sessionUser
+			? getWordCluesData({
+					puzzleId: puzzle.id,
+					userId: sessionUser.id,
+					wordIds: [...progress.clueWordIds, ...progress.guessedWordIds],
+				})
+			: {},
+	]);
+	return { ...dailyData, progress, initialFrame, initialClues };
+}
+
 export const getDailyPuzzlePageData = createServerFn({ method: "POST" })
 	.validator(dateKeyInput)
 	.handler(async ({ data }) => {
@@ -64,18 +100,9 @@ export const getDailyPuzzlePageData = createServerFn({ method: "POST" })
 			return { status: "generating" as const };
 		}
 
-		const dailyData = await getDailyPuzzlePublicData(dateKey);
-		const progress = dailyData.sessionUser
-			? await getUserPuzzleProgressData(
-					dailyData.puzzle.id,
-					dailyData.sessionUser.id,
-				)
-			: null;
-
 		return {
 			status: "ready" as const,
-			...dailyData,
-			progress,
+			...(await loadDailyGame(dateKey)),
 		};
 	});
 
@@ -89,15 +116,7 @@ export const pollDailyPuzzleReady = createServerFn({ method: "GET" }).handler(
 			return null;
 		}
 
-		const dailyData = await getDailyPuzzlePublicData(dateKey);
-		const progress = dailyData.sessionUser
-			? await getUserPuzzleProgressData(
-					dailyData.puzzle.id,
-					dailyData.sessionUser.id,
-				)
-			: null;
-
-		return { ...dailyData, progress };
+		return loadDailyGame(dateKey);
 	},
 );
 
