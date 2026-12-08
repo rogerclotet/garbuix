@@ -200,7 +200,7 @@ async function fixture() {
 }
 
 it.each(["guest", "account"])(
-	"shows the public board while saved %s progress and letters load",
+	"keeps the game layout while saved %s progress and letters load",
 	async (source) => {
 		const { data, progress, word } = await fixture();
 		if (source === "guest") writeMiniSave(null, data.puzzle.dateKey, progress);
@@ -209,25 +209,22 @@ it.each(["guest", "account"])(
 			data.progress = progress;
 		}
 
+		const rules = "Forma cinc paraules amb les lletres del dia.";
 		const html = renderToString(<Mini initialData={data} />);
-		expect(html).toContain("data-cell-key");
-		expect(html).toContain("Lletres del dia");
+		const page = new DOMParser().parseFromString(html, "text/html");
+		expect(page.querySelector("[data-cell-key]")).toBeTruthy();
+		expect(
+			page.querySelector('fieldset[disabled] [data-slot="letter-key"]'),
+		).toBeTruthy();
+		expect(html).toContain(rules);
 		expect(html).not.toContain("paraules trobades");
-		expect(html).not.toContain('data-slot="letter-key"');
 
 		const { container } = render(<Mini initialData={data} />);
-		expect(
-			screen.getByRole("heading", {
-				name: "Mots encreuats breus en català",
-			}),
-		).toBeTruthy();
-		expect(container.querySelector("[data-cell-key]")).toBeTruthy();
-		expect(
-			container.querySelector("[data-cell-key] span:not([aria-hidden])"),
-		).toBeNull();
-		expect(
-			screen.queryByRole("group", { name: "Forma una paraula" }),
-		).toBeNull();
+		const cell = container.querySelector("[data-cell-key]");
+		const controls = screen.getByRole("group", { name: "Forma una paraula" });
+		expect(controls.hasAttribute("disabled")).toBe(true);
+		expect(cell?.querySelector("span:not([aria-hidden])")).toBeNull();
+		expect(screen.queryByRole("img", { name: /paraules trobades/ })).toBeNull();
 
 		await screen.findByRole("button", {
 			name: `${word.toUpperCase()}, trobada. Mostra al tauler.`,
@@ -235,9 +232,12 @@ it.each(["guest", "account"])(
 		expect(
 			screen.getByRole("img", { name: "1 de 5 paraules trobades" }),
 		).toBeTruthy();
-		expect(
-			screen.queryByRole("heading", { name: "Mots encreuats breus en català" }),
-		).toBeNull();
+		expect(container.querySelector("[data-cell-key]")).toBe(cell);
+		expect(screen.getByRole("group", { name: "Forma una paraula" })).toBe(
+			controls,
+		);
+		expect(controls.hasAttribute("disabled")).toBe(false);
+		expect(screen.getByText(rules)).toBeTruthy();
 		const hintKey = progress.hintedCells[0];
 		expect(
 			container.querySelector(`[data-cell-key="${hintKey}"]`)?.textContent,
@@ -280,22 +280,29 @@ it("disables one- and two-letter submissions and caps typing and tapping at five
 	expect(submit.hasAttribute("disabled")).toBe(false);
 });
 
-it("offers a retry without showing an empty board if saved letters fail to decode", async () => {
+it("keeps the board visible and input disabled if saved letters fail to decode", async () => {
 	const { data, progress, word } = await fixture();
 	writeMiniSave(null, data.puzzle.dateKey, progress);
 	const digest = vi
 		.spyOn(crypto.subtle, "digest")
 		.mockRejectedValueOnce(new Error("decode failed"));
 	const { container } = render(<Mini initialData={data} />);
-	await screen.findByRole("heading", {
-		name: "No s'ha pogut carregar el progrés",
+	const cell = container.querySelector("[data-cell-key]");
+	const retry = await screen.findByRole("button", {
+		name: "Torna a carregar el progrés",
 	});
-	expect(container.querySelector("[data-cell-key]")).toBeNull();
+	expect(cell).toBeTruthy();
+	expect(container.querySelector("[data-cell-key]")).toBe(cell);
 	expect(
-		screen.getByRole("heading", { name: "No s'ha pogut carregar el progrés" }),
-	).toBeTruthy();
+		screen
+			.getByRole("group", { name: "Forma una paraula" })
+			.hasAttribute("disabled"),
+	).toBe(true);
+	expect(screen.getByRole("status").textContent).toBe(
+		"No s'ha pogut carregar el progrés",
+	);
 	digest.mockRestore();
-	fireEvent.click(screen.getByRole("button", { name: "Torna-ho a provar" }));
+	fireEvent.click(retry);
 	await screen.findByRole("button", {
 		name: `${word.toUpperCase()}, trobada. Mostra al tauler.`,
 	});

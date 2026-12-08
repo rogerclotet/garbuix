@@ -231,6 +231,7 @@ export function QuadratBoard({
 		<fieldset
 			ref={boardRef}
 			aria-label={ariaLabel}
+			aria-disabled={!interactive}
 			className="relative m-0 aspect-square w-full min-w-0 touch-none select-none border-0 p-0 [container-type:inline-size]"
 			onPointerDown={handlePointerDown}
 			onPointerMove={handlePointerMove}

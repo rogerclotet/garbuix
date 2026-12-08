@@ -373,13 +373,16 @@ describe("Daily submit feedback", () => {
 		vi.mocked(decodeRevealedAnswers).mockResolvedValue({});
 	});
 
-	it("renders the public grid before saved progress is available", () => {
+	it("server-renders the game layout with disabled keys and no progress count", () => {
 		const html = renderToString(dailyView());
+		const page = new DOMParser().parseFromString(html, "text/html");
 
-		expect(html).toContain('data-testid="daily-grid"');
-		expect(html).toContain("Lletres del dia");
-		expect(html).not.toContain('aria-label="Paraules trobades"');
-		expect(html).not.toContain("Comprovar");
+		expect(page.querySelector('[data-testid="daily-grid"]')).toBeTruthy();
+		expect(
+			page.querySelector('fieldset[disabled] [data-slot="letter-key"]'),
+		).toBeTruthy();
+		expect(page.querySelector('[role="progressbar"]')).toBeNull();
+		expect(html).toContain("Forma paraules per completar el tauler.");
 	});
 
 	it("shows found words on the page when reopening a completed game without a dialog", async () => {
@@ -594,24 +597,19 @@ describe("Daily submit feedback", () => {
 		);
 	});
 
-	it("opens the tutorial on first visit without marking it seen before finishing", async () => {
-		hasSeenHowToPlayMock.mockReturnValue(false);
-
-		renderDaily();
-
-		await waitFor(() => {
-			expect(openHowToPlayMock).toHaveBeenCalledTimes(1);
-			expect(markHowToPlaySeenMock).not.toHaveBeenCalled();
-		});
-		expect(openHowToPlayMock).toHaveBeenCalledTimes(1);
-	});
-
-	it("starts new players in practice before showing a welcome dialog", async () => {
+	it("leaves the first visit unobstructed and opens the tutorial from its button", async () => {
 		hasSeenHowToPlayMock.mockReturnValue(false);
 		installLocalStorageMock({});
 		renderDaily();
-		await waitFor(() => expect(openHowToPlayMock).toHaveBeenCalledTimes(1));
-		expect(screen.queryByText("Desa el teu progrés")).toBeNull();
+
+		await screen.findByRole("progressbar", { name: "Paraules trobades" });
+		expect(openHowToPlayMock).not.toHaveBeenCalled();
+		expect(
+			screen.queryByRole("alertdialog", { name: "Desa el teu progrés" }),
+		).toBeNull();
+		fireEvent.click(screen.getByRole("button", { name: "Com s'hi juga" }));
+		expect(openHowToPlayMock).toHaveBeenCalledOnce();
+		expect(markHowToPlaySeenMock).not.toHaveBeenCalled();
 	});
 
 	it("ignores live puzzle keyboard input while the tutorial is open", () => {
@@ -642,21 +640,30 @@ describe("Daily submit feedback", () => {
 		).toBeNull();
 	});
 
-	it("explains personalization in the welcome dialog and shows it only once", async () => {
-		installLocalStorageMock({});
-		const first = renderDaily();
-		const welcome = await screen.findByRole("alertdialog", {
-			name: "Desa el teu progrés",
-		});
-		expect(within(welcome).getByText(/pots canviar el nom/)).toBeTruthy();
-		fireEvent.click(within(welcome).getByRole("button", { name: "Ara no" }));
-		await waitFor(() => expect(screen.queryByRole("alertdialog")).toBeNull());
-		first.unmount();
+	it.each(["used the tutorial", "played a previous day"])(
+		"shows the welcome dialog once to a guest who %s",
+		async (experience) => {
+			installLocalStorageMock({});
+			if (experience === "played a previous day") {
+				hasSeenHowToPlayMock.mockReturnValue(false);
+				vi.mocked(getSortedAnonymousHistoryEntries).mockReturnValue([
+					playedEntry("2026-04-10"),
+				]);
+			}
+			const first = renderDaily();
+			const welcome = await screen.findByRole("alertdialog", {
+				name: "Desa el teu progrés",
+			});
+			expect(within(welcome).getByText(/pots canviar el nom/)).toBeTruthy();
+			fireEvent.click(within(welcome).getByRole("button", { name: "Ara no" }));
+			await waitFor(() => expect(screen.queryByRole("alertdialog")).toBeNull());
+			first.unmount();
 
-		renderDaily();
-		await screen.findByTestId("daily-grid");
-		expect(screen.queryByRole("alertdialog")).toBeNull();
-	});
+			renderDaily();
+			await screen.findByTestId("daily-grid");
+			expect(screen.queryByRole("alertdialog")).toBeNull();
+		},
+	);
 
 	it.each(["1", String(Date.UTC(2026, 0, 1))])(
 		"honors an existing welcome marker (%s)",
