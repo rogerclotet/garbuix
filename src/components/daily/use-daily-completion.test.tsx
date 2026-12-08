@@ -117,7 +117,10 @@ it("restores a completed puzzle without replaying the celebration", () => {
 	expect(result.current.displayComplete).toBe(true);
 	expect(result.current.shouldFireConfetti).toBe(false);
 	expect(result.current.winDialogOpen).toBe(false);
-	expect(result.current.completionStats?.guessCount).toBe(1);
+	expect(result.current.shareStats).toMatchObject({
+		kind: "complete",
+		guessCount: 1,
+	});
 });
 
 it.each([0, 520])(
@@ -145,5 +148,5 @@ it("counts clues delivered by friends alongside the free ones", () => {
 	};
 	const { result } = renderCompletion({ ...complete, hintsUsed: 3 });
 	expect(result.current.cluesUsed).toBe(4);
-	expect(result.current.completionStats?.hintsUsed).toBe(4);
+	expect(result.current.shareStats.hintsUsed).toBe(4);
 });

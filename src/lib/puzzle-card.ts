@@ -37,6 +37,8 @@ const WORDMARK_FONT_SIZE = 24;
 const HEADER_BASELINE = 22;
 // Reserve space for the full header even on narrow boards.
 const MIN_CONTENT_WIDTH = 440;
+// Fit taller crosswords into the square without shrinking the header or stats.
+const MAX_CLASSIC_CARD_SIDE = 600;
 // Bézier handle length, as a fraction of the half-side, that traces the CSS
 // `corner-shape: squircle` (a superellipse with exponent 4) the board's cells
 // use: it puts the curve's midpoint at 2^(-1/4) of the half-side.
@@ -80,7 +82,6 @@ type ClassicPuzzleCard = {
 	// their letter, so the image is safe to show to people who haven't played.
 	revealedCells: ReadonlySet<string>;
 	dateKey: string;
-	detail: string | null;
 	stats: readonly PuzzleCardStat[];
 };
 
@@ -98,14 +99,15 @@ type QuadratPuzzleCard = {
 export type PuzzleCardInput = ClassicPuzzleCard | QuadratPuzzleCard;
 
 type PuzzleCardLayout = {
-	width: number;
-	height: number;
+	side: number;
 	gridLeft: number;
 	gridTop: number;
+	gridScale: number;
 	lettersLeft: number;
 	lettersTop: number;
+	statsLeft: number;
 	statsTop: number;
-	contentWidth: number;
+	statsWidth: number;
 };
 
 function rowWidth(count: number, size: number, gap: number): number {
@@ -125,23 +127,36 @@ function layoutPuzzleCard(input: PuzzleCardInput): PuzzleCardLayout {
 		? 0
 		: rowWidth(input.letters.length, LETTER_SIZE, LETTER_GAP);
 	const contentWidth = Math.max(MIN_CONTENT_WIDTH, gridWidth, lettersWidth);
-	const gridTop = PADDING + HEADER_HEIGHT;
-	const lettersTop = gridTop + gridHeight + LETTERS_TOP_GAP;
-	const lettersBottom =
-		lettersWidth > 0 ? lettersTop + LETTER_SIZE : gridTop + gridHeight;
-	const statsTop = lettersBottom + STATS_TOP_GAP;
-	const statsBottom =
-		input.stats.length > 0 ? statsTop + STATS_HEIGHT : lettersBottom;
+	const lettersHeight = lettersWidth > 0 ? LETTERS_TOP_GAP + LETTER_SIZE : 0;
+	const statsHeight = input.stats.length > 0 ? STATS_TOP_GAP + STATS_HEIGHT : 0;
+	const frameHeight = 2 * PADDING + HEADER_HEIGHT + lettersHeight + statsHeight;
+	const naturalSide = Math.max(
+		contentWidth + 2 * PADDING,
+		frameHeight + gridHeight,
+	);
+	const side = quadrat
+		? naturalSide
+		: Math.max(
+				lettersWidth + 2 * PADDING,
+				Math.min(naturalSide, MAX_CLASSIC_CARD_SIDE),
+			);
+	const gridSpace = side - frameHeight;
+	const innerWidth = side - 2 * PADDING;
+	const gridScale = Math.min(1, innerWidth / gridWidth, gridSpace / gridHeight);
+	const gridTop =
+		PADDING + HEADER_HEIGHT + (gridSpace - gridHeight * gridScale) / 2;
+	const statsWidth = Math.min(contentWidth, innerWidth);
 
 	return {
-		width: contentWidth + PADDING * 2,
-		height: statsBottom + PADDING,
-		gridLeft: PADDING + (contentWidth - gridWidth) / 2,
+		side,
+		gridLeft: (side - gridWidth * gridScale) / 2,
 		gridTop,
-		lettersLeft: PADDING + (contentWidth - lettersWidth) / 2,
-		lettersTop,
-		statsTop,
-		contentWidth,
+		gridScale,
+		lettersLeft: (side - lettersWidth) / 2,
+		lettersTop: gridTop + gridHeight * gridScale + LETTERS_TOP_GAP,
+		statsLeft: (side - statsWidth) / 2,
+		statsTop: side - PADDING - STATS_HEIGHT,
+		statsWidth,
 	};
 }
 
@@ -162,8 +177,8 @@ export function measurePuzzleCard(input: PuzzleCardInput): {
 	width: number;
 	height: number;
 } {
-	const { width, height } = layoutPuzzleCard(input);
-	return { width, height };
+	const { side } = layoutPuzzleCard(input);
+	return { width: side, height: side };
 }
 
 function roundRect(
@@ -267,7 +282,7 @@ function drawHeader(
 	colors: PuzzleCardColors,
 	fontFamily: string,
 ) {
-	const logoX = layout.width - PADDING - LOGO_WIDTH;
+	const logoX = layout.side - PADDING - LOGO_WIDTH;
 	drawLogo(ctx, logoX, PADDING + 2, colors.brand);
 
 	// Texts of different sizes share a baseline, placed so the wordmark's
@@ -293,13 +308,6 @@ function drawHeader(
 		ctx.fillText(part, x, baseline);
 		x += ctx.measureText(part).width + HEADER_GAP;
 	}
-
-	if (input.kind !== "classic" || !input.detail) return;
-	ctx.fillStyle = colors.mutedForeground;
-	ctx.font = `14px ${fontFamily}`;
-	ctx.textAlign = "right";
-	ctx.fillText(input.detail, logoX - HEADER_GAP, baseline);
-	ctx.textAlign = "left";
 }
 
 function drawRevealedCell(
@@ -352,12 +360,15 @@ function drawGrid(
 	layout: PuzzleCardLayout,
 	colors: PuzzleCardColors,
 ) {
+	ctx.save();
+	ctx.translate(layout.gridLeft, layout.gridTop);
+	ctx.scale(layout.gridScale, layout.gridScale);
 	for (let rowIdx = 0; rowIdx < input.rows; rowIdx++) {
 		for (let colIdx = 0; colIdx < input.cols; colIdx++) {
 			if (!input.gridMask[rowIdx]?.[colIdx]) continue;
 
-			const x = layout.gridLeft + colIdx * (CELL_SIZE + CELL_GAP);
-			const y = layout.gridTop + rowIdx * (CELL_SIZE + CELL_GAP);
+			const x = colIdx * (CELL_SIZE + CELL_GAP);
+			const y = rowIdx * (CELL_SIZE + CELL_GAP);
 			if (input.revealedCells.has(`${rowIdx},${colIdx}`)) {
 				drawRevealedCell(ctx, x, y, colors);
 			} else {
@@ -365,6 +376,7 @@ function drawGrid(
 			}
 		}
 	}
+	ctx.restore();
 }
 
 // Styled like the board's letter keys: outlined squircles with a bold letter,
@@ -468,11 +480,11 @@ function drawStats(
 ) {
 	const cardCount = input.stats.length;
 	const cardWidth =
-		(layout.contentWidth - STATS_GAP * (cardCount - 1)) / cardCount;
+		(layout.statsWidth - STATS_GAP * (cardCount - 1)) / cardCount;
 	const top = layout.statsTop;
 
 	input.stats.forEach((item, index) => {
-		const x = PADDING + index * (cardWidth + STATS_GAP);
+		const x = layout.statsLeft + index * (cardWidth + STATS_GAP);
 
 		ctx.fillStyle = colors.muted;
 		roundRect(ctx, x, top, cardWidth, STATS_HEIGHT, STATS_RADIUS);
@@ -514,7 +526,7 @@ export function drawPuzzleCard(
 	const layout = layoutPuzzleCard(input);
 
 	ctx.fillStyle = colors.background;
-	ctx.fillRect(0, 0, layout.width, layout.height);
+	ctx.fillRect(0, 0, layout.side, layout.side);
 
 	drawHeader(ctx, input, layout, colors, fontFamily);
 	if (input.kind === "quadrat") {

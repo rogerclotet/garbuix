@@ -156,7 +156,7 @@ function DailyGame({
 		setWinDialogOpen,
 		streakStats,
 		cluesUsed,
-		completionStats,
+		shareStats,
 		markCompleting,
 	} = useDailyCompletion({ initialData, activeUser, derivedProgress });
 	const completionWords = useCompletionWords({
@@ -173,8 +173,7 @@ function DailyGame({
 	} = useDailyShare({
 		puzzle,
 		revealedCells,
-		guessedCount: derivedProgress.guessedWordIds.length,
-		completionStats,
+		stats: shareStats,
 		isPresentable,
 	});
 	const {

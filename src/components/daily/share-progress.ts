@@ -9,13 +9,30 @@ import type { DailyPuzzlePublic } from "@/lib/puzzle-types";
 import { shareCanvasImage } from "@/lib/share-image";
 
 const STREAK_THRESHOLD = 3;
-export type ShareCompletionStats = PuzzleAttemptCounts & {
-	completedAt: string | null;
-	currentStreak: number;
+export type ShareProgressStats = PuzzleAttemptCounts &
+	(
+		| { kind: "in-progress"; guessedCount: number }
+		| { kind: "complete"; completedAt: string | null; currentStreak: number }
+	);
+
+type DailyShareCard = {
+	puzzle: DailyPuzzlePublic;
+	revealedCells: ReadonlySet<string>;
+	stats: ShareProgressStats;
 };
 
-function buildStatItems(stats: ShareCompletionStats): PuzzleCardStat[] {
+function buildStatItems(
+	stats: ShareProgressStats,
+	totalWords: number,
+): PuzzleCardStat[] {
 	const items = buildPuzzleAttemptStats(stats);
+
+	if (stats.kind === "in-progress") {
+		return [
+			{ value: `${stats.guessedCount} / ${totalWords}`, label: "Paraules" },
+			...items,
+		];
+	}
 
 	if (stats.completedAt) {
 		const completedDate = new Date(stats.completedAt);
@@ -37,13 +54,11 @@ function buildStatItems(stats: ShareCompletionStats): PuzzleCardStat[] {
 	return items;
 }
 
-export function renderProgressCanvas(
-	puzzle: DailyPuzzlePublic,
-	revealedCells: Set<string>,
-	guessedCount: number,
-	totalWords: number,
-	completionStats?: ShareCompletionStats,
-): HTMLCanvasElement {
+export function renderProgressCanvas({
+	puzzle,
+	revealedCells,
+	stats,
+}: DailyShareCard): HTMLCanvasElement {
 	return renderPuzzleCardCanvas({
 		kind: "classic",
 		rows: puzzle.rows,
@@ -52,26 +67,17 @@ export function renderProgressCanvas(
 		letters: puzzle.initialShuffledLetters,
 		revealedCells,
 		dateKey: puzzle.dateKey,
-		detail: `${guessedCount} / ${totalWords} paraules`,
-		stats: completionStats ? buildStatItems(completionStats) : [],
+		stats: buildStatItems(stats, puzzle.wordSlots.length),
 	});
 }
 
-export function shareProgress(
-	puzzle: DailyPuzzlePublic,
-	revealedCells: Set<string>,
-	guessedCount: number,
-	totalWords: number,
-	completionStats?: ShareCompletionStats,
-) {
+export function shareProgress(card: DailyShareCard) {
+	const { puzzle, stats } = card;
+	const totalWords = puzzle.wordSlots.length;
+	const guessedCount =
+		stats.kind === "complete" ? totalWords : stats.guessedCount;
 	return shareCanvasImage({
-		canvas: renderProgressCanvas(
-			puzzle,
-			revealedCells,
-			guessedCount,
-			totalWords,
-			completionStats,
-		),
+		canvas: renderProgressCanvas(card),
 		filename: `garbuix-${puzzle.dateKey}.png`,
 		text: `${guessedCount}/${totalWords} https://garbuix.app`,
 	});
