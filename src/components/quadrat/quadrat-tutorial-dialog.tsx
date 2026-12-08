@@ -128,7 +128,6 @@ function QuadratTutorial({ onFinish }: { onFinish: () => void }) {
 			wordSlots={TUTORIAL_SLOTS}
 			guessedWordIds={state.foundWordIds}
 			answers={answers}
-			clueWordIds={[]}
 			clueTexts={{}}
 		/>
 	);
@@ -264,7 +263,6 @@ function QuadratTutorial({ onFinish }: { onFinish: () => void }) {
 								path={path}
 								interactive={step !== "complete"}
 								complete={finished}
-								clueStarts={[]}
 								flashPath={flashPath}
 								guidePath={
 									step === "drag" ? TUTORIAL_GUIDED_WORD.path : undefined

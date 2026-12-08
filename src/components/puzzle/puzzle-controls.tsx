@@ -81,7 +81,7 @@ type PuzzleControlsProps = {
 	// Reports the panel's height, which the board above it needs to know: the
 	// letters layout is a preference, so no constant covers all three.
 	onHeightChange?: (height: number) => void;
-	hintsUsed: number;
+	hintsUsed: number | null;
 	isComplete: boolean;
 	shuffledLetters: string[];
 	onBackspace: () => void;
@@ -299,7 +299,9 @@ export function PuzzleControls({
 			<PuzzleHintButton
 				canUseHint={canUseHint}
 				aiClueMode={aiClueMode}
-				label={mini ? "Pista" : `Pista (${3 - hintsUsed})`}
+				label={
+					mini ? "Pista" : `Pista (${hintsUsed === null ? "–" : 3 - hintsUsed})`
+				}
 				description={
 					mini
 						? "Mantén premut per revelar una lletra. Pistes il·limitades."

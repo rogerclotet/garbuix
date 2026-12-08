@@ -11,7 +11,7 @@ import { useIsomorphicLayoutEffect } from "@/lib/use-isomorphic-layout-effect";
 export type QuadratDecodedFrame = QuadratFoundWords & {
 	progressKey: string;
 	progress: PuzzleProgressState;
-	// First two cells of each clued word, lit on the board until it is found.
+	// First two cells of each unlocked clue.
 	clueStarts: Record<number, [number, number]>;
 };
 

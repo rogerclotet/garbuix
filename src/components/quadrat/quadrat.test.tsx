@@ -7,6 +7,7 @@ import {
 	RouterContextProvider,
 } from "@tanstack/react-router";
 import {
+	act,
 	cleanup,
 	fireEvent,
 	render,
@@ -31,11 +32,7 @@ import {
 	getPathConnectionKeys,
 	getWordFromPath,
 } from "@/lib/quadrat-board";
-import {
-	markQuadratTutorialSeen,
-	readQuadratSaves,
-	writeQuadratSave,
-} from "@/lib/quadrat-local";
+import { readQuadratSaves, writeQuadratSave } from "@/lib/quadrat-local";
 import { getQuadratClues } from "@/lib/quadrat-server-fns";
 import type {
 	QuadratPuzzlePrivate,
@@ -104,6 +101,7 @@ beforeEach(() => {
 
 afterEach(() => {
 	cleanup();
+	vi.useRealTimers();
 	setQuadratTutorialOpen(false);
 	vi.restoreAllMocks();
 	vi.unstubAllGlobals();
@@ -194,7 +192,10 @@ it("server-renders the public letter tiles and connections before play", () => {
 	expect(document.querySelectorAll("svg line")).toHaveLength(
 		puzzle.connections.length,
 	);
-	expect(document.querySelector('[data-slot="current-guess"]')).toBeNull();
+	expect(document.querySelector('[data-slot="current-guess"]')).toBeTruthy();
+	expect(
+		document.querySelector('fieldset[aria-disabled="true"] [data-cell]'),
+	).toBeTruthy();
 	expect(document.querySelector('[role="progressbar"]')).toBeNull();
 });
 
@@ -325,16 +326,55 @@ it("spends a clue on an unfound word and marks where it starts", async () => {
 
 	// The label follows the decoded progress, which can land a beat later.
 	await screen.findByRole("button", { name: /Pista \(2\)/ });
-	await waitFor(() =>
-		expect(
-			document
-				.querySelector(`[data-cell="${clued.path[0]}"]`)
-				?.classList.contains("clue-gradient-cell"),
-		).toBe(true),
-	);
+	expect(
+		document.querySelector(`[data-cell="${clued.path[0]}"] .quadrat-clue-ring`),
+	).toBeTruthy();
 	const list = screen.getByRole("region", { name: "Paraules del dia" });
-	await within(list).findByText(`Pista de la paraula ${clued.id}.`);
+	const prefix = getWordFromPath(
+		puzzle.letters,
+		clued.path.slice(0, 2),
+	).toUpperCase();
+	const row = within(list).getByRole("button", {
+		name: new RegExp(`Mostra al tauler la pista de ${prefix}`),
+	});
+	expect(row.textContent).toContain(
+		`${prefix}${"_".repeat(clued.path.length - 2)}`,
+	);
+	await within(row).findByText(`Pista de la paraula ${clued.id}.`);
 	expect(within(list).getAllByText(/Per descobrir/)).toHaveLength(1);
+});
+
+it("replays a saved clue for four seconds and closes the mobile word list", async () => {
+	const [clued] = privateSnapshot.words;
+	if (!clued) throw new Error("Fixture has no words");
+	writeQuadratSave(null, puzzle.dateKey, {
+		...createEmptyProgressState({ id: puzzle.id, initialShuffledLetters: [] }),
+		clueWordIds: [clued.id],
+		hintsUsed: 1,
+	});
+	const { container } = renderQuadrat();
+	const hintButton = await screen.findByRole("button", { name: "Pista (2)" });
+	const wordsButton = screen.getByRole("button", { name: /^Paraules,/ });
+	const boardHighlight = () => container.querySelector(".quadrat-clue-ring");
+	expect(boardHighlight()).toBeNull();
+
+	fireEvent.click(wordsButton);
+	const sheet = screen.getByRole("dialog", { name: "Paraules" });
+	const replay = within(sheet).getByRole("button", {
+		name: /Mostra al tauler la pista/,
+	});
+	vi.useFakeTimers();
+	fireEvent.click(replay);
+	expect(screen.queryByRole("dialog", { name: "Paraules" })).toBeNull();
+	expect(boardHighlight()?.parentElement?.dataset.cell).toBe(
+		String(clued.path[0]),
+	);
+	act(() => vi.advanceTimersByTime(3_999));
+	expect(boardHighlight()).toBeTruthy();
+	act(() => vi.advanceTimersByTime(1));
+	expect(boardHighlight()).toBeNull();
+	expect(hintButton.textContent).toContain("Pista (2)");
+	expect(readQuadratSaves(null)[puzzle.dateKey]?.hintsUsed).toBe(1);
 });
 
 it("keeps the word list beside the board on a desktop", async () => {
@@ -536,17 +576,12 @@ function TutorialProbe() {
 	return useQuadratTutorialOpen() ? <p>Tutorial obert</p> : null;
 }
 
-it("opens the tutorial until the player finishes or skips it", async () => {
+it("starts on the game and opens the tutorial from its button", async () => {
 	renderQuadrat();
 	render(<TutorialProbe />);
-	await screen.findByRole("group", { name: /Tauler de lletres/ });
-	expect(screen.getByText("Tutorial obert")).toBeTruthy();
-
-	cleanup();
-	setQuadratTutorialOpen(false);
-	markQuadratTutorialSeen();
-	renderQuadrat();
-	render(<TutorialProbe />);
-	await screen.findByRole("group", { name: /Tauler de lletres/ });
+	await screen.findByRole("progressbar", { name: "Paraules trobades" });
 	expect(screen.queryByText("Tutorial obert")).toBeNull();
+
+	fireEvent.click(screen.getByRole("button", { name: "Com s'hi juga" }));
+	expect(screen.getByText("Tutorial obert")).toBeTruthy();
 });
