@@ -384,7 +384,6 @@ describe("Daily submit feedback", () => {
 			page.querySelector('fieldset[disabled] [data-slot="letter-key"]'),
 		).toBeTruthy();
 		expect(page.querySelector('[role="progressbar"]')).toBeNull();
-		expect(html).toContain("Forma paraules per completar el tauler.");
 	});
 
 	it("shows found words on the page when reopening a completed game without a dialog", async () => {

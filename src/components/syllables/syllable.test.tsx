@@ -73,7 +73,6 @@ it("server-renders the crossword and disabled syllable keys", async () => {
 	expect(keys.map((key) => key.textContent)).toEqual(
 		puzzle.initialShuffledLetters.map((letter) => letter.toUpperCase()),
 	);
-	expect(html).toContain("Combina síl·labes per trobar cinc paraules.");
 	expect(html).not.toContain("paraules trobades");
 });
 

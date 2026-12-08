@@ -9,7 +9,6 @@ import {
 import { PuzzleFlyingLetters } from "@/components/puzzle/puzzle-flying-letters";
 import { PuzzleGrid } from "@/components/puzzle/puzzle-grid";
 import { PuzzleProgressPlaceholder } from "@/components/puzzle/puzzle-progress-placeholder";
-import { PuzzleRules } from "@/components/puzzle/puzzle-rules";
 import { PuzzleTutorialPrompt } from "@/components/puzzle/puzzle-tutorial-prompt";
 import { SharePreviewDialog } from "@/components/puzzle/share-preview-dialog";
 import { useDecodedProgress } from "@/components/puzzle/use-decoded-progress";
@@ -273,7 +272,7 @@ function DailyGame({
 				// h-full, not min-h-full: the word list below the fold overflows this
 				// box on purpose, so the board above it can be sized against the room
 				// the viewport really has.
-				className="h-full px-3 sm:px-4 lg:flex lg:min-h-0 lg:flex-col lg:px-8 pt-2 sm:pt-3 lg:pt-4 lg:pb-8"
+				className="h-full px-3 sm:px-4 lg:flex lg:min-h-0 lg:flex-col lg:px-8 pt-2 sm:pt-3 lg:pt-4"
 				style={{ "--daily-keypad-h": keypadHeightCss } as CSSProperties}
 			>
 				<div className="mx-auto h-full w-full max-w-5xl lg:grid lg:h-auto lg:min-h-0 lg:flex-1 lg:grid-cols-[1fr_18rem] lg:grid-rows-[auto_minmax(0,1fr)] lg:gap-x-8 xl:grid-cols-[1fr_20rem]">
@@ -389,8 +388,7 @@ function DailyGame({
 							</fieldset>
 						) : null}
 
-						{/* The keypad floats over the bottom of the page, so the last
-						    rows need room to clear it. */}
+						{/* Leave room below the word list for the floating mobile keypad. */}
 						<div
 							id={WORD_LIST_SECTION_ID}
 							className={`scroll-mt-4 lg:flex lg:min-h-0 lg:flex-1 lg:flex-col lg:overflow-hidden lg:pb-0 ${
@@ -420,7 +418,6 @@ function DailyGame({
 								helpGivenRecords={helpGivenRecords}
 								onRespondToClue={respondToClue}
 							/>
-							<PuzzleRules game="regular" />
 						</div>
 					</div>
 				</div>

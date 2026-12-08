@@ -15,7 +15,6 @@ import { PuzzleConfetti } from "@/components/puzzle/puzzle-confetti";
 import { PuzzleGuessDisplay } from "@/components/puzzle/puzzle-guess-display";
 import { PuzzleHintButton } from "@/components/puzzle/puzzle-hint-button";
 import { PuzzleProgressPlaceholder } from "@/components/puzzle/puzzle-progress-placeholder";
-import { PuzzleRules } from "@/components/puzzle/puzzle-rules";
 import { PuzzleTutorialPrompt } from "@/components/puzzle/puzzle-tutorial-prompt";
 import { useDailyRollover } from "@/components/puzzle/use-daily-rollover";
 import { useIsDesktopLayout } from "@/components/puzzle/use-is-desktop-layout";
@@ -486,9 +485,6 @@ function QuadratGame({
 						"mx-auto max-w-5xl px-4 pt-4 pb-[calc(env(safe-area-inset-bottom)+1.5rem)]",
 					)
 				: null}
-			<div className="mx-auto max-w-5xl px-4 lg:px-6">
-				<PuzzleRules game="quadrat" />
-			</div>
 		</>
 	);
 }
