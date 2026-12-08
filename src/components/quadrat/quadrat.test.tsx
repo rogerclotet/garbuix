@@ -32,11 +32,7 @@ import {
 	getPathConnectionKeys,
 	getWordFromPath,
 } from "@/lib/quadrat-board";
-import {
-	markQuadratTutorialSeen,
-	readQuadratSaves,
-	writeQuadratSave,
-} from "@/lib/quadrat-local";
+import { readQuadratSaves, writeQuadratSave } from "@/lib/quadrat-local";
 import { getQuadratClues } from "@/lib/quadrat-server-fns";
 import type {
 	QuadratPuzzlePrivate,
@@ -196,7 +192,10 @@ it("server-renders the public letter tiles and connections before play", () => {
 	expect(document.querySelectorAll("svg line")).toHaveLength(
 		puzzle.connections.length,
 	);
-	expect(document.querySelector('[data-slot="current-guess"]')).toBeNull();
+	expect(document.querySelector('[data-slot="current-guess"]')).toBeTruthy();
+	expect(
+		document.querySelector('fieldset[aria-disabled="true"] [data-cell]'),
+	).toBeTruthy();
 	expect(document.querySelector('[role="progressbar"]')).toBeNull();
 });
 
@@ -577,17 +576,12 @@ function TutorialProbe() {
 	return useQuadratTutorialOpen() ? <p>Tutorial obert</p> : null;
 }
 
-it("opens the tutorial until the player finishes or skips it", async () => {
+it("starts on the game and opens the tutorial from its button", async () => {
 	renderQuadrat();
 	render(<TutorialProbe />);
-	await screen.findByRole("group", { name: /Tauler de lletres/ });
-	expect(screen.getByText("Tutorial obert")).toBeTruthy();
-
-	cleanup();
-	setQuadratTutorialOpen(false);
-	markQuadratTutorialSeen();
-	renderQuadrat();
-	render(<TutorialProbe />);
-	await screen.findByRole("group", { name: /Tauler de lletres/ });
+	await screen.findByRole("progressbar", { name: "Paraules trobades" });
 	expect(screen.queryByText("Tutorial obert")).toBeNull();
+
+	fireEvent.click(screen.getByRole("button", { name: "Com s'hi juga" }));
+	expect(screen.getByText("Tutorial obert")).toBeTruthy();
 });

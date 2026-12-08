@@ -1,6 +1,5 @@
 import type { CSSProperties, Ref } from "react";
 import { useMemo, useRef, useState } from "react";
-import { PublicCrosswordPreview } from "@/components/puzzle/public-puzzle-preview";
 import { PuzzleCompletion } from "@/components/puzzle/puzzle-completion";
 import { PuzzleConfetti } from "@/components/puzzle/puzzle-confetti";
 import {
@@ -9,7 +8,9 @@ import {
 } from "@/components/puzzle/puzzle-controls";
 import { PuzzleFlyingLetters } from "@/components/puzzle/puzzle-flying-letters";
 import { PuzzleGrid } from "@/components/puzzle/puzzle-grid";
-import { PuzzleLoadingPage } from "@/components/puzzle/puzzle-loading";
+import { PuzzleProgressPlaceholder } from "@/components/puzzle/puzzle-progress-placeholder";
+import { PuzzleRules } from "@/components/puzzle/puzzle-rules";
+import { PuzzleTutorialPrompt } from "@/components/puzzle/puzzle-tutorial-prompt";
 import { SharePreviewDialog } from "@/components/puzzle/share-preview-dialog";
 import { useDecodedProgress } from "@/components/puzzle/use-decoded-progress";
 import { useLetterLayout } from "@/components/puzzle/use-letter-layout";
@@ -23,13 +24,14 @@ import {
 	buildRevealedCells,
 	getFoundPangramSlots,
 } from "@/lib/puzzle-helpers";
-import { getDeviceId } from "@/lib/puzzle-local";
+import { getDeviceId, hasSeenHowToPlay } from "@/lib/puzzle-local";
 import { createEmptyProgressState } from "@/lib/puzzle-progress";
 import { useActiveSessionUser } from "@/lib/use-active-session-user";
 import { CompletionWordList, useCompletionWords } from "./completion-word-list";
 import { DailyStatus } from "./daily-status";
 import type { DailyData, DailySessionUser } from "./daily-types";
 import { DailyWordList } from "./daily-word-list";
+import { openHowToPlay } from "./how-to-play-store";
 import { useDailyActions } from "./use-daily-actions";
 import { useDailyClues } from "./use-daily-clues";
 import { useDailyCompletion } from "./use-daily-completion";
@@ -253,21 +255,6 @@ function DailyGame({
 		},
 	});
 
-	if (!isPresentable) {
-		return decodeFailed ? (
-			<PuzzleLoadingPage
-				synchronizing={Boolean(activeUser)}
-				onRetry={retryDecode}
-			/>
-		) : (
-			<PublicCrosswordPreview
-				game="regular"
-				puzzle={puzzle}
-				synchronizing={Boolean(activeUser)}
-			/>
-		);
-	}
-
 	const keypadHeightCss = displayComplete
 		? "0px"
 		: keypadHeight == null
@@ -279,7 +266,7 @@ function DailyGame({
 			<PuzzleConfetti fire={shouldFireConfetti} />
 			<PuzzleFlyingLetters {...flyingLettersProps} />
 			<div
-				ref={contentRef}
+				ref={isPresentable ? contentRef : undefined}
 				// h-full, not min-h-full: the word list below the fold overflows this
 				// box on purpose, so the board above it can be sized against the room
 				// the viewport really has.
@@ -322,10 +309,26 @@ function DailyGame({
 									}
 								/>
 							) : (
-								<DailyStatus
-									progress={derivedProgress}
-									totalWords={totalWords}
-								/>
+								<div className="relative">
+									{isPresentable ? (
+										<>
+											<DailyStatus
+												progress={derivedProgress}
+												totalWords={totalWords}
+											/>
+											<PuzzleTutorialPrompt
+												game="regular"
+												hasSeenTutorial={hasSeenHowToPlay}
+												tutorialOpen={tutorialOpen}
+												onClick={openHowToPlay}
+											/>
+										</>
+									) : (
+										<PuzzleProgressPlaceholder
+											onRetry={decodeFailed ? retryDecode : undefined}
+										/>
+									)}
+								</div>
 							)}
 						</div>
 
@@ -354,29 +357,37 @@ function DailyGame({
 					</div>
 
 					<div className="mt-6 flex min-h-0 flex-col gap-6 lg:col-start-2 lg:row-start-2 lg:mt-0 lg:h-full lg:min-h-0">
-						<PuzzleControls
-							aiClueMode
-							layout={effectiveLetterLayout}
-							canUseHint={canUseSelfHint}
-							currentGuess={currentGuess}
-							hintsUsed={derivedProgress.hintsUsed}
-							isComplete={displayComplete}
-							onHeightChange={setKeypadHeight}
-							shuffledLetters={derivedProgress.shuffledLetters}
-							onBackspace={handleBackspace}
-							onHint={() => {
-								triggerHaptic();
-								handleHint();
-							}}
-							onLetterClick={handleLetterClick}
-							onShuffle={handleShuffle}
-							onSubmitGuess={() => {
-								void handleGuess();
-							}}
-							submitFeedback={submitFeedback}
-							runClickAction={runClickAction}
-							runPressAction={runPressAction}
-						/>
+						{!displayComplete ? (
+							<fieldset
+								disabled={!isPresentable}
+								aria-label="Forma una paraula"
+								className="min-w-0 shrink-0"
+							>
+								<PuzzleControls
+									aiClueMode
+									layout={effectiveLetterLayout}
+									canUseHint={isPresentable && canUseSelfHint}
+									currentGuess={currentGuess}
+									hintsUsed={decoded?.progress.hintsUsed ?? null}
+									isComplete={displayComplete}
+									onHeightChange={setKeypadHeight}
+									shuffledLetters={derivedProgress.shuffledLetters}
+									onBackspace={handleBackspace}
+									onHint={() => {
+										triggerHaptic();
+										handleHint();
+									}}
+									onLetterClick={handleLetterClick}
+									onShuffle={handleShuffle}
+									onSubmitGuess={() => {
+										void handleGuess();
+									}}
+									submitFeedback={submitFeedback}
+									runClickAction={runClickAction}
+									runPressAction={runPressAction}
+								/>
+							</fieldset>
+						) : null}
 
 						{/* The keypad floats over the bottom of the page, so the last
 						    rows need room to clear it. */}
@@ -398,7 +409,7 @@ function DailyGame({
 								pangramWordIds={pangramWordIds}
 								foundClueTextsByWordId={clueTextsByWordId}
 								onWordTap={handleLocateWord}
-								canRequestHelp={canRequestHelp}
+								canRequestHelp={isPresentable && canRequestHelp}
 								requestedHelpWordIds={requestedHelpWordIds}
 								peerCluesByWordId={receivedClues}
 								onRequestHelp={(wordId) => {
@@ -409,6 +420,7 @@ function DailyGame({
 								helpGivenRecords={helpGivenRecords}
 								onRespondToClue={respondToClue}
 							/>
+							<PuzzleRules game="regular" />
 						</div>
 					</div>
 				</div>

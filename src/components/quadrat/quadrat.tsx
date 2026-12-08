@@ -9,14 +9,14 @@ import {
 	DailyWordsMeter,
 	ExtraWordsMeter,
 } from "@/components/daily/daily-status";
-import { SOCIAL_CARDS } from "@/components/meta";
-import { PublicPuzzlePreview } from "@/components/puzzle/public-puzzle-preview";
 import { HELD_FOUND_WORD_MS } from "@/components/puzzle/puzzle-animation-timing";
 import { PuzzleCompletion } from "@/components/puzzle/puzzle-completion";
 import { PuzzleConfetti } from "@/components/puzzle/puzzle-confetti";
 import { PuzzleGuessDisplay } from "@/components/puzzle/puzzle-guess-display";
 import { PuzzleHintButton } from "@/components/puzzle/puzzle-hint-button";
-import { PuzzleLoadingPage } from "@/components/puzzle/puzzle-loading";
+import { PuzzleProgressPlaceholder } from "@/components/puzzle/puzzle-progress-placeholder";
+import { PuzzleRules } from "@/components/puzzle/puzzle-rules";
+import { PuzzleTutorialPrompt } from "@/components/puzzle/puzzle-tutorial-prompt";
 import { useDailyRollover } from "@/components/puzzle/use-daily-rollover";
 import { useIsDesktopLayout } from "@/components/puzzle/use-is-desktop-layout";
 import { useSubmitFeedback } from "@/components/puzzle/use-submit-feedback";
@@ -45,7 +45,10 @@ import { QUADRAT_MIN_WORD_LENGTH } from "@/lib/quadrat-types";
 import { useWordClues } from "@/lib/use-word-clues";
 import { QUADRAT_CLUE_HIGHLIGHT_MS, QuadratBoard } from "./quadrat-board";
 import { QuadratShareDialog } from "./quadrat-share-dialog";
-import { openQuadratTutorial } from "./quadrat-tutorial-store";
+import {
+	openQuadratTutorial,
+	useQuadratTutorialOpen,
+} from "./quadrat-tutorial-store";
 import { QuadratWordList } from "./quadrat-word-list";
 import { QuadratWordSheet } from "./quadrat-word-sheet";
 import { useFlashPath } from "./use-flash-path";
@@ -62,9 +65,6 @@ export function Quadrat({ initialData }: { initialData: QuadratPageData }) {
 		setData(await getQuadratPageData());
 	}, []);
 	const expired = useDailyRollover(data.rolloverAt, refresh);
-	useEffect(() => {
-		if (!hasSeenQuadratTutorial()) openQuadratTutorial();
-	}, []);
 	return (
 		<QuadratGame
 			key={`${data.puzzle.id}:${data.userId}`}
@@ -94,7 +94,7 @@ function QuadratGame({
 	const decoded = useQuadratDecoded({ puzzle, progress, enabled: ready });
 	const frame = decoded.frame;
 	const visibleProgress = frame?.progress ?? progress;
-	const complete = visibleProgress.completedAt !== null;
+	const complete = frame !== null && frame.progress.completedAt !== null;
 	const [path, setPath] = useState<number[]>([]);
 	const { flashPath, flashFoundPath, clearFlashPath } = useFlashPath();
 	const [celebrate, setCelebrate] = useState(false);
@@ -110,6 +110,7 @@ function QuadratGame({
 	const { submitFeedback, showSubmitFeedback, clearSubmitFeedback } =
 		useSubmitFeedback({ newWordDurationMs: HELD_FOUND_WORD_MS });
 	const isDesktop = useIsDesktopLayout();
+	const tutorialOpen = useQuadratTutorialOpen();
 
 	const board = useMemo(
 		() => getRemainingBoard(puzzle, Object.values(frame?.paths ?? {})),
@@ -285,15 +286,6 @@ function QuadratGame({
 		}
 	};
 
-	if (!frame && (loadFailed || decoded.hasError)) {
-		return (
-			<PuzzleLoadingPage
-				synchronizing={Boolean(userId)}
-				onRetry={loadFailed ? retryLoad : decoded.retry}
-			/>
-		);
-	}
-
 	const boardView = (
 		<QuadratBoard
 			ariaLabel={frame ? undefined : "Tauler de Garbuix quadrat"}
@@ -314,23 +306,9 @@ function QuadratGame({
 		/>
 	);
 
-	if (!frame) {
-		return (
-			<PublicPuzzlePreview
-				title={SOCIAL_CARDS.quadrat.subtitle}
-				instructions="Segueix les línies del tauler per formar paraules amb les lletres del dia."
-				synchronizing={Boolean(userId)}
-			>
-				<div className="flex min-h-0 flex-1 items-center justify-center [container-type:size] lg:w-[calc(50%_-_1.25rem)]">
-					<div className="w-[min(100cqw,100cqh,24rem)]">{boardView}</div>
-				</div>
-			</PublicPuzzlePreview>
-		);
-	}
-
-	const foundCount = visibleProgress.guessedWordIds.length;
+	const foundCount = frame?.progress.guessedWordIds.length ?? null;
 	const totalWords = puzzle.wordSlots.length;
-	const wordList = (
+	const wordList = frame ? (
 		<QuadratWordList
 			wordSlots={puzzle.wordSlots}
 			guessedWordIds={visibleProgress.guessedWordIds}
@@ -349,7 +327,7 @@ function QuadratGame({
 				},
 			}}
 		/>
-	);
+	) : null;
 
 	const wordsSection = (className: string) => (
 		<section aria-label="Paraules del dia" className={className}>
@@ -384,16 +362,40 @@ function QuadratGame({
 							/>
 						</>
 					) : (
-						<div className="overflow-hidden rounded-lg">
-							<DailyWordsMeter
-								foundCount={foundCount}
-								totalWords={totalWords}
-								guessCount={visibleProgress.guessCount}
-							/>
-							<ExtraWordsMeter
-								bonusCount={visibleProgress.bonusWordsFound}
-								reward="una pista"
-							/>
+						<div className="relative">
+							<div className="overflow-hidden rounded-lg">
+								{foundCount === null ? (
+									<PuzzleProgressPlaceholder
+										onRetry={
+											loadFailed
+												? retryLoad
+												: decoded.hasError
+													? decoded.retry
+													: undefined
+										}
+									/>
+								) : (
+									<>
+										<DailyWordsMeter
+											foundCount={foundCount}
+											totalWords={totalWords}
+											guessCount={visibleProgress.guessCount}
+										/>
+										<ExtraWordsMeter
+											bonusCount={visibleProgress.bonusWordsFound}
+											reward="una pista"
+										/>
+									</>
+								)}
+							</div>
+							{frame ? (
+								<PuzzleTutorialPrompt
+									game="quadrat"
+									hasSeenTutorial={hasSeenQuadratTutorial}
+									tutorialOpen={tutorialOpen}
+									onClick={openQuadratTutorial}
+								/>
+							) : null}
 						</div>
 					)}
 					{expired ? (
@@ -407,7 +409,7 @@ function QuadratGame({
 							connexió.
 						</p>
 					) : null}
-					{decoded.hasError ? (
+					{frame && decoded.hasError ? (
 						<Button variant="outline" onClick={decoded.retry} className="mt-2">
 							Torna a carregar el tauler
 						</Button>
@@ -451,7 +453,7 @@ function QuadratGame({
 							<PuzzleHintButton
 								canUseHint={canUseHint}
 								aiClueMode
-								label={`Pista (${cluesLeft})`}
+								label={`Pista (${frame ? cluesLeft : "–"})`}
 								description="Mantén premut per rebre la pista d'una paraula i veure on comença al tauler"
 								onHint={handleHint}
 							/>
@@ -461,6 +463,7 @@ function QuadratGame({
 									totalWords={totalWords}
 									open={wordSheetOpen}
 									onOpenChange={setWordSheetOpen}
+									triggerClassName="lg:hidden"
 								>
 									{wordList}
 								</QuadratWordSheet>
@@ -478,6 +481,9 @@ function QuadratGame({
 						"mx-auto max-w-5xl px-4 pt-4 pb-[calc(env(safe-area-inset-bottom)+1.5rem)]",
 					)
 				: null}
+			<div className="mx-auto max-w-5xl px-4 lg:px-6">
+				<PuzzleRules game="quadrat" />
+			</div>
 		</>
 	);
 }

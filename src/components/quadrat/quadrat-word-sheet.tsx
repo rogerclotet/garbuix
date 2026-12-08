@@ -14,7 +14,7 @@ export function QuadratWordSheet({
 	triggerClassName,
 	children,
 }: {
-	foundCount: number;
+	foundCount: number | null;
 	totalWords: number;
 	open?: boolean;
 	onOpenChange?: (open: boolean) => void;
@@ -31,12 +31,17 @@ export function QuadratWordSheet({
 						"daily-pressable daily-pressable-action h-9 gap-2 touch-manipulation sm:h-10",
 						triggerClassName,
 					)}
-					aria-label={`Paraules, ${foundCount} de ${totalWords} trobades`}
+					disabled={foundCount === null}
+					aria-label={
+						foundCount === null
+							? "Paraules"
+							: `Paraules, ${foundCount} de ${totalWords} trobades`
+					}
 				>
 					<ListChecks className="size-4 text-primary" aria-hidden />
 					Paraules
 					<span className="tabular-nums text-muted-foreground font-ui">
-						{foundCount}/{totalWords}
+						{foundCount ?? "–"}/{totalWords}
 					</span>
 				</Button>
 			</Dialog.Trigger>

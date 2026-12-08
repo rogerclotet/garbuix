@@ -51,7 +51,7 @@ afterEach(() => {
 	vi.unstubAllGlobals();
 });
 
-it("server-renders the crossword and today's syllables before controls", async () => {
+it("server-renders the crossword and disabled syllable keys", async () => {
 	const { puzzle } = await syllableFixture();
 	const html = renderToString(
 		<Syllable
@@ -65,9 +65,14 @@ it("server-renders the crossword and today's syllables before controls", async (
 	);
 
 	expect(html).toContain("data-cell-key");
-	expect(html).toContain("Síl·labes del dia");
-	expect(html).toContain(puzzle.letters.join(", ").toLocaleUpperCase("ca"));
-	expect(html).not.toContain('data-slot="letter-key"');
+	const page = new DOMParser().parseFromString(html, "text/html");
+	const keys = [
+		...page.querySelectorAll('fieldset[disabled] [data-slot="letter-key"]'),
+	];
+	expect(keys.map((key) => key.textContent)).toEqual(
+		puzzle.initialShuffledLetters.map((letter) => letter.toUpperCase()),
+	);
+	expect(html).toContain("Combina síl·labes per trobar cinc paraules.");
 	expect(html).not.toContain("paraules trobades");
 });
 

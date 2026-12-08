@@ -2,12 +2,12 @@ import { Star } from "lucide-react";
 import { useCallback, useRef, useState } from "react";
 import { toast } from "sonner";
 import { CompletedPuzzleWordList } from "@/components/daily/completion-word-list";
-import { PublicCrosswordPreview } from "@/components/puzzle/public-puzzle-preview";
 import { PuzzleCompletion } from "@/components/puzzle/puzzle-completion";
 import { PuzzleConfetti } from "@/components/puzzle/puzzle-confetti";
 import { PuzzleControls } from "@/components/puzzle/puzzle-controls";
 import { PuzzleGrid } from "@/components/puzzle/puzzle-grid";
-import { PuzzleLoadingPage } from "@/components/puzzle/puzzle-loading";
+import { PuzzleProgressPlaceholder } from "@/components/puzzle/puzzle-progress-placeholder";
+import { PuzzleRules } from "@/components/puzzle/puzzle-rules";
 import { SimpleWordList } from "@/components/puzzle/simple-word-list";
 import { useDailyRollover } from "@/components/puzzle/use-daily-rollover";
 import { useDecodedProgress } from "@/components/puzzle/use-decoded-progress";
@@ -76,8 +76,8 @@ function SyllableGame({
 	const submitting = useRef(false);
 	const snapshot = decoded.snapshot;
 	const isPresentable = snapshot !== null;
-	const visibleProgress = snapshot?.progress ?? progress;
-	const complete = visibleProgress.completedAt !== null;
+	const visibleProgress = snapshot?.progress;
+	const complete = snapshot !== null && snapshot.progress.completedAt !== null;
 	// Keep the board still and the feedback visible until the last answer has been decoded.
 	const displayComplete =
 		complete && submitFeedback === null && gridEffects.animatingWordId === null;
@@ -88,7 +88,7 @@ function SyllableGame({
 	);
 	const revealedCells = buildRevealedCells(puzzle, progress);
 	const canUseHint =
-		ready &&
+		isPresentable &&
 		!complete &&
 		puzzle.hintCapsules.some(({ cellKey }) => !revealedCells.has(cellKey));
 
@@ -177,7 +177,7 @@ function SyllableGame({
 	};
 
 	const shuffle = () => {
-		if (!ready || complete || expired || busy) return;
+		if (!isPresentable || complete || expired || busy) return;
 		dispatch(
 			createPuzzleEvent("letters_shuffled", {
 				shuffledLetters: shuffleArray(progress.shuffledLetters),
@@ -185,21 +185,7 @@ function SyllableGame({
 		);
 	};
 
-	if (!isPresentable) {
-		return decoded.hasError ? (
-			<PuzzleLoadingPage
-				synchronizing={Boolean(userId)}
-				onRetry={decoded.retry}
-			/>
-		) : (
-			<PublicCrosswordPreview
-				game="syllables"
-				puzzle={puzzle}
-				synchronizing={Boolean(userId)}
-			/>
-		);
-	}
-
+	const foundCount = visibleProgress?.guessedWordIds.length ?? 0;
 	const wordProgress = (
 		<div
 			className={`flex shrink-0 gap-1 ${displayComplete ? "justify-start" : "justify-center"}`}
@@ -207,115 +193,129 @@ function SyllableGame({
 			aria-label={
 				displayComplete
 					? "Cinc estrelles"
-					: `${visibleProgress.guessedWordIds.length} de 5 paraules trobades`
+					: `${foundCount} de 5 paraules trobades`
 			}
 		>
 			{puzzle.wordSlots.map((slot, index) => (
 				<Star
 					key={slot.id}
 					aria-hidden
-					className={`size-5 sm:size-6 ${index < visibleProgress.guessedWordIds.length ? "fill-[var(--syllable-star)] text-[var(--syllable-star)]" : "text-border"}`}
+					className={`size-5 sm:size-6 ${index < foundCount ? "fill-[var(--syllable-star)] text-[var(--syllable-star)]" : "text-border"}`}
 				/>
 			))}
 		</div>
 	);
 
 	return (
-		<div className="syllable-game mx-auto flex h-full max-w-4xl flex-col gap-2 px-4 pt-2 pb-[calc(env(safe-area-inset-bottom)+0.5rem)] lg:gap-4 lg:px-6 lg:pt-6 lg:pb-[calc(env(safe-area-inset-bottom)+1rem)]">
-			<PuzzleConfetti fire={celebrate && displayComplete} />
-			{displayComplete ? (
-				<PuzzleCompletion
-					game="syllables"
-					dateKey={puzzle.dateKey}
-					userId={userId}
-					justCompleted={celebrate}
-					recap={{ kind: "stars", stars: wordProgress }}
-				/>
-			) : (
-				wordProgress
-			)}
-			{expired ? (
-				<p role="status">Estem preparant el nou Garbuix síl·labes...</p>
-			) : null}
-			{syncFailed ? (
-				<p role="status" className="mb-2 text-sm text-muted-foreground">
-					Progrés desat al navegador. Es sincronitzarà quan torni la connexió.
-				</p>
-			) : null}
-			{decoded.hasError ? (
-				<Button variant="outline" onClick={decoded.retry}>
-					Torna a carregar les síl·labes
-				</Button>
-			) : null}
-			<div
-				className={`flex min-h-0 flex-1 flex-col gap-2 ${displayComplete ? "" : "lg:grid lg:grid-cols-[1.1fr_1fr] lg:items-center lg:gap-8"}`}
-			>
-				<div className="flex min-h-0 w-full flex-1 flex-col gap-2 lg:h-full">
-					<div
-						ref={gridRef}
-						className="mx-auto flex min-h-0 w-full max-w-xs flex-1 [--max-cell-size:3.5rem] lg:[--max-cell-size:4rem] lg:max-w-sm"
-					>
-						<PuzzleGrid
-							fitHeight
-							puzzle={puzzle}
-							revealedCells={new Set(cellLetters.keys())}
-							cellLetters={cellLetters}
-							{...gridEffects}
-						/>
-					</div>
-					{/* Above the input panel so it stays visible on short phones. */}
-					{displayComplete ? null : (
-						<SimpleWordList
-							wordSlots={puzzle.wordSlots}
-							guessedWordIds={visibleProgress.guessedWordIds}
-							cellLetters={cellLetters}
-							onWordTap={handleLocateWord}
-						/>
-					)}
-				</div>
-				{!displayComplete ? (
-					<div className="-mx-4 w-[calc(100%+2rem)] shrink-0 touch-none space-y-1 rounded-t-2xl border-t border-border/60 bg-background px-4 pt-2 lg:mx-0 lg:w-full lg:max-w-sm lg:touch-auto lg:space-y-3 lg:rounded-none lg:border-0 lg:bg-transparent lg:p-0">
-						<fieldset
-							disabled={!ready || busy || expired || complete}
-							aria-label="Forma una paraula"
+		<>
+			<div className="syllable-game mx-auto flex h-full max-w-4xl flex-col gap-2 px-4 pt-2 pb-[calc(env(safe-area-inset-bottom)+0.5rem)] lg:gap-4 lg:px-6 lg:pt-6 lg:pb-[calc(env(safe-area-inset-bottom)+1rem)]">
+				<PuzzleConfetti fire={celebrate && displayComplete} />
+				{displayComplete ? (
+					<PuzzleCompletion
+						game="syllables"
+						dateKey={puzzle.dateKey}
+						userId={userId}
+						justCompleted={celebrate}
+						recap={{ kind: "stars", stars: wordProgress }}
+					/>
+				) : isPresentable ? (
+					wordProgress
+				) : (
+					<PuzzleProgressPlaceholder
+						compact
+						onRetry={decoded.hasError ? decoded.retry : undefined}
+					/>
+				)}
+				{expired ? (
+					<p role="status">Estem preparant el nou Garbuix síl·labes...</p>
+				) : null}
+				{syncFailed ? (
+					<p role="status" className="mb-2 text-sm text-muted-foreground">
+						Progrés desat al navegador. Es sincronitzarà quan torni la connexió.
+					</p>
+				) : null}
+				{isPresentable && decoded.hasError ? (
+					<Button variant="outline" onClick={decoded.retry}>
+						Torna a carregar les síl·labes
+					</Button>
+				) : null}
+				<div
+					className={`flex min-h-0 flex-1 flex-col gap-2 ${displayComplete ? "" : "lg:grid lg:grid-cols-[1.1fr_1fr] lg:items-center lg:gap-8"}`}
+				>
+					<div className="flex min-h-0 w-full flex-1 flex-col gap-2 lg:h-full">
+						<div
+							ref={gridRef}
+							className="mx-auto flex min-h-0 w-full max-w-xs flex-1 [--max-cell-size:3.5rem] lg:[--max-cell-size:4rem] lg:max-w-sm"
 						>
-							<PuzzleControls
-								mini
-								canSubmit={guess.length > 0}
-								inline
-								aiClueMode={false}
-								layout="grid"
-								canUseHint={canUseHint}
-								currentGuess={guess
-									.map((cell) => cell.toUpperCase())
-									.join(" · ")}
-								hintsUsed={progress.hintsUsed}
-								isComplete={displayComplete}
-								shuffledLetters={progress.shuffledLetters}
-								onBackspace={backspace}
-								onHint={hint}
-								onLetterClick={appendSyllable}
-								onShuffle={shuffle}
-								onSubmitGuess={() => void submit()}
-								submitFeedback={submitFeedback}
-								runClickAction={(event, action) => {
-									action();
-									if (event.detail > 0) event.currentTarget.blur();
-								}}
-								runPressAction={() => {}}
+							<PuzzleGrid
+								fitHeight
+								puzzle={puzzle}
+								revealedCells={new Set(cellLetters.keys())}
+								cellLetters={cellLetters}
+								{...gridEffects}
 							/>
-						</fieldset>
+						</div>
+						{/* Above the input panel so it stays visible on short phones. */}
+						{displayComplete ? null : (
+							<SimpleWordList
+								wordSlots={puzzle.wordSlots}
+								guessedWordIds={visibleProgress?.guessedWordIds ?? []}
+								cellLetters={cellLetters}
+								onWordTap={handleLocateWord}
+							/>
+						)}
 					</div>
+					{!displayComplete ? (
+						<div className="-mx-4 w-[calc(100%+2rem)] shrink-0 touch-none space-y-1 rounded-t-2xl border-t border-border/60 bg-background px-4 pt-2 lg:mx-0 lg:w-full lg:max-w-sm lg:touch-auto lg:space-y-3 lg:rounded-none lg:border-0 lg:bg-transparent lg:p-0">
+							<fieldset
+								disabled={!isPresentable || busy || expired || complete}
+								aria-label="Forma una paraula"
+							>
+								<PuzzleControls
+									mini
+									canSubmit={guess.length > 0}
+									inline
+									aiClueMode={false}
+									layout="grid"
+									canUseHint={canUseHint}
+									currentGuess={guess
+										.map((cell) => cell.toUpperCase())
+										.join(" · ")}
+									hintsUsed={visibleProgress?.hintsUsed ?? 0}
+									isComplete={displayComplete}
+									shuffledLetters={
+										isPresentable
+											? progress.shuffledLetters
+											: puzzle.initialShuffledLetters
+									}
+									onBackspace={backspace}
+									onHint={hint}
+									onLetterClick={appendSyllable}
+									onShuffle={shuffle}
+									onSubmitGuess={() => void submit()}
+									submitFeedback={submitFeedback}
+									runClickAction={(event, action) => {
+										action();
+										if (event.detail > 0) event.currentTarget.blur();
+									}}
+									runPressAction={() => {}}
+								/>
+							</fieldset>
+						</div>
+					) : null}
+				</div>
+				{displayComplete ? (
+					<CompletedPuzzleWordList
+						puzzle={puzzle}
+						guessHashes={snapshot.progress.guessHashes}
+						revealedAnswers={snapshot.answers}
+						displayWords={puzzle.displayWords}
+					/>
 				) : null}
 			</div>
-			{displayComplete ? (
-				<CompletedPuzzleWordList
-					puzzle={puzzle}
-					guessHashes={visibleProgress.guessHashes}
-					revealedAnswers={snapshot.answers}
-					displayWords={puzzle.displayWords}
-				/>
-			) : null}
-		</div>
+			<div className="mx-auto max-w-4xl px-4 lg:px-6">
+				<PuzzleRules game="syllables" />
+			</div>
+		</>
 	);
 }

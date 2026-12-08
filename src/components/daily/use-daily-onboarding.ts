@@ -11,7 +11,7 @@ import {
 import type { HistorySummaryEntry } from "@/lib/puzzle-types";
 import { shouldAnnounceWordRules } from "@/lib/word-rules-announcement";
 import type { DailySessionUser } from "./daily-types";
-import { openHowToPlay, useHowToPlayOpen } from "./how-to-play-store";
+import { useHowToPlayOpen } from "./how-to-play-store";
 
 export function useDailyOnboarding({
 	activeUser,
@@ -35,14 +35,10 @@ export function useDailyOnboarding({
 	const firstVisitChecked = useRef(false);
 
 	useEffect(() => {
-		if (!isPresentable || firstVisitChecked.current) return;
+		if (!isPresentable || tutorialOpen || firstVisitChecked.current) return;
 		firstVisitChecked.current = true;
 
-		if (!hasSeenHowToPlay()) {
-			openHowToPlay();
-			return;
-		}
-
+		const anonymousHistory = getSortedAnonymousHistoryEntries();
 		// Give the time-limited announcement priority over the welcome dialog.
 		if (
 			!sharePreviewOpen &&
@@ -50,7 +46,7 @@ export function useDailyOnboarding({
 			!hasSeenWordRulesAnnouncement() &&
 			shouldAnnounceWordRules(puzzleDateKey, [
 				...(accountHistoryEntries ?? []),
-				...getSortedAnonymousHistoryEntries(),
+				...anonymousHistory,
 			])
 		) {
 			markWordRulesAnnouncementSeen();
@@ -58,7 +54,14 @@ export function useDailyOnboarding({
 			return;
 		}
 
-		if (!activeUser && !hasSeenWelcome() && !isWelcomePostponedToday()) {
+		// Give new players time to play before offering to save their progress.
+		if (
+			!activeUser &&
+			!hasSeenWelcome() &&
+			!isWelcomePostponedToday() &&
+			(hasSeenHowToPlay() ||
+				anonymousHistory.some(({ dateKey }) => dateKey < puzzleDateKey))
+		) {
 			markWelcomeSeen();
 			setWelcomeOpen(true);
 		}
@@ -67,6 +70,7 @@ export function useDailyOnboarding({
 		puzzleDateKey,
 		accountHistoryEntries,
 		isPresentable,
+		tutorialOpen,
 		sharePreviewOpen,
 		winDialogOpen,
 	]);

@@ -43,8 +43,7 @@ function ReadyDailyPage({ initialData }: { initialData: DailyData }) {
 		const main = content?.closest("main");
 		if (!main) return;
 
-		// The playable board can mount after the router has tried to restore
-		// the scroll position while the public grid was on screen.
+		// Saved clues and words can change the height of the list under the board.
 		const scrollY = initialScrollY.current;
 		initialScrollY.current = undefined;
 		if (scrollY && main.scrollTop === 0) main.scrollTop = scrollY;
