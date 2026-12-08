@@ -15,6 +15,7 @@ import {
 	within,
 } from "@testing-library/react";
 import type { ReactNode } from "react";
+import { renderToString } from "react-dom/server";
 import { afterEach, beforeEach, expect, it, vi } from "vitest";
 import { readMiniSaves } from "@/lib/mini-local";
 import { normalizeWord } from "@/lib/puzzle-text";
@@ -48,6 +49,26 @@ afterEach(() => {
 	cleanup();
 	vi.restoreAllMocks();
 	vi.unstubAllGlobals();
+});
+
+it("server-renders the crossword and today's syllables before controls", async () => {
+	const { puzzle } = await syllableFixture();
+	const html = renderToString(
+		<Syllable
+			initialData={{
+				puzzle,
+				progress: null,
+				userId: null,
+				rolloverAt: new Date(Date.now() + 60_000).toISOString(),
+			}}
+		/>,
+	);
+
+	expect(html).toContain("data-cell-key");
+	expect(html).toContain("Síl·labes del dia");
+	expect(html).toContain(puzzle.letters.join(", ").toLocaleUpperCase("ca"));
+	expect(html).not.toContain('data-slot="letter-key"');
+	expect(html).not.toContain("paraules trobades");
 });
 
 it("plays with syllable buttons, deletes a whole syllable, saves extras, and locks the completed game on reload", async () => {

@@ -15,6 +15,7 @@ import {
 	within,
 } from "@testing-library/react";
 import type { ReactNode } from "react";
+import { renderToString } from "react-dom/server";
 import { toast } from "sonner";
 import { afterEach, beforeAll, beforeEach, expect, it, vi } from "vitest";
 import { useGameShareAction } from "@/components/puzzle/game-share-store";
@@ -170,6 +171,32 @@ function usesOf(cell: number): number {
 			?.getAttribute("aria-label") ?? "";
 	return Number(label.match(/(\d+) paraul/)?.[1] ?? 0);
 }
+
+it("server-renders the public letter tiles and connections before play", () => {
+	const html = renderToString(
+		<QueryClientProvider client={new QueryClient()}>
+			<Quadrat
+				initialData={{
+					puzzle,
+					progress: null,
+					userId: null,
+					rolloverAt: new Date(Date.now() + 60_000).toISOString(),
+				}}
+			/>
+		</QueryClientProvider>,
+	);
+	const document = new DOMParser().parseFromString(html, "text/html");
+	const tiles = [...document.querySelectorAll("[data-cell]")];
+
+	expect(tiles.map((tile) => tile.firstChild?.textContent)).toEqual(
+		puzzle.letters.map((letter) => letter.toUpperCase()),
+	);
+	expect(document.querySelectorAll("svg line")).toHaveLength(
+		puzzle.connections.length,
+	);
+	expect(document.querySelector('[data-slot="current-guess"]')).toBeNull();
+	expect(document.querySelector('[role="progressbar"]')).toBeNull();
+});
 
 it("finds a word by dragging, lowers its letters' counts and saves it", async () => {
 	const { container } = renderQuadrat();

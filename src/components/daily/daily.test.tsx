@@ -18,6 +18,7 @@ import {
 	waitFor,
 	within,
 } from "@testing-library/react";
+import { renderToString } from "react-dom/server";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { decodeRevealedAnswers } from "@/lib/puzzle-client";
 import {
@@ -370,6 +371,15 @@ describe("Daily submit feedback", () => {
 		cleanup();
 		queryClient.clear();
 		vi.mocked(decodeRevealedAnswers).mockResolvedValue({});
+	});
+
+	it("renders the public grid before saved progress is available", () => {
+		const html = renderToString(dailyView());
+
+		expect(html).toContain('data-testid="daily-grid"');
+		expect(html).toContain("Lletres del dia");
+		expect(html).not.toContain('aria-label="Paraules trobades"');
+		expect(html).not.toContain("Comprovar");
 	});
 
 	it("shows found words on the page when reopening a completed game without a dialog", async () => {

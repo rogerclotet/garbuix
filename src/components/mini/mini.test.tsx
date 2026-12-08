@@ -200,7 +200,7 @@ async function fixture() {
 }
 
 it.each(["guest", "account"])(
-	"keeps the board hidden until saved %s progress and letters are ready",
+	"shows the public board while saved %s progress and letters load",
 	async (source) => {
 		const { data, progress, word } = await fixture();
 		if (source === "guest") writeMiniSave(null, data.puzzle.dateKey, progress);
@@ -210,20 +210,21 @@ it.each(["guest", "account"])(
 		}
 
 		const html = renderToString(<Mini initialData={data} />);
-		expect(html).toContain('role="status"');
-		expect(html).not.toContain("data-cell-key");
+		expect(html).toContain("data-cell-key");
+		expect(html).toContain("Lletres del dia");
 		expect(html).not.toContain("paraules trobades");
+		expect(html).not.toContain('data-slot="letter-key"');
 
 		const { container } = render(<Mini initialData={data} />);
 		expect(
 			screen.getByRole("heading", {
-				name:
-					source === "guest"
-						? "Carregant el repte d'avui"
-						: "Sincronitzant el teu progrés",
+				name: "Mots encreuats breus en català",
 			}),
 		).toBeTruthy();
-		expect(container.querySelector("[data-cell-key]")).toBeNull();
+		expect(container.querySelector("[data-cell-key]")).toBeTruthy();
+		expect(
+			container.querySelector("[data-cell-key] span:not([aria-hidden])"),
+		).toBeNull();
 		expect(
 			screen.queryByRole("group", { name: "Forma una paraula" }),
 		).toBeNull();
@@ -235,7 +236,7 @@ it.each(["guest", "account"])(
 			screen.getByRole("img", { name: "1 de 5 paraules trobades" }),
 		).toBeTruthy();
 		expect(
-			screen.queryByRole("heading", { name: /Carregant|Sincronitzant/ }),
+			screen.queryByRole("heading", { name: "Mots encreuats breus en català" }),
 		).toBeNull();
 		const hintKey = progress.hintedCells[0];
 		expect(

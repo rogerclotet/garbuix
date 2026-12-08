@@ -1,10 +1,15 @@
 import { createFileRoute } from "@tanstack/react-router";
 import { ShieldCheck } from "lucide-react";
+import { pageHead } from "@/components/meta";
 
 export const Route = createFileRoute("/privacitat")({
-	head: () => ({
-		meta: [{ title: "Política de privacitat - Garbuix!" }],
-	}),
+	head: () =>
+		pageHead({
+			path: "/privacitat",
+			title: "Política de privacitat · Garbuix!",
+			description:
+				"Descobreix com Garbuix desa el progrés de les partides i quines dades tracta quan hi jugues.",
+		}),
 	component: PrivacyPage,
 });
 

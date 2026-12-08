@@ -3,6 +3,7 @@ import { useCallback, useRef, useState } from "react";
 import { toast } from "sonner";
 import { CompletedPuzzleWordList } from "@/components/daily/completion-word-list";
 import { useMiniProgress } from "@/components/mini/use-mini-progress";
+import { PublicCrosswordPreview } from "@/components/puzzle/public-puzzle-preview";
 import { PuzzleCompletion } from "@/components/puzzle/puzzle-completion";
 import { PuzzleConfetti } from "@/components/puzzle/puzzle-confetti";
 import { PuzzleControls } from "@/components/puzzle/puzzle-controls";
@@ -205,10 +206,16 @@ function MiniGame({ data, expired }: { data: MiniPageData; expired: boolean }) {
 	};
 
 	if (!isPresentable) {
-		return (
+		return decoded.hasError ? (
 			<PuzzleLoadingPage
 				synchronizing={Boolean(userId)}
-				onRetry={decoded.hasError ? decoded.retry : undefined}
+				onRetry={decoded.retry}
+			/>
+		) : (
+			<PublicCrosswordPreview
+				game="mini"
+				puzzle={puzzle}
+				synchronizing={Boolean(userId)}
 			/>
 		);
 	}

@@ -13,7 +13,7 @@ import { ClueRequestsRoot } from "@/components/clue/clue-requests-root";
 import Header from "@/components/header";
 import { LeaderboardRoot } from "@/components/leaderboard/leaderboard-root";
 import { LeaderboardToasts } from "@/components/leaderboard/leaderboard-toast";
-import { links } from "@/components/meta";
+import { links, SITE_LANGUAGE, SITE_NAME } from "@/components/meta";
 import { OrientationLock } from "@/components/orientation-lock";
 import { ServiceWorkerRegister } from "@/components/service-worker";
 import { SignInDialog } from "@/components/sign-in/sign-in-dialog";
@@ -72,7 +72,15 @@ export const Route = createRootRouteWithContext<MyRouterContext>()({
 				content: "width=device-width, initial-scale=1, viewport-fit=cover",
 			},
 			{
-				title: "Garbuix! - Joc de Mots Encreuats en Català",
+				title: SITE_NAME,
+			},
+			{
+				name: "application-name",
+				content: SITE_NAME,
+			},
+			{
+				name: "apple-mobile-web-app-title",
+				content: SITE_NAME,
 			},
 			{
 				name: "mobile-web-app-capable",
@@ -109,7 +117,7 @@ function RootDocument() {
 	const showDevtools = import.meta.env.DEV;
 
 	return (
-		<html lang="ca" data-game={game} suppressHydrationWarning>
+		<html lang={SITE_LANGUAGE} data-game={game} suppressHydrationWarning>
 			<head>
 				<HeadContent />
 				<style>{materialThemeCss}</style>

@@ -1,8 +1,9 @@
 {
 	"id": "/",
 	"short_name": "Garbuix!",
-	"name": "Garbuix! - Joc de Mots Encreuats en Català",
-	"description": "Resol mots encreuats en català cada dia.",
+	"name": "Garbuix! · Mots encreuats diaris en català",
+	"description": "Resol un nou repte de mots encreuats en català cada dia amb Garbuix! Un joc de paraules gratuït, de codi obert i sense anuncis.",
+	"lang": "ca",
 	"scope": "/",
 	"start_url": "/",
 	"display": "standalone",

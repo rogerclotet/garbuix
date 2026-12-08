@@ -5,6 +5,7 @@ import {
 import { useCallback, useEffect, useRef, useState } from "react";
 import { Daily } from "@/components/daily/daily";
 import type { DailyData } from "@/components/daily/daily-types";
+import { HOME_DESCRIPTION, HOME_TITLE, pageHead } from "@/components/meta";
 import { PuzzleLoadingPage } from "@/components/puzzle/puzzle-loading";
 import { useDailyRollover } from "@/components/puzzle/use-daily-rollover";
 import { withOfflineFallback } from "@/lib/offline-loader";
@@ -16,6 +17,8 @@ import { useIsomorphicLayoutEffect } from "@/lib/use-isomorphic-layout-effect";
 
 export const Route = createFileRoute("/")({
 	loader: withOfflineFallback(() => getDailyPuzzlePageData()),
+	head: () =>
+		pageHead({ path: "/", title: HOME_TITLE, description: HOME_DESCRIPTION }),
 	// Only reached when the read is slow enough for the router's pending delay
 	// to elapse; a normal navigation stays on the current page until the board
 	// is ready to render.
@@ -40,8 +43,8 @@ function ReadyDailyPage({ initialData }: { initialData: DailyData }) {
 		const main = content?.closest("main");
 		if (!main) return;
 
-		// Saved progress can keep the board behind a loading state until
-		// after the router has tried to restore the scroll position.
+		// The playable board can mount after the router has tried to restore
+		// the scroll position while the public grid was on screen.
 		const scrollY = initialScrollY.current;
 		initialScrollY.current = undefined;
 		if (scrollY && main.scrollTop === 0) main.scrollTop = scrollY;

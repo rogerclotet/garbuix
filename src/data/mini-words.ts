@@ -1,5 +1,5 @@
-// Familiar Catalan vocabulary for early readers. Keep this list curated rather
-// than deriving it from frequency alone. Accents are kept for the revealed words.
+// Short, everyday Catalan words. Keep this list curated rather than deriving
+// it from frequency alone. Accents are kept for the revealed words.
 export const MINI_WORDS = [
 	"sol",
 	"mar",

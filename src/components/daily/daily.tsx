@@ -1,5 +1,6 @@
 import type { CSSProperties, Ref } from "react";
 import { useMemo, useRef, useState } from "react";
+import { PublicCrosswordPreview } from "@/components/puzzle/public-puzzle-preview";
 import { PuzzleCompletion } from "@/components/puzzle/puzzle-completion";
 import { PuzzleConfetti } from "@/components/puzzle/puzzle-confetti";
 import {
@@ -253,10 +254,16 @@ function DailyGame({
 	});
 
 	if (!isPresentable) {
-		return (
+		return decodeFailed ? (
 			<PuzzleLoadingPage
 				synchronizing={Boolean(activeUser)}
-				onRetry={decodeFailed ? retryDecode : undefined}
+				onRetry={retryDecode}
+			/>
+		) : (
+			<PublicCrosswordPreview
+				game="regular"
+				puzzle={puzzle}
+				synchronizing={Boolean(activeUser)}
 			/>
 		);
 	}

@@ -9,6 +9,8 @@ import {
 	DailyWordsMeter,
 	ExtraWordsMeter,
 } from "@/components/daily/daily-status";
+import { SOCIAL_CARDS } from "@/components/meta";
+import { PublicPuzzlePreview } from "@/components/puzzle/public-puzzle-preview";
 import { HELD_FOUND_WORD_MS } from "@/components/puzzle/puzzle-animation-timing";
 import { PuzzleCompletion } from "@/components/puzzle/puzzle-completion";
 import { PuzzleConfetti } from "@/components/puzzle/puzzle-confetti";
@@ -257,14 +259,42 @@ function QuadratGame({
 		}
 	};
 
-	if (!frame) {
+	if (!frame && (loadFailed || decoded.hasError)) {
 		return (
 			<PuzzleLoadingPage
 				synchronizing={Boolean(userId)}
-				onRetry={
-					loadFailed ? retryLoad : decoded.hasError ? decoded.retry : undefined
-				}
+				onRetry={loadFailed ? retryLoad : decoded.retry}
 			/>
+		);
+	}
+
+	const boardView = (
+		<QuadratBoard
+			ariaLabel={frame ? undefined : "Tauler de Garbuix quadrat"}
+			letters={puzzle.letters}
+			connections={puzzle.connections}
+			board={board}
+			path={path}
+			interactive={interactive}
+			complete={frame !== null && displayComplete}
+			clueStarts={clueStarts}
+			flashPath={flashPath}
+			onPathChange={handlePathChange}
+			onRelease={(released) => void handleRelease(released)}
+		/>
+	);
+
+	if (!frame) {
+		return (
+			<PublicPuzzlePreview
+				title={SOCIAL_CARDS.quadrat.subtitle}
+				instructions="Segueix les línies del tauler per formar paraules amb les lletres del dia."
+				synchronizing={Boolean(userId)}
+			>
+				<div className="flex min-h-0 flex-1 items-center justify-center [container-type:size] lg:w-[calc(50%_-_1.25rem)]">
+					<div className="w-[min(100cqw,100cqh,24rem)]">{boardView}</div>
+				</div>
+			</PublicPuzzlePreview>
 		);
 	}
 
@@ -366,18 +396,7 @@ function QuadratGame({
 							/>
 						)}
 						<div className="w-[min(100cqw,calc(100cqh-4.5rem),28rem)] lg:w-full">
-							<QuadratBoard
-								letters={puzzle.letters}
-								connections={puzzle.connections}
-								board={board}
-								path={path}
-								interactive={interactive}
-								complete={displayComplete}
-								clueStarts={clueStarts}
-								flashPath={flashPath}
-								onPathChange={handlePathChange}
-								onRelease={(released) => void handleRelease(released)}
-							/>
+							{boardView}
 						</div>
 					</div>
 					{/* A finished day lists every word right under the board, the day's
