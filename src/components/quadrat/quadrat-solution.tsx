@@ -25,7 +25,6 @@ export function QuadratSolution({
 					path={[]}
 					interactive={false}
 					complete
-					clueStarts={[]}
 					flashPath={null}
 					onPathChange={() => {}}
 					onRelease={() => {}}

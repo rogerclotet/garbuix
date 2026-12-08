@@ -9,16 +9,20 @@ import { cn } from "@/lib/utils";
 export function QuadratWordSheet({
 	foundCount,
 	totalWords,
+	open,
+	onOpenChange,
 	triggerClassName,
 	children,
 }: {
 	foundCount: number;
 	totalWords: number;
+	open?: boolean;
+	onOpenChange?: (open: boolean) => void;
 	triggerClassName?: string;
 	children: ReactNode;
 }) {
 	return (
-		<Dialog.Root>
+		<Dialog.Root open={open} onOpenChange={onOpenChange}>
 			<Dialog.Trigger asChild>
 				<Button
 					variant="ghost"
