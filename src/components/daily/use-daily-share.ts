@@ -1,8 +1,8 @@
-import { useCallback, useEffect, useRef, useState } from "react";
+import { useCallback, useRef, useState } from "react";
 import { toast } from "sonner";
+import { usePublishGameShare } from "@/components/puzzle/game-share-store";
 import { getSkipSharePreview } from "@/lib/anon-identity";
 import type { DailyPuzzlePublic } from "@/lib/puzzle-types";
-import { setDailyHeaderSummary } from "./daily-header-store";
 import {
 	renderProgressCanvas,
 	type ShareProgressStats,
@@ -21,14 +21,16 @@ export function useDailyShare({
 	isPresentable: boolean;
 }) {
 	const [sharePreviewOpen, setSharePreviewOpen] = useState(false);
+	const shareTriggerRef = useRef<HTMLButtonElement | null>(null);
 	// Lets the header's share button reach the latest handler without making the
 	// published summary churn on every render.
 	const handleShareRef = useRef<() => Promise<void>>(async () => {});
-	const openShare = useCallback(() => {
+	const openShare = useCallback((trigger: HTMLButtonElement) => {
 		if (getSkipSharePreview()) {
 			void handleShareRef.current();
 			return;
 		}
+		shareTriggerRef.current = trigger;
 		setSharePreviewOpen(true);
 	}, []);
 
@@ -54,14 +56,11 @@ export function useDailyShare({
 
 	// The header (rendered above this route) owns the share button, so it needs
 	// a way to reach the board's share handler.
-	useEffect(() => {
-		setDailyHeaderSummary(isPresentable ? { onShare: openShare } : null);
-	}, [openShare, isPresentable]);
-
-	useEffect(() => () => setDailyHeaderSummary(null), []);
+	usePublishGameShare("regular", isPresentable ? openShare : null);
 
 	return {
 		sharePreviewOpen,
+		shareTriggerRef,
 		setSharePreviewOpen,
 		handleShare,
 		renderShareCanvas,

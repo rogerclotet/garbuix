@@ -23,16 +23,16 @@ export function createEmptyProgressState(
 	};
 }
 
-export function hasPlayedPuzzle(
+export function getPuzzlePlayStatus(
 	progress: PuzzleProgressState | null | undefined,
-) {
-	return (
-		progress != null &&
-		(progress.guessCount > 0 ||
-			progress.guessedWordIds.length > 0 ||
-			progress.hintsUsed > 0 ||
-			progress.completedAt !== null)
-	);
+): "complete" | "in-progress" | "unplayed" {
+	if (!progress) return "unplayed";
+	if (progress.completedAt !== null) return "complete";
+	return progress.guessCount > 0 ||
+		progress.guessedWordIds.length > 0 ||
+		progress.hintsUsed > 0
+		? "in-progress"
+		: "unplayed";
 }
 
 export function getCompatibleProgress(

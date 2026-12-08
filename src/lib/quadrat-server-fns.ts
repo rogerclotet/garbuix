@@ -56,6 +56,16 @@ export const getQuadratHistoryData = createServerFn({ method: "GET" }).handler(
 	},
 );
 
+export const getQuadratCompletedHistory = createServerFn({
+	method: "GET",
+}).handler(async () => {
+	const session = await getAuthSession();
+	if (!session) return null;
+	const userId = session.user.id;
+	const entries = await getQuadratHistory(userId);
+	return { userId, entries: entries.filter((entry) => entry.completed) };
+});
+
 // Same budget as the classic clue endpoint, in buckets of its own.
 export const getQuadratClues = createServerFn({ method: "POST" })
 	.validator(

@@ -121,7 +121,7 @@ it("plays with syllable buttons, deletes a whole syllable, saves extras, and loc
 	}
 	await screen.findByRole(
 		"heading",
-		{ name: "Les has trobades totes!" },
+		{ name: "Joc completat!" },
 		{ timeout: 3000 },
 	);
 	expect(screen.queryByRole("group", { name: "Forma una paraula" })).toBeNull();
@@ -143,7 +143,8 @@ it("plays with syllable buttons, deletes a whole syllable, saves extras, and loc
 	);
 	unmount();
 	render(<Syllable initialData={data} />, { wrapper });
-	await screen.findByRole("heading", { name: "Les has trobades totes!" });
+	await screen.findByRole("heading", { name: "Joc completat!" });
+	expect(screen.getByRole("img", { name: "Cinc estrelles" })).toBeTruthy();
 	expect(screen.queryByRole("button", { name: "Comprovar" })).toBeNull();
 });
 

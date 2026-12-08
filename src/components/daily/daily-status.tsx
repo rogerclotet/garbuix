@@ -5,48 +5,11 @@ import {
 
 export function DailyStatus({
 	progress,
-	cluesUsed,
 	totalWords,
-	displayComplete,
-	currentStreak,
-	foundWordCount,
 }: {
 	progress: PuzzleProgressState;
-	cluesUsed: number;
 	totalWords: number;
-	displayComplete: boolean;
-	currentStreak: number;
-	foundWordCount: number | undefined;
 }) {
-	if (displayComplete)
-		return (
-			<div className="space-y-1">
-				<p className="text-sm font-medium text-muted-foreground font-ui">
-					Felicitats!
-				</p>
-				<h2 className="text-xl font-semibold tracking-tight">
-					Has completat el joc
-				</h2>
-				<div className="flex flex-wrap items-center gap-x-4 gap-y-1 pt-1 text-sm font-medium text-muted-foreground font-ui">
-					<span>
-						{progress.guessCount} intent
-						{progress.guessCount === 1 ? "" : "s"}
-					</span>
-					<span>{cluesUsed === 1 ? "1 pista" : `${cluesUsed} pistes`}</span>
-					{foundWordCount !== undefined ? (
-						<span>
-							{foundWordCount === 1
-								? "1 paraula trobada"
-								: `${foundWordCount} paraules trobades`}
-						</span>
-					) : null}
-					{currentStreak >= 3 ? (
-						<span>Ratxa: {currentStreak} dies 🔥</span>
-					) : null}
-				</div>
-			</div>
-		);
-
 	return (
 		<div className="flex flex-col overflow-hidden rounded-lg">
 			<DailyWordsMeter

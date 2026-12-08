@@ -1,3 +1,4 @@
+import { useQuery } from "@tanstack/react-query";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { toast } from "sonner";
 import {
@@ -9,7 +10,7 @@ import {
 	ExtraWordsMeter,
 } from "@/components/daily/daily-status";
 import { HELD_FOUND_WORD_MS } from "@/components/puzzle/puzzle-animation-timing";
-import { PuzzleCompletionBanner } from "@/components/puzzle/puzzle-completion-banner";
+import { PuzzleCompletion } from "@/components/puzzle/puzzle-completion";
 import { PuzzleConfetti } from "@/components/puzzle/puzzle-confetti";
 import { PuzzleGuessDisplay } from "@/components/puzzle/puzzle-guess-display";
 import { PuzzleHintButton } from "@/components/puzzle/puzzle-hint-button";
@@ -19,17 +20,29 @@ import { useIsDesktopLayout } from "@/components/puzzle/use-is-desktop-layout";
 import { useSubmitFeedback } from "@/components/puzzle/use-submit-feedback";
 import { Button } from "@/components/ui/button";
 import { createPuzzleEvent } from "@/lib/puzzle-client";
+import { buildHistoryEntry } from "@/lib/puzzle-helpers";
+import {
+	calculateHistoryStreaks,
+	upsertHistoryEntry,
+} from "@/lib/puzzle-streaks";
 import { formatGuess } from "@/lib/puzzle-text";
 import { WORDS_PER_BONUS_CLUE } from "@/lib/puzzle-types";
 import { getRemainingBoard, getWordFromPath } from "@/lib/quadrat-board";
 import { resolveQuadratGuess } from "@/lib/quadrat-client";
-import { hasSeenQuadratTutorial } from "@/lib/quadrat-local";
+import {
+	hasSeenQuadratTutorial,
+	quadratHistoryEntries,
+} from "@/lib/quadrat-local";
 import { getQuadratClueLimit } from "@/lib/quadrat-progress";
-import { getQuadratClues, getQuadratPageData } from "@/lib/quadrat-server-fns";
+import {
+	getQuadratClues,
+	getQuadratCompletedHistory,
+	getQuadratPageData,
+} from "@/lib/quadrat-server-fns";
 import { QUADRAT_MIN_WORD_LENGTH } from "@/lib/quadrat-types";
 import { useWordClues } from "@/lib/use-word-clues";
 import { QuadratBoard } from "./quadrat-board";
-import { QuadratShareButton } from "./quadrat-share-button";
+import { QuadratShareDialog } from "./quadrat-share-dialog";
 import { openQuadratTutorial } from "./quadrat-tutorial-store";
 import { QuadratWordList } from "./quadrat-word-list";
 import { QuadratWordSheet } from "./quadrat-word-sheet";
@@ -126,6 +139,25 @@ function QuadratGame({
 	// Keep the board still until the last word's feedback and flash are over.
 	const displayComplete =
 		complete && submitFeedback === null && flashPath === null;
+	const { data: accountHistory } = useQuery({
+		queryKey: ["quadrat-completed-history", userId, puzzle.dateKey],
+		queryFn: () => getQuadratCompletedHistory(),
+		enabled: displayComplete && userId !== null,
+	});
+	const currentStreak = useMemo(() => {
+		if (!displayComplete) return 0;
+		const entries = [
+			...quadratHistoryEntries(null),
+			...(userId ? quadratHistoryEntries(userId) : []),
+			...(accountHistory && accountHistory.userId === userId
+				? accountHistory.entries
+				: []),
+		].filter((entry) => entry.completed);
+		return calculateHistoryStreaks(
+			upsertHistoryEntry(entries, buildHistoryEntry(puzzle, visibleProgress)),
+			{ referenceDateKey: puzzle.dateKey },
+		).currentStreak;
+	}, [accountHistory, displayComplete, puzzle, userId, visibleProgress]);
 	const completionWords = useCompletionWords({
 		puzzle,
 		guessHashes: visibleProgress.guessHashes,
@@ -261,19 +293,25 @@ function QuadratGame({
 				<PuzzleConfetti fire={celebrate && displayComplete} />
 				<div className="shrink-0 lg:col-span-2">
 					{displayComplete ? (
-						<PuzzleCompletionBanner>
-							<p className="text-sm text-muted-foreground font-ui">
-								{visibleProgress.guessCount} intents ·{" "}
-								{visibleProgress.hintsUsed === 1
-									? "1 pista"
-									: `${visibleProgress.hintsUsed} pistes`}
-							</p>
-							<QuadratShareButton
+						<>
+							<PuzzleCompletion
+								game="quadrat"
+								dateKey={puzzle.dateKey}
+								userId={userId}
+								justCompleted={celebrate}
+								recap={{
+									kind: "stats",
+									attempts: visibleProgress.guessCount,
+									clues: visibleProgress.hintsUsed,
+									streak: currentStreak,
+								}}
+							/>
+							<QuadratShareDialog
 								puzzle={puzzle}
 								guessCount={visibleProgress.guessCount}
 								hintsUsed={visibleProgress.hintsUsed}
 							/>
-						</PuzzleCompletionBanner>
+						</>
 					) : (
 						<div className="overflow-hidden rounded-lg">
 							<DailyWordsMeter

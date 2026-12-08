@@ -1,5 +1,5 @@
 import { Loader2Icon, Share2 } from "lucide-react";
-import { type ReactElement, useEffect, useId, useState } from "react";
+import { type RefObject, useEffect, useId, useState } from "react";
 import {
 	AlertDialog,
 	AlertDialogAction,
@@ -9,7 +9,6 @@ import {
 	AlertDialogFooter,
 	AlertDialogHeader,
 	AlertDialogTitle,
-	AlertDialogTrigger,
 } from "@/components/ui/alert-dialog";
 import { Switch } from "@/components/ui/switch";
 import { setSkipSharePreview } from "@/lib/anon-identity";
@@ -21,7 +20,7 @@ type SharePreviewDialogProps = {
 	title: string;
 	description: string;
 	renderCanvas: () => HTMLCanvasElement;
-	trigger?: ReactElement;
+	triggerRef: RefObject<HTMLButtonElement | null>;
 	onConfirm: () => void;
 };
 
@@ -36,7 +35,7 @@ export function SharePreviewDialog({
 	title,
 	description,
 	renderCanvas,
-	trigger,
+	triggerRef,
 	onConfirm,
 }: SharePreviewDialogProps) {
 	const [preview, setPreview] = useState<Preview>({ kind: "loading" });
@@ -72,10 +71,13 @@ export function SharePreviewDialog({
 
 	return (
 		<AlertDialog open={open} onOpenChange={onOpenChange}>
-			{trigger ? (
-				<AlertDialogTrigger asChild>{trigger}</AlertDialogTrigger>
-			) : null}
-			<AlertDialogContent className="data-[size=default]:max-w-sm data-[size=default]:sm:max-w-md">
+			<AlertDialogContent
+				className="data-[size=default]:max-w-sm data-[size=default]:sm:max-w-md"
+				onCloseAutoFocus={(event) => {
+					event.preventDefault();
+					triggerRef.current?.focus();
+				}}
+			>
 				<AlertDialogHeader>
 					<AlertDialogTitle className="text-base">{title}</AlertDialogTitle>
 					<AlertDialogDescription>{description}</AlertDialogDescription>

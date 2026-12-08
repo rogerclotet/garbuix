@@ -214,6 +214,7 @@ export type AnonymousImportPayload = {
 
 export type AccountPuzzleCache = {
 	puzzleId: string;
+	totalWords?: number;
 	baseProgress: PuzzleProgressState | null;
 	queuedEvents: PuzzleClientEvent[];
 };

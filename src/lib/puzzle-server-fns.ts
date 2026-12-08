@@ -8,7 +8,7 @@ import {
 	anonymousImportPayloadSchema,
 	puzzleClientEventsSchema,
 } from "@/lib/puzzle-event-schemas";
-import { hasPlayedPuzzle } from "@/lib/puzzle-progress";
+import { getPuzzlePlayStatus } from "@/lib/puzzle-progress";
 import {
 	checkDailyPuzzleExists,
 	getAuthSession,
@@ -19,6 +19,7 @@ import {
 	getUserPuzzleProgressData,
 	getWordCluesData,
 	importAnonymousProgressForUser,
+	readDailyPuzzleRow,
 	syncPuzzleEventsForUser,
 	triggerDailyPuzzleGeneration,
 	updateUserProfileData,
@@ -119,24 +120,28 @@ export const getUserPuzzleProgress = createServerFn({ method: "POST" })
 		return getUserPuzzleProgressData(data.puzzleId, session.user.id);
 	});
 
-export const getPlayedOtherGames = createServerFn({ method: "POST" })
+export const getDailyGameStatuses = createServerFn({ method: "POST" })
 	.validator(z.object({ dateKey: z.string().refine(isPlayableDateKey) }))
 	.handler(async ({ data: { dateKey } }) => {
 		const session = await getAuthSession();
 		if (!session) return null;
 
 		const userId = session.user.id;
-		const [quadrat, mini, syllables] = await Promise.all([
+		const [regular, quadrat, mini, syllables] = await Promise.all([
+			readDailyPuzzleRow(dateKey).then((puzzle) =>
+				puzzle ? getUserPuzzleProgressData(puzzle.id, userId) : null,
+			),
 			getQuadratProgress(userId, quadratPuzzleId(dateKey)),
 			getMiniProgress(userId, `mini:${dateKey}`),
 			getSyllableProgress(userId, `syllable:${dateKey}`),
 		]);
 		return {
 			userId,
-			played: {
-				quadrat: hasPlayedPuzzle(quadrat),
-				mini: hasPlayedPuzzle(mini),
-				syllables: hasPlayedPuzzle(syllables),
+			statuses: {
+				regular: getPuzzlePlayStatus(regular),
+				quadrat: getPuzzlePlayStatus(quadrat),
+				mini: getPuzzlePlayStatus(mini),
+				syllables: getPuzzlePlayStatus(syllables),
 			},
 		};
 	});

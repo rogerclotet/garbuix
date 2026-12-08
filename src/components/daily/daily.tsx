@@ -1,5 +1,6 @@
 import type { CSSProperties, Ref } from "react";
-import { useMemo, useState } from "react";
+import { useMemo, useRef, useState } from "react";
+import { PuzzleCompletion } from "@/components/puzzle/puzzle-completion";
 import { PuzzleConfetti } from "@/components/puzzle/puzzle-confetti";
 import {
 	KEYPAD_FALLBACK_HEIGHT,
@@ -14,6 +15,7 @@ import { useLetterLayout } from "@/components/puzzle/use-letter-layout";
 import { usePuzzleAnimations } from "@/components/puzzle/use-puzzle-animations";
 import { usePuzzleKeyboard } from "@/components/puzzle/use-puzzle-keyboard";
 import { openSignIn } from "@/components/sign-in/sign-in-store";
+import { Button } from "@/components/ui/button";
 import { WORD_LIST_SECTION_ID } from "@/lib/clue-request-types";
 import {
 	buildCellLetters,
@@ -82,6 +84,7 @@ function DailyGame({
 }) {
 	const puzzle = initialData.puzzle;
 	const totalWords = puzzle.wordSlots.length;
+	const statsButtonRef = useRef<HTMLButtonElement>(null);
 	// A player can opt into any of the three arrangements via /preferencies.
 	const effectiveLetterLayout = useLetterLayout();
 	// Height of the keypad pinned to the bottom of the classic board. Measured
@@ -167,6 +170,7 @@ function DailyGame({
 	});
 	const {
 		sharePreviewOpen,
+		shareTriggerRef,
 		setSharePreviewOpen,
 		handleShare,
 		renderShareCanvas,
@@ -285,14 +289,37 @@ function DailyGame({
 						<div
 							className={`mb-4 shrink-0 sm:mb-6 lg:col-span-2 lg:row-start-1 ${displayComplete ? "pt-2 sm:pt-0" : ""}`}
 						>
-							<DailyStatus
-								progress={derivedProgress}
-								cluesUsed={cluesUsed}
-								totalWords={totalWords}
-								displayComplete={displayComplete}
-								currentStreak={streakStats.currentStreak}
-								foundWordCount={completionWords.data?.length}
-							/>
+							{displayComplete ? (
+								<PuzzleCompletion
+									game="regular"
+									dateKey={puzzle.dateKey}
+									userId={activeUser?.id ?? null}
+									justCompleted={shouldFireConfetti}
+									recap={{
+										kind: "stats",
+										attempts: derivedProgress.guessCount,
+										clues: cluesUsed,
+										streak: streakStats.currentStreak,
+									}}
+									actions={
+										<Button
+											ref={statsButtonRef}
+											size="sm"
+											variant="ghost"
+											aria-haspopup="dialog"
+											onClick={() => setWinDialogOpen(true)}
+											className="shrink-0 text-primary"
+										>
+											Veure estadístiques
+										</Button>
+									}
+								/>
+							) : (
+								<DailyStatus
+									progress={derivedProgress}
+									totalWords={totalWords}
+								/>
+							)}
 						</div>
 
 						<div
@@ -390,6 +417,7 @@ function DailyGame({
 				title="Compartir el teu progrés"
 				description="La imatge mostra quines caselles has revelat i les lletres del dia, però no les paraules. Així pots presumir del progrés sense fer espòilers a qui encara no ha jugat."
 				renderCanvas={renderShareCanvas}
+				triggerRef={shareTriggerRef}
 				onConfirm={() => {
 					setSharePreviewOpen(false);
 					void handleShare();
@@ -397,11 +425,11 @@ function DailyGame({
 			/>
 			<WinDialog
 				open={winDialogOpen}
+				triggerRef={statsButtonRef}
 				onOpenChange={setWinDialogOpen}
 				guessCount={derivedProgress.guessCount}
 				hintsUsed={cluesUsed}
 				completedAt={derivedProgress.completedAt}
-				currentStreak={streakStats.currentStreak}
 				userId={activeUser?.id ?? null}
 				onSignIn={() => {
 					setWinDialogOpen(false);

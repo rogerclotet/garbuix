@@ -15,6 +15,7 @@ import {
 	waitFor,
 } from "@testing-library/react";
 import { afterEach, beforeEach, expect, it, vi } from "vitest";
+import { usePublishGameShare } from "@/components/puzzle/game-share-store";
 import { withGameHistory } from "@/lib/game-history";
 import Header from "./header";
 
@@ -47,9 +48,15 @@ async function setup(initialEntry = "/") {
 		component: Header,
 	});
 	const routeTree = root.addChildren(
-		["/", "/mini", "/mini/dies-anteriors", "/preferencies", "/privacitat"].map(
-			(path) => createRoute({ getParentRoute: () => root, path }),
-		),
+		[
+			"/",
+			"/mini",
+			"/mini/dies-anteriors",
+			"/quadrat",
+			"/quadrat/dies-anteriors",
+			"/preferencies",
+			"/privacitat",
+		].map((path) => createRoute({ getParentRoute: () => root, path })),
 	);
 	const history = createMemoryHistory({ initialEntries: [initialEntry] });
 	const router = createRouter({ routeTree, history: withGameHistory(history) });
@@ -181,4 +188,26 @@ it("leaves the Reddit community out of the mini menu", async () => {
 	expect(
 		screen.queryByRole("menuitem", { name: "Comunitat de Reddit" }),
 	).toBeNull();
+});
+
+it("keeps Quadrat sharing in the header of its puzzle while a completed board publishes it", async () => {
+	const router = await setup("/quadrat");
+	const onShare = vi.fn();
+	function Publisher() {
+		usePublishGameShare("quadrat", onShare);
+		return null;
+	}
+	const share = () =>
+		screen.queryByRole("button", { name: "Compartir resultat" });
+	expect(share()).toBeNull();
+	const board = render(<Publisher />);
+	const button = screen.getByRole("button", { name: "Compartir resultat" });
+	fireEvent.click(button);
+	expect(onShare).toHaveBeenCalledWith(button);
+	await act(async () => router.navigate({ to: "/quadrat/dies-anteriors" }));
+	expect(share()).toBeNull();
+	await act(async () => router.navigate({ to: "/quadrat" }));
+	expect(share()).toBeTruthy();
+	board.unmount();
+	expect(share()).toBeNull();
 });
