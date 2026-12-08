@@ -29,6 +29,7 @@ import { getQuadratClues, getQuadratPageData } from "@/lib/quadrat-server-fns";
 import { QUADRAT_MIN_WORD_LENGTH } from "@/lib/quadrat-types";
 import { useWordClues } from "@/lib/use-word-clues";
 import { QuadratBoard } from "./quadrat-board";
+import { QuadratShareButton } from "./quadrat-share-button";
 import { openQuadratTutorial } from "./quadrat-tutorial-store";
 import { QuadratWordList } from "./quadrat-word-list";
 import { QuadratWordSheet } from "./quadrat-word-sheet";
@@ -267,6 +268,11 @@ function QuadratGame({
 									? "1 pista"
 									: `${visibleProgress.hintsUsed} pistes`}
 							</p>
+							<QuadratShareButton
+								puzzle={puzzle}
+								guessCount={visibleProgress.guessCount}
+								hintsUsed={visibleProgress.hintsUsed}
+							/>
 						</PuzzleCompletionBanner>
 					) : (
 						<div className="overflow-hidden rounded-lg">

@@ -1,34 +1,38 @@
 import {
-	drawPuzzleCard,
-	measurePuzzleCard,
-	type PuzzleCardInput,
+	buildPuzzleAttemptStats,
+	type PuzzleAttemptCounts,
 	type PuzzleCardStat,
+	renderPuzzleCardCanvas,
 } from "@/lib/puzzle-card";
 import { formatMadridTime } from "@/lib/puzzle-dates";
 import type { DailyPuzzlePublic } from "@/lib/puzzle-types";
+import { shareCanvasImage } from "@/lib/share-image";
 
 const STREAK_THRESHOLD = 3;
-const SHARE_FONT_FAMILY =
-	"'Nunito Variable', system-ui, -apple-system, sans-serif";
+export type ShareProgressStats = PuzzleAttemptCounts &
+	(
+		| { kind: "in-progress"; guessedCount: number }
+		| { kind: "complete"; completedAt: string | null; currentStreak: number }
+	);
 
-export type ShareCompletionStats = {
-	guessCount: number;
-	hintsUsed: number;
-	completedAt: string | null;
-	currentStreak: number;
+type DailyShareCard = {
+	puzzle: DailyPuzzlePublic;
+	revealedCells: ReadonlySet<string>;
+	stats: ShareProgressStats;
 };
 
-function buildStatItems(stats: ShareCompletionStats): PuzzleCardStat[] {
-	const items: PuzzleCardStat[] = [
-		{
-			value: String(stats.guessCount),
-			label: stats.guessCount === 1 ? "Intent" : "Intents",
-		},
-		{
-			value: String(stats.hintsUsed),
-			label: stats.hintsUsed === 1 ? "Pista" : "Pistes",
-		},
-	];
+function buildStatItems(
+	stats: ShareProgressStats,
+	totalWords: number,
+): PuzzleCardStat[] {
+	const items = buildPuzzleAttemptStats(stats);
+
+	if (stats.kind === "in-progress") {
+		return [
+			{ value: `${stats.guessedCount} / ${totalWords}`, label: "Paraules" },
+			...items,
+		];
+	}
 
 	if (stats.completedAt) {
 		const completedDate = new Date(stats.completedAt);
@@ -50,102 +54,31 @@ function buildStatItems(stats: ShareCompletionStats): PuzzleCardStat[] {
 	return items;
 }
 
-export function renderProgressCanvas(
-	puzzle: DailyPuzzlePublic,
-	revealedCells: Set<string>,
-	guessedCount: number,
-	totalWords: number,
-	completionStats?: ShareCompletionStats,
-): HTMLCanvasElement {
-	const card: PuzzleCardInput = {
+export function renderProgressCanvas({
+	puzzle,
+	revealedCells,
+	stats,
+}: DailyShareCard): HTMLCanvasElement {
+	return renderPuzzleCardCanvas({
+		kind: "classic",
 		rows: puzzle.rows,
 		cols: puzzle.cols,
 		gridMask: puzzle.gridMask,
 		letters: puzzle.initialShuffledLetters,
 		revealedCells,
 		dateKey: puzzle.dateKey,
-		detail: `${guessedCount} / ${totalWords} paraules`,
-		stats: completionStats ? buildStatItems(completionStats) : [],
-	};
-	const { width, height } = measurePuzzleCard(card);
-
-	const dpr = Math.min(window.devicePixelRatio || 1, 3);
-	const canvas = document.createElement("canvas");
-	canvas.width = width * dpr;
-	canvas.height = height * dpr;
-	canvas.style.width = `${width}px`;
-	canvas.style.height = `${height}px`;
-
-	const ctx = canvas.getContext("2d");
-	if (!ctx) {
-		throw new Error("Canvas 2D context is unavailable.");
-	}
-	ctx.scale(dpr, dpr);
-	drawPuzzleCard(ctx, card, SHARE_FONT_FAMILY);
-
-	return canvas;
+		stats: buildStatItems(stats, puzzle.wordSlots.length),
+	});
 }
 
-export type ShareResult = "shared" | "copied" | "downloaded";
-
-export async function shareProgress(
-	puzzle: DailyPuzzlePublic,
-	revealedCells: Set<string>,
-	guessedCount: number,
-	totalWords: number,
-	completionStats?: ShareCompletionStats,
-): Promise<ShareResult> {
-	const canvas = renderProgressCanvas(
-		puzzle,
-		revealedCells,
-		guessedCount,
-		totalWords,
-		completionStats,
-	);
-
-	const blob = await new Promise<Blob>((resolve, reject) => {
-		canvas.toBlob((b) => {
-			if (b) resolve(b);
-			else reject(new Error("Failed to create image"));
-		}, "image/png");
+export function shareProgress(card: DailyShareCard) {
+	const { puzzle, stats } = card;
+	const totalWords = puzzle.wordSlots.length;
+	const guessedCount =
+		stats.kind === "complete" ? totalWords : stats.guessedCount;
+	return shareCanvasImage({
+		canvas: renderProgressCanvas(card),
+		filename: `garbuix-${puzzle.dateKey}.png`,
+		text: `${guessedCount}/${totalWords} https://garbuix.app`,
 	});
-
-	const text = `${guessedCount}/${totalWords} https://garbuix.app`;
-
-	if (
-		typeof navigator !== "undefined" &&
-		typeof navigator.share === "function" &&
-		typeof navigator.canShare === "function"
-	) {
-		const file = new File([blob], `garbuix-${puzzle.dateKey}.png`, {
-			type: "image/png",
-		});
-		const shareData: ShareData = { text, files: [file] };
-
-		if (navigator.canShare(shareData)) {
-			try {
-				await navigator.share(shareData);
-				return "shared";
-			} catch (error) {
-				if (error instanceof DOMException && error.name === "AbortError") {
-					return "shared";
-				}
-			}
-		}
-	}
-
-	// Fallback: copy image to clipboard
-	try {
-		await navigator.clipboard.write([new ClipboardItem({ "image/png": blob })]);
-		return "copied";
-	} catch {
-		// Last resort: download
-		const url = URL.createObjectURL(blob);
-		const a = document.createElement("a");
-		a.href = url;
-		a.download = `garbuix-${puzzle.dateKey}.png`;
-		a.click();
-		URL.revokeObjectURL(url);
-		return "downloaded";
-	}
 }

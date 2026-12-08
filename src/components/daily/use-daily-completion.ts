@@ -9,6 +9,7 @@ import {
 import type { PuzzleProgressState } from "@/lib/puzzle-types";
 import { useClueRequests } from "@/lib/use-clue-requests";
 import type { DailyData, DailySessionUser } from "./daily-types";
+import type { ShareProgressStats } from "./share-progress";
 
 export function useDailyCompletion({
 	initialData,
@@ -117,21 +118,30 @@ export function useDailyCompletion({
 			: 0;
 	const cluesUsed = derivedProgress.hintsUsed + friendClueCount;
 
-	const completionStats = useMemo(() => {
-		if (derivedProgress.guessedWordIds.length !== totalWords) return undefined;
-		return {
+	const shareStats = useMemo((): ShareProgressStats => {
+		const attemptCounts = {
 			guessCount: derivedProgress.guessCount,
 			hintsUsed: cluesUsed,
-			completedAt: derivedProgress.completedAt,
-			currentStreak: streakStats.currentStreak,
 		};
+		return isComplete
+			? {
+					kind: "complete",
+					...attemptCounts,
+					completedAt: derivedProgress.completedAt,
+					currentStreak: streakStats.currentStreak,
+				}
+			: {
+					kind: "in-progress",
+					...attemptCounts,
+					guessedCount: derivedProgress.guessedWordIds.length,
+				};
 	}, [
 		cluesUsed,
 		derivedProgress.completedAt,
 		derivedProgress.guessCount,
 		derivedProgress.guessedWordIds.length,
+		isComplete,
 		streakStats.currentStreak,
-		totalWords,
 	]);
 
 	const markCompleting = useCallback(() => {
@@ -147,7 +157,7 @@ export function useDailyCompletion({
 		setWinDialogOpen,
 		streakStats,
 		cluesUsed,
-		completionStats,
+		shareStats,
 		markCompleting,
 	};
 }

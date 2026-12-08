@@ -8,10 +8,11 @@ import {
 import { HELD_FOUND_WORD_MS } from "@/components/puzzle/puzzle-animation-timing";
 import {
 	canExtendPath,
-	getCellCol,
-	getCellRow,
+	getQuadratCellCenter,
 	isConnectionAvailable,
+	QUADRAT_TILE_PITCH as PITCH,
 	type QuadratBoardState,
+	QUADRAT_BOARD_SPAN as SPAN,
 } from "@/lib/quadrat-board";
 import {
 	QUADRAT_CELL_COUNT,
@@ -20,11 +21,6 @@ import {
 } from "@/lib/quadrat-types";
 import { cn } from "@/lib/utils";
 
-// Distances are in tile widths. The gap leaves room for the connections
-// between tiles.
-const GAP = 0.55;
-const PITCH = 1 + GAP;
-const SPAN = QUADRAT_SIZE + (QUADRAT_SIZE - 1) * GAP;
 // A moving finger enters a tile only near its center, so a diagonal stroke
 // that grazes the corner of a neighbour does not pick it up.
 const MOVE_HIT_RADIUS = 0.48;
@@ -32,13 +28,6 @@ const START_HIT_RADIUS = 0.7;
 const FLASH_STAGGER_MS = 34;
 const CELLS = Array.from({ length: QUADRAT_CELL_COUNT }, (_, cell) => cell);
 const NO_GUIDE: number[] = [];
-
-function getCellCenter(cell: number) {
-	return {
-		x: getCellCol(cell) * PITCH + 0.5,
-		y: getCellRow(cell) * PITCH + 0.5,
-	};
-}
 
 function toPercent(units: number): string {
 	return `${(units / SPAN) * 100}%`;
@@ -51,7 +40,7 @@ function findCellAt(x: number, y: number, radius: number): number | null {
 		return null;
 	}
 	const cell = row * QUADRAT_SIZE + col;
-	const center = getCellCenter(cell);
+	const center = getQuadratCellCenter(cell);
 	return Math.hypot(x - center.x, y - center.y) <= radius ? cell : null;
 }
 
@@ -68,8 +57,8 @@ function ConnectionLine({
 	style?: CSSProperties;
 	width: number;
 }) {
-	const start = getCellCenter(from);
-	const end = getCellCenter(to);
+	const start = getQuadratCellCenter(from);
+	const end = getQuadratCellCenter(to);
 	return (
 		<line
 			x1={start.x}
@@ -223,8 +212,8 @@ export function QuadratBoard({
 			>
 				<defs>
 					{clueStarts.map(([from, to]) => {
-						const start = getCellCenter(from);
-						const end = getCellCenter(to);
+						const start = getQuadratCellCenter(from);
+						const end = getQuadratCellCenter(to);
 						return (
 							// User-space coordinates: a bounding-box gradient on a
 							// straight line has zero height and paints nothing.
@@ -294,7 +283,7 @@ export function QuadratBoard({
 				const selected = path.includes(cell);
 				const flashIndex = flashPath?.indexOf(cell) ?? -1;
 				const flashing = flashIndex >= 0;
-				const { x, y } = getCellCenter(cell);
+				const { x, y } = getQuadratCellCenter(cell);
 				const style: CSSProperties = {
 					left: toPercent(x - 0.5),
 					top: toPercent(y - 0.5),

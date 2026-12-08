@@ -8,6 +8,7 @@ import {
 import { PuzzleFlyingLetters } from "@/components/puzzle/puzzle-flying-letters";
 import { PuzzleGrid } from "@/components/puzzle/puzzle-grid";
 import { PuzzleLoadingPage } from "@/components/puzzle/puzzle-loading";
+import { SharePreviewDialog } from "@/components/puzzle/share-preview-dialog";
 import { useDecodedProgress } from "@/components/puzzle/use-decoded-progress";
 import { useLetterLayout } from "@/components/puzzle/use-letter-layout";
 import { usePuzzleAnimations } from "@/components/puzzle/use-puzzle-animations";
@@ -26,7 +27,6 @@ import { CompletionWordList, useCompletionWords } from "./completion-word-list";
 import { DailyStatus } from "./daily-status";
 import type { DailyData, DailySessionUser } from "./daily-types";
 import { DailyWordList } from "./daily-word-list";
-import { SharePreviewDialog } from "./share-preview-dialog";
 import { useDailyActions } from "./use-daily-actions";
 import { useDailyClues } from "./use-daily-clues";
 import { useDailyCompletion } from "./use-daily-completion";
@@ -156,7 +156,7 @@ function DailyGame({
 		setWinDialogOpen,
 		streakStats,
 		cluesUsed,
-		completionStats,
+		shareStats,
 		markCompleting,
 	} = useDailyCompletion({ initialData, activeUser, derivedProgress });
 	const completionWords = useCompletionWords({
@@ -165,11 +165,15 @@ function DailyGame({
 		revealedAnswers,
 		enabled: displayComplete,
 	});
-	const { sharePreviewOpen, setSharePreviewOpen, handleShare } = useDailyShare({
+	const {
+		sharePreviewOpen,
+		setSharePreviewOpen,
+		handleShare,
+		renderShareCanvas,
+	} = useDailyShare({
 		puzzle,
 		revealedCells,
-		guessedCount: derivedProgress.guessedWordIds.length,
-		completionStats,
+		stats: shareStats,
 		isPresentable,
 	});
 	const {
@@ -383,11 +387,9 @@ function DailyGame({
 			<SharePreviewDialog
 				open={sharePreviewOpen}
 				onOpenChange={setSharePreviewOpen}
-				puzzle={puzzle}
-				revealedCells={revealedCells}
-				guessedCount={derivedProgress.guessedWordIds.length}
-				totalWords={totalWords}
-				completionStats={completionStats}
+				title="Compartir el teu progrés"
+				description="La imatge mostra quines caselles has revelat i les lletres del dia, però no les paraules. Així pots presumir del progrés sense fer espòilers a qui encara no ha jugat."
+				renderCanvas={renderShareCanvas}
 				onConfirm={() => {
 					setSharePreviewOpen(false);
 					void handleShare();

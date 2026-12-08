@@ -3,22 +3,23 @@ import { toast } from "sonner";
 import { getSkipSharePreview } from "@/lib/anon-identity";
 import type { DailyPuzzlePublic } from "@/lib/puzzle-types";
 import { setDailyHeaderSummary } from "./daily-header-store";
-import { type ShareCompletionStats, shareProgress } from "./share-progress";
+import {
+	renderProgressCanvas,
+	type ShareProgressStats,
+	shareProgress,
+} from "./share-progress";
 
 export function useDailyShare({
 	puzzle,
 	revealedCells,
-	guessedCount,
-	completionStats,
+	stats,
 	isPresentable,
 }: {
 	puzzle: DailyPuzzlePublic;
 	revealedCells: Set<string>;
-	guessedCount: number;
-	completionStats: ShareCompletionStats | undefined;
+	stats: ShareProgressStats;
 	isPresentable: boolean;
 }) {
-	const totalWords = puzzle.wordSlots.length;
 	const [sharePreviewOpen, setSharePreviewOpen] = useState(false);
 	// Lets the header's share button reach the latest handler without making the
 	// published summary churn on every render.
@@ -33,20 +34,19 @@ export function useDailyShare({
 
 	const handleShare = useCallback(async () => {
 		try {
-			const result = await shareProgress(
-				puzzle,
-				revealedCells,
-				guessedCount,
-				totalWords,
-				completionStats,
-			);
+			const result = await shareProgress({ puzzle, revealedCells, stats });
 			if (result === "copied") {
 				toast.success("Imatge copiada!");
 			}
 		} catch {
 			toast.error("No s'ha pogut compartir");
 		}
-	}, [completionStats, puzzle, revealedCells, guessedCount, totalWords]);
+	}, [puzzle, revealedCells, stats]);
+
+	const renderShareCanvas = useCallback(
+		() => renderProgressCanvas({ puzzle, revealedCells, stats }),
+		[puzzle, revealedCells, stats],
+	);
 
 	// Kept current every render: the header's share button reaches the handler
 	// through this ref, and openShare is published to the header only once.
@@ -60,5 +60,10 @@ export function useDailyShare({
 
 	useEffect(() => () => setDailyHeaderSummary(null), []);
 
-	return { sharePreviewOpen, setSharePreviewOpen, handleShare };
+	return {
+		sharePreviewOpen,
+		setSharePreviewOpen,
+		handleShare,
+		renderShareCanvas,
+	};
 }

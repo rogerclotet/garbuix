@@ -1,5 +1,5 @@
 import { Loader2Icon, Share2 } from "lucide-react";
-import { useEffect, useId, useState } from "react";
+import { type ReactElement, useEffect, useId, useState } from "react";
 import {
 	AlertDialog,
 	AlertDialogAction,
@@ -9,43 +9,43 @@ import {
 	AlertDialogFooter,
 	AlertDialogHeader,
 	AlertDialogTitle,
+	AlertDialogTrigger,
 } from "@/components/ui/alert-dialog";
 import { Switch } from "@/components/ui/switch";
 import { setSkipSharePreview } from "@/lib/anon-identity";
-import type { DailyPuzzlePublic } from "@/lib/puzzle-types";
-import {
-	renderProgressCanvas,
-	type ShareCompletionStats,
-} from "./share-progress";
+import { canvasToPng } from "@/lib/share-image";
 
 type SharePreviewDialogProps = {
 	open: boolean;
 	onOpenChange: (open: boolean) => void;
-	puzzle: DailyPuzzlePublic;
-	revealedCells: Set<string>;
-	guessedCount: number;
-	totalWords: number;
-	completionStats?: ShareCompletionStats;
+	title: string;
+	description: string;
+	renderCanvas: () => HTMLCanvasElement;
+	trigger?: ReactElement;
 	onConfirm: () => void;
 };
+
+type Preview =
+	| { kind: "loading" }
+	| { kind: "ready"; url: string }
+	| { kind: "error" };
 
 export function SharePreviewDialog({
 	open,
 	onOpenChange,
-	puzzle,
-	revealedCells,
-	guessedCount,
-	totalWords,
-	completionStats,
+	title,
+	description,
+	renderCanvas,
+	trigger,
 	onConfirm,
 }: SharePreviewDialogProps) {
-	const [previewUrl, setPreviewUrl] = useState<string | null>(null);
+	const [preview, setPreview] = useState<Preview>({ kind: "loading" });
 	const [dontShowAgain, setDontShowAgain] = useState(false);
 	const dontShowAgainId = useId();
 
 	useEffect(() => {
+		setPreview({ kind: "loading" });
 		if (!open) {
-			setPreviewUrl(null);
 			setDontShowAgain(false);
 			return;
 		}
@@ -53,50 +53,45 @@ export function SharePreviewDialog({
 		let cancelled = false;
 		let objectUrl: string | null = null;
 
-		try {
-			const canvas = renderProgressCanvas(
-				puzzle,
-				revealedCells,
-				guessedCount,
-				totalWords,
-				completionStats,
-			);
-			canvas.toBlob((blob) => {
-				if (cancelled || !blob) return;
+		void Promise.resolve()
+			.then(() => canvasToPng(renderCanvas()))
+			.then((blob) => {
+				if (cancelled) return;
 				objectUrl = URL.createObjectURL(blob);
-				setPreviewUrl(objectUrl);
-			}, "image/png");
-		} catch {
-			setPreviewUrl(null);
-		}
+				setPreview({ kind: "ready", url: objectUrl });
+			})
+			.catch(() => {
+				if (!cancelled) setPreview({ kind: "error" });
+			});
 
 		return () => {
 			cancelled = true;
 			if (objectUrl) URL.revokeObjectURL(objectUrl);
 		};
-	}, [open, puzzle, revealedCells, guessedCount, totalWords, completionStats]);
+	}, [open, renderCanvas]);
 
 	return (
 		<AlertDialog open={open} onOpenChange={onOpenChange}>
+			{trigger ? (
+				<AlertDialogTrigger asChild>{trigger}</AlertDialogTrigger>
+			) : null}
 			<AlertDialogContent className="data-[size=default]:max-w-sm data-[size=default]:sm:max-w-md">
 				<AlertDialogHeader>
-					<AlertDialogTitle className="text-base">
-						Compartir el teu progrés
-					</AlertDialogTitle>
-					<AlertDialogDescription>
-						La imatge mostra quines caselles has revelat i les lletres del dia,
-						però no les paraules. Així pots presumir del progrés sense fer
-						espòilers a qui encara no ha jugat.
-					</AlertDialogDescription>
+					<AlertDialogTitle className="text-base">{title}</AlertDialogTitle>
+					<AlertDialogDescription>{description}</AlertDialogDescription>
 				</AlertDialogHeader>
 
 				<div className="bg-muted/40 flex items-center justify-center overflow-hidden rounded-lg border border-border/60 p-3">
-					{previewUrl ? (
+					{preview.kind === "ready" ? (
 						<img
-							src={previewUrl}
+							src={preview.url}
 							alt="Vista prèvia de la imatge a compartir"
 							className="max-h-72 w-auto rounded-md"
 						/>
+					) : preview.kind === "error" ? (
+						<p role="status" className="text-sm text-muted-foreground">
+							No s'ha pogut generar la vista prèvia.
+						</p>
 					) : (
 						<div className="flex h-40 items-center justify-center text-muted-foreground">
 							<Loader2Icon className="size-5 animate-spin" />
@@ -121,11 +116,7 @@ export function SharePreviewDialog({
 
 				<AlertDialogFooter>
 					<AlertDialogCancel>Cancel·lar</AlertDialogCancel>
-					<AlertDialogAction
-						onClick={() => {
-							onConfirm();
-						}}
-					>
+					<AlertDialogAction onClick={onConfirm}>
 						<Share2 className="size-4" />
 						Compartir
 					</AlertDialogAction>

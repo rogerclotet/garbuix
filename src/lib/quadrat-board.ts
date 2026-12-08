@@ -11,12 +11,23 @@ export type QuadratBoardState = {
 	connectionUses: Map<string, number>;
 };
 
+// Measured in tile widths, including the space for the connecting lines.
+export const QUADRAT_TILE_PITCH = 1.55;
+export const QUADRAT_BOARD_SPAN = 1 + (QUADRAT_SIZE - 1) * QUADRAT_TILE_PITCH;
+
 export function getCellRow(cell: number): number {
 	return Math.floor(cell / QUADRAT_SIZE);
 }
 
 export function getCellCol(cell: number): number {
 	return cell % QUADRAT_SIZE;
+}
+
+export function getQuadratCellCenter(cell: number) {
+	return {
+		x: getCellCol(cell) * QUADRAT_TILE_PITCH + 0.5,
+		y: getCellRow(cell) * QUADRAT_TILE_PITCH + 0.5,
+	};
 }
 
 // Horizontal, vertical and diagonal neighbours.
