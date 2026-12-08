@@ -113,6 +113,8 @@ const INITIAL_DATA: DailyData = {
 	historyEntries: null,
 	puzzle: PUZZLE,
 	progress: null,
+	initialFrame: null,
+	initialClues: {},
 	rolloverAt: "2026-06-12T00:00:00.000Z",
 	sessionUser: null,
 };

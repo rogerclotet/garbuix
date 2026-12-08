@@ -22,6 +22,7 @@ export function useDailyClues({
 	derivedProgress,
 	userId,
 	pendingEventCount,
+	initialClues,
 	revealedCells,
 	cellLetters,
 	applyLocalEvent,
@@ -30,6 +31,7 @@ export function useDailyClues({
 	derivedProgress: PuzzleProgressState;
 	userId: string | null;
 	pendingEventCount: number;
+	initialClues?: Record<number, string>;
 	revealedCells: Set<string>;
 	cellLetters: Map<string, string>;
 	applyLocalEvent: (event: PuzzleClientEvent) => void;
@@ -68,6 +70,7 @@ export function useDailyClues({
 			...derivedProgress.guessedWordIds,
 		],
 		pendingEventCount,
+		initialClues,
 	});
 
 	// The clue-fetch effect reveals fallback letters off the latest progress

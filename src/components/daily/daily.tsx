@@ -100,6 +100,8 @@ function DailyGame({
 		pendingEventCount,
 		isReady,
 	} = progressState;
+	const matchesAccount =
+		activeUser !== null && activeUser.id === initialData.sessionUser?.id;
 
 	const {
 		snapshot: decoded,
@@ -109,6 +111,7 @@ function DailyGame({
 		puzzle,
 		progress: liveProgress,
 		userId: activeUser?.id ?? null,
+		initialFrame: matchesAccount ? initialData.initialFrame : null,
 		enabled:
 			isReady &&
 			(!sessionPending ||
@@ -123,6 +126,7 @@ function DailyGame({
 	const revealedAnswers = decoded?.answers ?? {};
 	const hintLetters = decoded?.hints ?? {};
 	const isPresentable = decoded !== null;
+	const canPlay = isPresentable && isReady;
 
 	const revealedCells = useMemo(
 		() => buildRevealedCells(puzzle, derivedProgress),
@@ -170,6 +174,7 @@ function DailyGame({
 		guessHashes: derivedProgress.guessHashes,
 		revealedAnswers,
 		enabled: displayComplete,
+		initialWords: decoded?.completionWords,
 	});
 	const {
 		sharePreviewOpen,
@@ -215,6 +220,7 @@ function DailyGame({
 		derivedProgress,
 		userId: activeUser?.id ?? null,
 		pendingEventCount,
+		initialClues: matchesAccount ? initialData.initialClues : undefined,
 		revealedCells,
 		cellLetters,
 		applyLocalEvent,
@@ -241,10 +247,7 @@ function DailyGame({
 	});
 	usePuzzleKeyboard({
 		enabled:
-			isPresentable &&
-			!isComplete &&
-			!tutorialOpen &&
-			!wordRulesAnnouncementOpen,
+			canPlay && !isComplete && !tutorialOpen && !wordRulesAnnouncementOpen,
 		letters: derivedProgress.shuffledLetters,
 		guess: currentGuess,
 		minimumGuessLength: 4,
@@ -359,14 +362,14 @@ function DailyGame({
 					<div className="mt-6 flex min-h-0 flex-col gap-6 lg:col-start-2 lg:row-start-2 lg:mt-0 lg:h-full lg:min-h-0">
 						{!displayComplete ? (
 							<fieldset
-								disabled={!isPresentable}
+								disabled={!canPlay}
 								aria-label="Forma una paraula"
 								className="min-w-0 shrink-0"
 							>
 								<PuzzleControls
 									aiClueMode
 									layout={effectiveLetterLayout}
-									canUseHint={isPresentable && canUseSelfHint}
+									canUseHint={canPlay && canUseSelfHint}
 									currentGuess={currentGuess}
 									hintsUsed={decoded?.progress.hintsUsed ?? null}
 									isComplete={displayComplete}
@@ -409,7 +412,7 @@ function DailyGame({
 								pangramWordIds={pangramWordIds}
 								foundClueTextsByWordId={clueTextsByWordId}
 								onWordTap={handleLocateWord}
-								canRequestHelp={isPresentable && canRequestHelp}
+								canRequestHelp={canPlay && canRequestHelp}
 								requestedHelpWordIds={requestedHelpWordIds}
 								peerCluesByWordId={receivedClues}
 								onRequestHelp={(wordId) => {

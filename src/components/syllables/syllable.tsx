@@ -61,6 +61,7 @@ function SyllableGame({
 		progress,
 		userId,
 		enabled: ready,
+		initialFrame: data.initialFrame,
 	});
 	const [guess, setGuess] = useState<string[]>([]);
 	const {
@@ -76,6 +77,7 @@ function SyllableGame({
 	const submitting = useRef(false);
 	const snapshot = decoded.snapshot;
 	const isPresentable = snapshot !== null;
+	const canPlay = ready && isPresentable;
 	const visibleProgress = snapshot?.progress;
 	const complete = snapshot !== null && snapshot.progress.completedAt !== null;
 	// Keep the board still and the feedback visible until the last answer has been decoded.
@@ -88,14 +90,14 @@ function SyllableGame({
 	);
 	const revealedCells = buildRevealedCells(puzzle, progress);
 	const canUseHint =
-		isPresentable &&
+		canPlay &&
 		!complete &&
 		puzzle.hintCapsules.some(({ cellKey }) => !revealedCells.has(cellKey));
 
 	useRevealedWords({
 		puzzle,
 		snapshot,
-		enabled: !expired && !complete,
+		enabled: canPlay && !expired && !complete,
 		onFound: (guesses) => {
 			for (const guess of guesses) dispatch(guess);
 			if (
@@ -123,7 +125,7 @@ function SyllableGame({
 	}, [clearSubmitFeedback]);
 	const submit = useCallback(async () => {
 		if (
-			!isPresentable ||
+			!canPlay ||
 			expired ||
 			progress.completedAt ||
 			guess.length === 0 ||
@@ -159,15 +161,7 @@ function SyllableGame({
 			submitting.current = false;
 			setBusy(false);
 		}
-	}, [
-		dispatch,
-		expired,
-		guess,
-		isPresentable,
-		progress,
-		puzzle,
-		showSubmitFeedback,
-	]);
+	}, [dispatch, expired, guess, canPlay, progress, puzzle, showSubmitFeedback]);
 
 	const hint = () => {
 		if (!canUseHint || expired || busy) return;
@@ -177,7 +171,7 @@ function SyllableGame({
 	};
 
 	const shuffle = () => {
-		if (!isPresentable || complete || expired || busy) return;
+		if (!canPlay || complete || expired || busy) return;
 		dispatch(
 			createPuzzleEvent("letters_shuffled", {
 				shuffledLetters: shuffleArray(progress.shuffledLetters),
@@ -268,7 +262,7 @@ function SyllableGame({
 					{!displayComplete ? (
 						<div className="-mx-4 w-[calc(100%+2rem)] shrink-0 touch-none space-y-1 rounded-t-2xl border-t border-border/60 bg-background px-4 pt-2 lg:mx-0 lg:w-full lg:max-w-sm lg:touch-auto lg:space-y-3 lg:rounded-none lg:border-0 lg:bg-transparent lg:p-0">
 							<fieldset
-								disabled={!isPresentable || busy || expired || complete}
+								disabled={!canPlay || busy || expired || complete}
 								aria-label="Forma una paraula"
 							>
 								<PuzzleControls
@@ -309,6 +303,7 @@ function SyllableGame({
 						puzzle={puzzle}
 						guessHashes={snapshot.progress.guessHashes}
 						revealedAnswers={snapshot.answers}
+						initialWords={snapshot.completionWords}
 						displayWords={puzzle.displayWords}
 					/>
 				) : null}

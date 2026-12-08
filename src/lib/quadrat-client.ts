@@ -62,3 +62,20 @@ export async function openQuadratClueStart(
 	}
 	return [first as number, second as number];
 }
+
+export async function decodeQuadratReveals(
+	puzzle: QuadratPuzzlePublic,
+	progress: PuzzleProgressState,
+) {
+	const [found, starts] = await Promise.all([
+		decodeQuadratFoundWords(puzzle, progress),
+		Promise.all(
+			puzzle.wordSlots
+				.filter((slot) => progress.clueWordIds.includes(slot.id))
+				.map(
+					async (slot) => [slot.id, await openQuadratClueStart(slot)] as const,
+				),
+		),
+	]);
+	return { ...found, clueStarts: Object.fromEntries(starts) };
+}

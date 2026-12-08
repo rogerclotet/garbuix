@@ -58,6 +58,7 @@ it("server-renders the crossword and disabled syllable keys", async () => {
 			initialData={{
 				puzzle,
 				progress: null,
+				initialFrame: null,
 				userId: null,
 				rolloverAt: new Date(Date.now() + 60_000).toISOString(),
 			}}
@@ -81,6 +82,7 @@ it("plays with syllable buttons, deletes a whole syllable, saves extras, and loc
 	const data = {
 		puzzle,
 		progress: null,
+		initialFrame: null,
 		userId: null,
 		rolloverAt: new Date(Date.now() + 60_000).toISOString(),
 	};
@@ -179,6 +181,7 @@ it("finds a word spelled entirely by the words crossing it", async () => {
 	const data = {
 		puzzle,
 		progress: null,
+		initialFrame: null,
 		userId: null,
 		rolloverAt: new Date(Date.now() + 60_000).toISOString(),
 	};

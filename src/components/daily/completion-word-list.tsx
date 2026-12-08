@@ -6,8 +6,12 @@ import { cn } from "@/lib/utils";
 
 export function useCompletionWords({
 	enabled,
+	initialWords,
 	...props
-}: Parameters<typeof resolveFoundWords>[0] & { enabled: boolean }) {
+}: Parameters<typeof resolveFoundWords>[0] & {
+	enabled: boolean;
+	initialWords?: Awaited<ReturnType<typeof resolveFoundWords>>;
+}) {
 	return useQuery({
 		queryKey: [
 			"completion-words",
@@ -18,6 +22,7 @@ export function useCompletionWords({
 		],
 		queryFn: () => resolveFoundWords(props),
 		enabled,
+		initialData: initialWords,
 		staleTime: Infinity,
 		// These words are recovered locally and remain available offline.
 		networkMode: "always",

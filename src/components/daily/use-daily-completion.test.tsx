@@ -60,6 +60,8 @@ const initialData = {
 	historyEntries: null,
 	sessionUser: null,
 	progress: null,
+	initialFrame: null,
+	initialClues: {},
 	rolloverAt: "2026-04-12T00:00:00Z",
 };
 

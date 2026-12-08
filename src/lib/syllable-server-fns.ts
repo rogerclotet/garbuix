@@ -1,6 +1,9 @@
 import { createServerFn } from "@tanstack/react-start";
+import { setResponseHeader } from "@tanstack/react-start/server";
+import { getInitialPuzzleFrame } from "@/lib/initial-puzzle-frame.server";
 import { getNextRolloverAt, getYesterdayDateKey } from "@/lib/puzzle-dates";
 import { progressStateSchema } from "@/lib/puzzle-event-schemas";
+import { decodeCrosswordReveals } from "@/lib/puzzle-frame";
 import { getAuthSession } from "@/lib/puzzle-service.server";
 import { toPuzzlePreview } from "@/lib/puzzle-snapshot";
 import {
@@ -12,16 +15,26 @@ import {
 
 export const getSyllablePageData = createServerFn({ method: "GET" }).handler(
 	async () => {
+		setResponseHeader("Cache-Control", "private, no-store");
 		const [row, session] = await Promise.all([
 			ensureSyllablePuzzle(),
 			getAuthSession(),
 		]);
+		const puzzle = row.publicSnapshotJson;
+		const userId = session?.user.id ?? null;
+		const progress = session
+			? await getSyllableProgress(session.user.id, row.id)
+			: null;
 		return {
-			puzzle: row.publicSnapshotJson,
-			progress: session
-				? await getSyllableProgress(session.user.id, row.id)
-				: null,
-			userId: session?.user.id ?? null,
+			puzzle,
+			progress,
+			userId,
+			initialFrame: await getInitialPuzzleFrame({
+				puzzle,
+				progress,
+				userId,
+				decode: decodeCrosswordReveals,
+			}),
 			rolloverAt: getNextRolloverAt().toISOString(),
 		};
 	},
