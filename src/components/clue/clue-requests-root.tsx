@@ -35,6 +35,9 @@ export function ClueRequestsRoot({ children }: PropsWithChildren) {
 			key={`${dateKey}:${sessionUser?.id ?? "guest"}`}
 			dateKey={dateKey}
 			localUserId={localUserId}
+			initialHelpGiven={
+				dateKey === rootData.dateKey ? rootData.initialHelpGiven : undefined
+			}
 			anonCredentials={sessionUser?.id ? null : anonCredentials}
 			enabled={dateKey != null && !mini}
 		>

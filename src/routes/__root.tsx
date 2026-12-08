@@ -21,9 +21,8 @@ import { ThemeMeta } from "@/components/theme-meta";
 import { Toaster } from "@/components/ui/sonner";
 import { TooltipProvider } from "@/components/ui/tooltip";
 import { getSignInMethods } from "@/lib/auth-server-fns";
+import { getClueRequestsRootData } from "@/lib/clue-request-server-fns";
 import { materialThemeCss } from "@/lib/material-theme";
-import { getTodayDateKey } from "@/lib/puzzle-dates";
-import { getSessionUser } from "@/lib/puzzle-server-fns";
 import type { SignInMethod } from "@/lib/sign-in-methods";
 import { useRenderedGame } from "@/lib/use-rendered-route";
 import appCss from "@/styles.css?url";
@@ -55,11 +54,11 @@ async function loadSignInMethods(): Promise<SignInMethod[]> {
 
 export const Route = createRootRouteWithContext<MyRouterContext>()({
 	loader: async () => {
-		const [sessionUser, signInMethods] = await Promise.all([
-			getSessionUser(),
+		const [clueRequestsData, signInMethods] = await Promise.all([
+			getClueRequestsRootData(),
 			loadSignInMethods(),
 		]);
-		return { sessionUser, signInMethods, dateKey: getTodayDateKey() };
+		return { ...clueRequestsData, signInMethods };
 	},
 
 	head: () => ({

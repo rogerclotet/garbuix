@@ -87,6 +87,7 @@ export type AnonClueCredentials = {
 export type ClueRequestsProviderProps = PropsWithChildren<{
 	dateKey: string | null;
 	localUserId: string | null;
+	initialHelpGiven?: ClueHelpGiven[];
 	anonCredentials?: AnonClueCredentials | null;
 	enabled?: boolean;
 }>;
@@ -94,6 +95,7 @@ export type ClueRequestsProviderProps = PropsWithChildren<{
 export function ClueRequestsProvider({
 	dateKey,
 	localUserId,
+	initialHelpGiven = [],
 	anonCredentials = null,
 	enabled = true,
 	children,
@@ -107,9 +109,9 @@ export function ClueRequestsProvider({
 	const [requestedHelpWordIds, setRequestedHelpWordIds] = useState<number[]>(
 		[],
 	);
-	// Asker+word pairs this user has already helped, seeded from the snapshot so
-	// a reload keeps requests hidden and confirmations visible.
-	const [helpGivenRecords, setHelpGivenRecords] = useState<ClueHelpGiven[]>([]);
+	// Render saved confirmations with the page; stream snapshots and polls merge
+	// in help given since the loader ran.
+	const [helpGivenRecords, setHelpGivenRecords] = useState(initialHelpGiven);
 	// Words this user has solved, published by the puzzle page. Used to hide
 	// requests for words still unsolved on their own board.
 	const [solvedWordIds, setSolvedWordIds] = useState<number[]>([]);
