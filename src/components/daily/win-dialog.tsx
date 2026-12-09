@@ -1,5 +1,5 @@
 import { LogIn } from "lucide-react";
-import type { RefObject } from "react";
+import { type RefObject, useEffect } from "react";
 import { TriesHistogram } from "@/components/leaderboard/tries-histogram";
 import {
 	AlertDialog,
@@ -55,7 +55,11 @@ export function WinDialog({
 }: WinDialogProps) {
 	// Read here rather than in Daily: the leaderboard stream ticks on every
 	// player's progress, and the board above shouldn't re-render for it.
-	const { dateKey, entries, localParticipantId } = useLeaderboard();
+	const { dateKey, entries, localParticipantId, refresh } = useLeaderboard();
+	useEffect(() => {
+		if (open && dateKey) refresh();
+	}, [open, dateKey, refresh]);
+
 	const { viewer } = useLeaderboardViewer(open ? dateKey : null);
 	const completion = completedAt ? new Date(completedAt) : null;
 	const formattedTime = completion ? formatMadridTime(completion) : null;
@@ -108,6 +112,7 @@ export function WinDialog({
 					entries={entries}
 					highlightTries={viewer && !viewer.self ? guessCount : null}
 					selfParticipantId={localParticipantId}
+					animateUpdates
 				/>
 
 				{userId === null ? (

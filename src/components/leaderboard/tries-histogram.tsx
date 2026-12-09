@@ -1,4 +1,4 @@
-import type { ReactNode } from "react";
+import { type ReactNode, useEffect, useRef, useState } from "react";
 import type { LeaderboardEntry } from "@/lib/leaderboard-types";
 import {
 	buildTriesHistogram,
@@ -16,11 +16,70 @@ type TriesHistogramProps = {
 	// counted once: from the highlight until the stream echoes their finish
 	// back, from their entry after that.
 	selfParticipantId?: string | null;
+	animateUpdates?: boolean;
 	className?: string;
 };
 
 function finishersLabel(count: number): string {
 	return count === 1 ? "1 ha acabat" : `${count} han acabat`;
+}
+
+type HistogramCounts = { players: number; finishers: number };
+const COUNT_TRANSITION_MS = 280;
+
+function countsLabel({ players, finishers }: HistogramCounts): string {
+	const playersLabel = players === 1 ? "1 jugador" : `${players} jugadors`;
+	return `${playersLabel} · ${finishersLabel(finishers)}`;
+}
+
+function AnimatedCounts({ players, finishers }: HistogramCounts) {
+	const [displayed, setDisplayed] = useState({ players, finishers });
+	const current = useRef(displayed);
+
+	useEffect(() => {
+		const previous = current.current;
+		if (previous.players === players && previous.finishers === finishers)
+			return;
+
+		function show(counts: HistogramCounts) {
+			current.current = counts;
+			setDisplayed(counts);
+		}
+
+		if (window.matchMedia("(prefers-reduced-motion: reduce)").matches) {
+			show({ players, finishers });
+			return;
+		}
+
+		const startedAt = performance.now();
+		let frame = requestAnimationFrame(tick);
+
+		function tick(now: number) {
+			const progress = Math.max(
+				0,
+				Math.min((now - startedAt) / COUNT_TRANSITION_MS, 1),
+			);
+			const easedProgress = 1 - (1 - progress) ** 3;
+			show({
+				players: Math.round(
+					previous.players + (players - previous.players) * easedProgress,
+				),
+				finishers: Math.round(
+					previous.finishers + (finishers - previous.finishers) * easedProgress,
+				),
+			});
+			if (progress < 1) frame = requestAnimationFrame(tick);
+		}
+
+		return () => cancelAnimationFrame(frame);
+	}, [players, finishers]);
+
+	return (
+		<>
+			<span className="sr-only">{countsLabel({ players, finishers })}</span>
+			<span aria-hidden="true">{countsLabel(displayed)}</span>
+		</>
+	);
 }
 
 function playingLabel(count: number): string {
@@ -62,6 +121,7 @@ export function TriesHistogram({
 	entries,
 	highlightTries,
 	selfParticipantId,
+	animateUpdates = false,
 	className,
 }: TriesHistogramProps) {
 	const { buckets, totalFinishers, totalInProgress, maxCount, highlightIndex } =
@@ -75,8 +135,7 @@ export function TriesHistogram({
 	}
 
 	const summary = buckets.filter(hasPlayers).map(describeBucket).join("; ");
-	const players = totalPlayers === 1 ? "1 jugador" : `${totalPlayers} jugadors`;
-	const counts = `${players} · ${finishersLabel(totalFinishers)}`;
+	const counts = { players: totalPlayers, finishers: totalFinishers };
 	const showYou = highlightIndex != null && highlightTries != null;
 
 	return (
@@ -87,7 +146,13 @@ export function TriesHistogram({
 				<span className="font-semibold uppercase tracking-wider text-muted-foreground">
 					Intents
 				</span>
-				<span className="tabular-nums text-muted-foreground">{counts}</span>
+				<span className="tabular-nums text-muted-foreground">
+					{animateUpdates ? (
+						<AnimatedCounts {...counts} />
+					) : (
+						countsLabel(counts)
+					)}
+				</span>
 			</figcaption>
 
 			<div role="img" aria-label={`Intents per jugador: ${summary}`}>
