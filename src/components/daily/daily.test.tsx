@@ -20,12 +20,14 @@ import {
 } from "@testing-library/react";
 import { renderToString } from "react-dom/server";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
+import type { LeaderboardEntry } from "@/lib/leaderboard-types";
 import { decodeRevealedAnswers } from "@/lib/puzzle-client";
 import {
 	getSortedAnonymousHistoryEntries,
 	hasSeenWordRulesAnnouncement,
 } from "@/lib/puzzle-local";
 import type { HistorySummaryEntry, SessionUser } from "@/lib/puzzle-types";
+import { LeaderboardProvider } from "@/lib/use-leaderboard";
 import { Daily } from "./daily";
 import { useHowToPlayOpen } from "./how-to-play-store";
 
@@ -290,12 +292,12 @@ function playedEntry(dateKey: string): HistorySummaryEntry {
 	};
 }
 
-function renderDaily() {
+function renderDaily(view = dailyView()) {
 	const router = createRouter({
 		routeTree: createRootRoute(),
 		history: createMemoryHistory({ initialEntries: ["/"] }),
 	});
-	return render(dailyView(), {
+	return render(view, {
 		wrapper: ({ children }) => (
 			<RouterContextProvider router={router}>{children}</RouterContextProvider>
 		),
@@ -371,6 +373,7 @@ describe("Daily submit feedback", () => {
 
 	afterEach(() => {
 		cleanup();
+		vi.unstubAllGlobals();
 		queryClient.clear();
 		vi.mocked(decodeRevealedAnswers).mockResolvedValue({});
 	});
@@ -418,6 +421,92 @@ describe("Daily submit feedback", () => {
 		});
 		fireEvent.click(within(dialog).getByRole("button", { name: "Tancar" }));
 		await waitFor(() => expect(document.activeElement).toBe(stats));
+	});
+
+	it("refreshes the player count and attempts chart each time stats open", async () => {
+		const streams: EventTarget[] = [];
+		vi.stubGlobal(
+			"EventSource",
+			class extends EventTarget {
+				constructor(url: string) {
+					super();
+					expect(url).toBe("/api/leaderboard/2026-04-11/stream?refresh=1");
+					streams.push(this);
+				}
+
+				close() {}
+			},
+		);
+		vi.stubGlobal(
+			"fetch",
+			vi.fn(async () => Response.json({ self: null, moderator: null })),
+		);
+		progressState.guessedWordIds = [0];
+		const dateKey = dailyDataState.dateKey;
+		const finisher: LeaderboardEntry = {
+			participantId: "anon:finished",
+			kind: "anon",
+			name: "Player 1",
+			image: null,
+			wordsFound: 15,
+			totalWords: 15,
+			clueCount: 0,
+			tryCount: 18,
+			completedAt: `${dateKey}T12:00:00Z`,
+			updatedAt: `${dateKey}T12:00:00Z`,
+		};
+		progressState.guessCount = finisher.tryCount;
+		const stillPlaying: LeaderboardEntry = {
+			...finisher,
+			participantId: "anon:playing",
+			name: "Player 2",
+			wordsFound: 12,
+			tryCount: 28,
+			completedAt: null,
+		};
+		function sendSnapshot(entries: LeaderboardEntry[]) {
+			const stream = streams.at(-1);
+			if (!stream) throw new Error("Missing leaderboard stream");
+			act(() => {
+				stream.dispatchEvent(
+					new MessageEvent("snapshot", {
+						data: JSON.stringify({ dateKey, entries }),
+					}),
+				);
+			});
+		}
+
+		renderDaily(
+			<LeaderboardProvider
+				dateKey={dateKey}
+				localParticipantId={finisher.participantId}
+			>
+				{dailyView()}
+			</LeaderboardProvider>,
+		);
+		sendSnapshot([finisher]);
+		const stats = await screen.findByRole("button", {
+			name: "Veure estadístiques",
+		});
+		fireEvent.click(stats);
+		const dialog = within(
+			await screen.findByRole("alertdialog", { name: "Estadístiques" }),
+		);
+		expect(streams).toHaveLength(2);
+		expect(dialog.getByRole("status").textContent).toBe(
+			"Carregant les estadístiques…",
+		);
+		expect(dialog.queryByText("1 jugador · 1 ha acabat")).toBeNull();
+		sendSnapshot([finisher, stillPlaying]);
+		expect(await dialog.findByText("2 jugadors · 1 ha acabat")).toBeTruthy();
+		expect(
+			dialog.getByRole("img", { name: /25-34 intents: 1 encara juga/ }),
+		).toBeTruthy();
+
+		fireEvent.click(dialog.getByRole("button", { name: "Tancar" }));
+		fireEvent.click(stats);
+		expect(streams).toHaveLength(3);
+		expect(screen.queryByText("2 jugadors · 1 ha acabat")).toBeNull();
 	});
 
 	it("keeps loaded clues through unrelated progress syncs", async () => {

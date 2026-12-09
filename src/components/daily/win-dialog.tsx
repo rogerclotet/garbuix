@@ -12,6 +12,7 @@ import {
 } from "@/components/ui/alert-dialog";
 import { Button } from "@/components/ui/button";
 import { formatMadridTime } from "@/lib/puzzle-dates";
+import { useIsomorphicLayoutEffect } from "@/lib/use-isomorphic-layout-effect";
 import { useLeaderboard } from "@/lib/use-leaderboard";
 import { useLeaderboardViewer } from "@/lib/use-leaderboard-viewer";
 
@@ -55,8 +56,17 @@ export function WinDialog({
 }: WinDialogProps) {
 	// Read here rather than in Daily: the leaderboard stream ticks on every
 	// player's progress, and the board above shouldn't re-render for it.
-	const { dateKey, entries, localParticipantId } = useLeaderboard();
-	const { viewer } = useLeaderboardViewer(open ? dateKey : null);
+	const { dateKey, entries, localParticipantId, refresh, status } =
+		useLeaderboard();
+	// Start the refresh before painting so the dialog opens in the loading state.
+	useIsomorphicLayoutEffect(() => {
+		if (open && dateKey) refresh();
+	}, [open, dateKey, refresh]);
+
+	const showLeaderboard = status === "open";
+	const { viewer } = useLeaderboardViewer(
+		open && showLeaderboard ? dateKey : null,
+	);
 	const completion = completedAt ? new Date(completedAt) : null;
 	const formattedTime = completion ? formatMadridTime(completion) : null;
 	const localIndex = entries.findIndex(
@@ -96,7 +106,7 @@ export function WinDialog({
 					{formattedTime ? (
 						<Stat value={formattedTime} label="Acabat a les" />
 					) : null}
-					{rankPercentage !== null ? (
+					{showLeaderboard && rankPercentage !== null ? (
 						<Stat
 							value={`Top ${percentageFormat.format(rankPercentage)}`}
 							label="Classificació del dia"
@@ -104,11 +114,22 @@ export function WinDialog({
 					) : null}
 				</div>
 
-				<TriesHistogram
-					entries={entries}
-					highlightTries={viewer && !viewer.self ? guessCount : null}
-					selfParticipantId={localParticipantId}
-				/>
+				{showLeaderboard ? (
+					<TriesHistogram
+						entries={entries}
+						highlightTries={viewer && !viewer.self ? guessCount : null}
+						selfParticipantId={localParticipantId}
+					/>
+				) : dateKey ? (
+					<p
+						role="status"
+						className="text-center text-sm text-muted-foreground"
+					>
+						{status === "error"
+							? "No s’han pogut carregar les estadístiques."
+							: "Carregant les estadístiques…"}
+					</p>
+				) : null}
 
 				{userId === null ? (
 					<div className="rounded-lg border border-primary/20 bg-primary/5 p-3">

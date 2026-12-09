@@ -65,8 +65,7 @@ export function LeaderboardProvider({
 	const [status, setStatus] = useState<LeaderboardStatus>("idle");
 	const [revision, setRevision] = useState(0);
 	// Bumping this token tears down and reopens the EventSource, which re-pulls a
-	// fresh snapshot from the server. Used to force a refresh when the user opens
-	// the leaderboard, in case the long-lived stream has gone stale.
+	// fresh snapshot from the server when a leaderboard view opens.
 	const [refreshToken, setRefreshToken] = useState(0);
 	const listenersRef = useRef<Set<(event: LeaderboardStreamMessage) => void>>(
 		new Set(),
@@ -142,6 +141,7 @@ export function LeaderboardProvider({
 	);
 
 	const refresh = useCallback(() => {
+		setStatus("connecting");
 		setRevision((current) => current + 1);
 		setRefreshToken((token) => token + 1);
 	}, []);
