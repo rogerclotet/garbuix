@@ -373,6 +373,7 @@ describe("Daily submit feedback", () => {
 
 	afterEach(() => {
 		cleanup();
+		vi.useRealTimers();
 		vi.unstubAllGlobals();
 		queryClient.clear();
 		vi.mocked(decodeRevealedAnswers).mockResolvedValue({});
@@ -423,7 +424,7 @@ describe("Daily submit feedback", () => {
 		await waitFor(() => expect(document.activeElement).toBe(stats));
 	});
 
-	it("refreshes the player count and attempts chart each time stats open", async () => {
+	it("keeps the previous chart visible and animates new counts when stats refresh", async () => {
 		const streams: EventTarget[] = [];
 		vi.stubGlobal(
 			"EventSource",
@@ -456,14 +457,17 @@ describe("Daily submit feedback", () => {
 			updatedAt: `${dateKey}T12:00:00Z`,
 		};
 		progressState.guessCount = finisher.tryCount;
-		const stillPlaying: LeaderboardEntry = {
-			...finisher,
-			participantId: "anon:playing",
-			name: "Player 2",
-			wordsFound: 12,
-			tryCount: 28,
-			completedAt: null,
-		};
+		const stillPlaying: LeaderboardEntry[] = Array.from(
+			{ length: 5 },
+			(_, index) => ({
+				...finisher,
+				participantId: `anon:playing-${index}`,
+				name: `Player ${index + 2}`,
+				wordsFound: 12,
+				tryCount: 28,
+				completedAt: null,
+			}),
+		);
 		function sendSnapshot(entries: LeaderboardEntry[]) {
 			const stream = streams.at(-1);
 			if (!stream) throw new Error("Missing leaderboard stream");
@@ -492,21 +496,49 @@ describe("Daily submit feedback", () => {
 		const dialog = within(
 			await screen.findByRole("alertdialog", { name: "Estadístiques" }),
 		);
+		const visibleCount = { selector: '[aria-hidden="true"]' };
 		expect(streams).toHaveLength(2);
-		expect(dialog.getByRole("status").textContent).toBe(
-			"Carregant les estadístiques…",
-		);
-		expect(dialog.queryByText("1 jugador · 1 ha acabat")).toBeNull();
-		sendSnapshot([finisher, stillPlaying]);
-		expect(await dialog.findByText("2 jugadors · 1 ha acabat")).toBeTruthy();
+		expect(dialog.queryByText("Carregant les estadístiques…")).toBeNull();
 		expect(
-			dialog.getByRole("img", { name: /25-34 intents: 1 encara juga/ }),
+			dialog.getByText("1 jugador · 1 ha acabat", visibleCount),
 		).toBeTruthy();
+
+		vi.useFakeTimers({
+			toFake: ["requestAnimationFrame", "cancelAnimationFrame", "performance"],
+		});
+		sendSnapshot([finisher, ...stillPlaying]);
+		expect(
+			dialog.getByText("1 jugador · 1 ha acabat", visibleCount),
+		).toBeTruthy();
+		expect(
+			dialog.getByRole("img", { name: /25-34 intents: 5 encara juguen/ }),
+		).toBeTruthy();
+		act(() => {
+			vi.advanceTimersByTime(64);
+		});
+		expect(
+			dialog.getByText(/[2-5] jugadors · 1 ha acabat/, visibleCount),
+		).toBeTruthy();
+		act(() => {
+			vi.advanceTimersByTime(300);
+		});
+		expect(
+			dialog.getByText("6 jugadors · 1 ha acabat", visibleCount),
+		).toBeTruthy();
+		vi.useRealTimers();
 
 		fireEvent.click(dialog.getByRole("button", { name: "Tancar" }));
 		fireEvent.click(stats);
 		expect(streams).toHaveLength(3);
-		expect(screen.queryByText("2 jugadors · 1 ha acabat")).toBeNull();
+		expect(
+			screen.getByText("6 jugadors · 1 ha acabat", visibleCount),
+		).toBeTruthy();
+
+		installMatchMediaMock(true);
+		sendSnapshot([finisher]);
+		expect(
+			screen.getByText("1 jugador · 1 ha acabat", visibleCount),
+		).toBeTruthy();
 	});
 
 	it("keeps loaded clues through unrelated progress syncs", async () => {

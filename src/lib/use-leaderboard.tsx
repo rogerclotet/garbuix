@@ -141,7 +141,6 @@ export function LeaderboardProvider({
 	);
 
 	const refresh = useCallback(() => {
-		setStatus("connecting");
 		setRevision((current) => current + 1);
 		setRefreshToken((token) => token + 1);
 	}, []);
