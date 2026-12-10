@@ -158,24 +158,17 @@ export function isVibrationEnabled(): boolean {
 	return !deviceWantsReducedMotion();
 }
 
-export type LetterLayout = "circle" | "grid" | "line";
+export type LetterLayout = "grid" | "circle";
 
-const VALID_LETTER_LAYOUTS: readonly LetterLayout[] = [
-	"circle",
-	"grid",
-	"line",
-];
-
-// The board starts on the grid; a player can pick the circle or the line in
-// /preferencies.
+// Players start on the grid and can switch to the circle in /preferencies.
 export const DEFAULT_LETTER_LAYOUT: LetterLayout = "grid";
 
 export function getLetterLayout(): LetterLayout {
 	if (typeof window === "undefined") return DEFAULT_LETTER_LAYOUT;
 	try {
 		const stored = window.localStorage.getItem(LETTER_LAYOUT_KEY);
-		if (stored && (VALID_LETTER_LAYOUTS as string[]).includes(stored)) {
-			return stored as LetterLayout;
+		if (stored === "grid" || stored === "circle") {
+			return stored;
 		}
 	} catch {
 		// Storage may be unavailable (private mode); fall back to the default.

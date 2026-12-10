@@ -1,11 +1,12 @@
 // @vitest-environment jsdom
-import { cleanup, fireEvent, renderHook } from "@testing-library/react";
+import { cleanup, fireEvent, render, renderHook } from "@testing-library/react";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { usePuzzleKeyboard } from "./use-puzzle-keyboard";
 
 afterEach(() => {
 	cleanup();
 	document.body.replaceChildren();
+	vi.unstubAllGlobals();
 });
 
 function setup(
@@ -46,6 +47,38 @@ function press(
 }
 
 describe("shared puzzle keyboard", () => {
+	it.each([
+		{ device: "touch", coarsePointer: true },
+		{ device: "mouse", coarsePointer: false },
+	])(
+		"sets initial guess focus appropriately for $device",
+		({ coarsePointer }) => {
+			vi.stubGlobal("matchMedia", (query: string) => ({
+				matches: coarsePointer && query === "(pointer: coarse)",
+			}));
+			const noop = () => {};
+
+			function GuessField() {
+				const input = usePuzzleKeyboard({
+					enabled: true,
+					letters: ["a"],
+					guess: "",
+					minimumGuessLength: 4,
+					onGuessChange: noop,
+					onLetter: noop,
+					onBackspace: noop,
+					onSubmit: noop,
+				});
+				return <input {...input} />;
+			}
+
+			const { getByRole } = render(<GuessField />);
+			expect(document.activeElement).toBe(
+				coarsePointer ? document.body : getByRole("textbox"),
+			);
+		},
+	);
+
 	it("maps accents, backspace and submission through the same listener", () => {
 		const { options } = setup();
 		expect(press("à").defaultPrevented).toBe(true);

@@ -1,4 +1,4 @@
-import { Check, Circle, Info, LocateFixed, Sparkles } from "lucide-react";
+import { Check, Circle, Info, Lightbulb, LocateFixed } from "lucide-react";
 import { getOptimotDefinitionUrl } from "@/lib/puzzle-helpers";
 import type { QuadratWordSlot } from "@/lib/quadrat-types";
 import { cn } from "@/lib/utils";
@@ -76,7 +76,7 @@ export function QuadratWordList({
 									aria-hidden="true"
 								>
 									{prefix ? (
-										<Sparkles className="size-4" />
+										<Lightbulb className="size-4" />
 									) : (
 										<Circle className="size-2" />
 									)}

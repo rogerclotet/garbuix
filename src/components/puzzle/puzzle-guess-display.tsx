@@ -41,6 +41,7 @@ export function PuzzleGuessDisplay({
 	submitFeedback,
 	mini = false,
 	quadrat = false,
+	className,
 }: {
 	currentGuess: string;
 	guessInput?: GuessInputProps;
@@ -48,6 +49,7 @@ export function PuzzleGuessDisplay({
 	mini?: boolean;
 	// Holds a found word in the quadrat green instead of flashing it.
 	quadrat?: boolean;
+	className?: string;
 }) {
 	const prefersReducedMotion = usePrefersReducedMotion();
 	const heldFoundWord = quadrat && submitFeedback?.kind === "new_word";
@@ -67,7 +69,12 @@ export function PuzzleGuessDisplay({
 					: "text-foreground";
 
 	return (
-		<div className="relative w-full overflow-hidden h-9 sm:h-12 border-b-2 border-primary/60">
+		<div
+			className={cn(
+				"relative w-full overflow-hidden h-9 sm:h-12 border-b-2 border-primary/60",
+				className,
+			)}
+		>
 			<div className="absolute inset-0 flex items-center justify-center text-center text-xl font-bold tracking-widest uppercase sm:text-3xl">
 				{guessInput ? (
 					<input

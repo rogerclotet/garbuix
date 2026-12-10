@@ -456,7 +456,6 @@ function QuadratGame({
 						<div className="flex shrink-0 items-center justify-center gap-2">
 							<PuzzleHintButton
 								canUseHint={canUseHint}
-								aiClueMode
 								label={`Pista (${frame ? cluesLeft : "–"})`}
 								description="Mantén premut per rebre la pista d'una paraula i veure on comença al tauler"
 								onHint={handleHint}
