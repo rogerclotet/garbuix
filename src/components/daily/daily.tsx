@@ -273,10 +273,12 @@ function DailyGame({
 				// h-full, not min-h-full: the word list below the fold overflows this
 				// box on purpose, so the board above it can be sized against the room
 				// the viewport really has.
-				className="h-full px-3 sm:px-4 lg:flex lg:min-h-0 lg:flex-col lg:px-8 pt-2 sm:pt-3 lg:pt-4"
+				className="h-full px-3 sm:px-4 lg:flex lg:min-h-0 lg:flex-col lg:px-8 pt-2 sm:pt-3 lg:py-8"
 				style={{ "--daily-keypad-h": keypadHeightCss } as CSSProperties}
 			>
-				<div className="mx-auto h-full w-full max-w-5xl lg:grid lg:h-auto lg:min-h-0 lg:flex-1 lg:grid-cols-[1fr_18rem] lg:grid-rows-[auto_minmax(0,1fr)] lg:gap-x-8 xl:grid-cols-[1fr_20rem]">
+				<div
+					className={`mx-auto h-full w-full max-w-5xl lg:grid lg:h-auto lg:min-h-0 lg:flex-1 lg:grid-cols-[1fr_18rem] lg:grid-rows-[auto_minmax(0,1fr)] xl:grid-cols-[1fr_20rem] ${displayComplete ? "lg:gap-x-12" : "lg:gap-x-8"}`}
+				>
 					{/* Above the fold: the meters and the board split the room left
 					    between the header and the keypad pinned to the bottom, so the
 					    board never pushes the word list around and never spills past
