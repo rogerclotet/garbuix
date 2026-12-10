@@ -123,11 +123,17 @@ it("marks the middle dot between the cells of yesterday's solution", async () =>
 		/>,
 	);
 
+	const markers = container.querySelectorAll("[data-middle-dot]");
+	expect(markers).toHaveLength(1);
+	expect(markers[0]?.getAttribute("data-middle-dot")).toBe("horizontal");
+	expect(
+		markers[0]?.closest("[data-cell-key]")?.getAttribute("data-cell-key"),
+	).toBe("0,2");
 	const cells = [...container.querySelectorAll("[data-cell-key]")];
 	expect(cells.map((cell) => cell.textContent)).toEqual([
 		"C",
 		"O",
-		"L·",
+		"L",
 		"L",
 		"A",
 	]);

@@ -157,6 +157,30 @@ code {
 	corner-shape: inherit;
 }
 
+.puzzle-cell > [data-middle-dot] {
+	position: absolute;
+	z-index: 10;
+	pointer-events: none;
+	width: 0.3em;
+	aspect-ratio: 1;
+	border-radius: 50%;
+	background: var(--foreground);
+	/* Absolute positioning starts inside the cell's 1px border. */
+	--middle-dot-offset: calc(-1px - var(--grid-gap) / 2);
+}
+
+.puzzle-cell > [data-middle-dot="horizontal"] {
+	top: 50%;
+	right: var(--middle-dot-offset);
+	translate: 50% -50%;
+}
+
+.puzzle-cell > [data-middle-dot="vertical"] {
+	bottom: var(--middle-dot-offset);
+	left: 50%;
+	translate: -50% 50%;
+}
+
 @supports (corner-shape: squircle) {
 	.puzzle-cell {
 		border-radius: 50%;
