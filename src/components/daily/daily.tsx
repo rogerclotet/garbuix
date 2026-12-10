@@ -226,6 +226,7 @@ function DailyGame({
 	});
 	const {
 		currentGuess,
+		updateGuess,
 		triggerHaptic,
 		runPressAction,
 		runClickAction,
@@ -244,12 +245,13 @@ function DailyGame({
 		triggerFlyingLetters,
 		markCompleting,
 	});
-	usePuzzleKeyboard({
+	const guessInput = usePuzzleKeyboard({
 		enabled:
 			canPlay && !isComplete && !tutorialOpen && !wordRulesAnnouncementOpen,
 		letters: derivedProgress.shuffledLetters,
 		guess: currentGuess,
 		minimumGuessLength: 4,
+		onGuessChange: updateGuess,
 		onLetter: handleLetterClick,
 		onBackspace: handleBackspace,
 		onSubmit: () => {
@@ -367,6 +369,7 @@ function DailyGame({
 									layout={effectiveLetterLayout}
 									canUseHint={canPlay && canUseSelfHint}
 									currentGuess={currentGuess}
+									guessInput={guessInput}
 									hintsUsed={decoded?.progress.hintsUsed ?? null}
 									isComplete={displayComplete}
 									onHeightChange={setKeypadHeight}

@@ -34,7 +34,13 @@ import { useHowToPlayOpen } from "./how-to-play-store";
 const progressState = vi.hoisted(() => {
 	const guessedWordIds: number[] = [];
 	const clueWordIds: number[] = [];
-	return { guessedWordIds, clueWordIds, pendingEventCount: 0, guessCount: 0 };
+	return {
+		guessedWordIds,
+		clueWordIds,
+		pendingEventCount: 0,
+		guessCount: 0,
+		shuffledLetters: ["c", "o", "s", "a"],
+	};
 });
 
 const sessionState = vi.hoisted(
@@ -134,7 +140,7 @@ vi.mock("./use-daily-progress", () => ({
 			hintsUsed: 0,
 			guessCount: progressState.guessCount,
 			bonusWordsFound: 0,
-			shuffledLetters: ["c", "o", "s", "a"],
+			shuffledLetters: progressState.shuffledLetters,
 			completedAt: null,
 			lastSyncedAt: null,
 		},
@@ -245,8 +251,8 @@ function dailyView() {
 								{ wordIds: [0] },
 							],
 						],
-						letters: ["c", "o", "s", "a"],
-						initialShuffledLetters: ["c", "o", "s", "a"],
+						letters: progressState.shuffledLetters,
+						initialShuffledLetters: progressState.shuffledLetters,
 						validNormalizedGuesses: ["cosa", "saco"],
 						wordSlots: [
 							{
@@ -349,6 +355,7 @@ describe("Daily submit feedback", () => {
 		installLocalStorageMock();
 		dailyDataState.dateKey = "2026-04-11";
 		dailyDataState.historyEntries = null;
+		progressState.shuffledLetters = ["c", "o", "s", "a"];
 		sessionState.activeUser = null;
 		progressState.guessCount = 0;
 		vi.mocked(getSortedAnonymousHistoryEntries).mockReturnValue([]);
@@ -652,7 +659,8 @@ describe("Daily submit feedback", () => {
 			expect(feedback.getAttribute("data-feedback-kind")).toBe(kind);
 			expect(feedback.className).toContain(expectedClassName);
 			expect(
-				document.querySelector('[data-slot="current-guess"]')?.textContent,
+				screen.getByRole<HTMLInputElement>("textbox", { name: "Paraula" })
+					.value,
 			).toBe("");
 		},
 	);
@@ -732,6 +740,39 @@ describe("Daily submit feedback", () => {
 		fireEvent.click(screen.getByRole("button", { name: "Com s'hi juga" }));
 		expect(openHowToPlayMock).toHaveBeenCalledOnce();
 		expect(markHowToPlaySeenMock).not.toHaveBeenCalled();
+	});
+
+	it("accepts a composed cedilla and filters letters outside today's puzzle", async () => {
+		progressState.shuffledLetters = ["c", "o", "s", "a", "ç"];
+		resolveGuessMock.mockResolvedValue({
+			kind: "not_in_dictionary",
+			isRepeatGuess: true,
+		});
+		renderDaily();
+		const guess = await screen.findByRole<HTMLInputElement>("textbox", {
+			name: "Paraula",
+		});
+		await waitFor(() => expect(document.activeElement).toBe(guess));
+
+		guess.blur();
+		expect(fireEvent.keyDown(document.body, { key: "Dead" })).toBe(true);
+		expect(document.activeElement).toBe(guess);
+		fireEvent.compositionStart(guess);
+		fireEvent.input(guess, { target: { value: "\u00b4" }, isComposing: true });
+		expect(guess.value).toBe("\u00b4");
+		fireEvent.input(guess, { target: { value: "C\u0327" }, isComposing: true });
+		fireEvent.compositionEnd(guess, { data: "C\u0327" });
+		expect(guess.value).toBe("Ç");
+
+		fireEvent.input(guess, { target: { value: "Çzàs1o" } });
+		expect(guess.value).toBe("ÇASO");
+		fireEvent.keyDown(guess, { key: "Enter", isComposing: true });
+		expect(resolveGuessMock).not.toHaveBeenCalled();
+		fireEvent.keyDown(guess, { key: "Enter" });
+		expect(resolveGuessMock).toHaveBeenCalledWith(
+			expect.objectContaining({ guess: "çaso" }),
+		);
+		await waitFor(() => expect(guess.value).toBe(""));
 	});
 
 	it("ignores live puzzle keyboard input while the tutorial is open", () => {
@@ -890,8 +931,8 @@ describe("Daily submit feedback", () => {
 
 		expect(vibrateMock).toHaveBeenCalledWith(14);
 		expect(
-			document.querySelector('[data-slot="current-guess"]')?.textContent,
-		).toBe("c");
+			screen.getByRole<HTMLInputElement>("textbox", { name: "Paraula" }).value,
+		).toBe("C");
 	});
 
 	it("does not vibrate when the user has disabled vibration", async () => {

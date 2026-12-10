@@ -177,12 +177,17 @@ function MiniGame({ data, expired }: { data: MiniPageData; expired: boolean }) {
 		triggerFlyingLetters,
 	]);
 
-	usePuzzleKeyboard({
+	const guessInput = usePuzzleKeyboard({
 		enabled: canPlay && !expired && !complete,
 		letters: puzzle.letters,
 		guess,
 		minimumGuessLength: MINI_MIN_WORD_LENGTH,
+		maximumGuessLength: MINI_MAX_WORD_LENGTH,
 		isBusy: () => submitting.current,
+		onGuessChange: (next) => {
+			clearSubmitFeedback();
+			setGuess(next.toUpperCase());
+		},
 		onLetter: appendLetter,
 		onBackspace: backspace,
 		onSubmit: () => {
@@ -297,6 +302,7 @@ function MiniGame({ data, expired }: { data: MiniPageData; expired: boolean }) {
 								layout="grid"
 								canUseHint={canUseHint}
 								currentGuess={guess}
+								guessInput={guessInput}
 								hintsUsed={visibleProgress?.hintsUsed ?? 0}
 								isComplete={displayComplete}
 								shuffledLetters={

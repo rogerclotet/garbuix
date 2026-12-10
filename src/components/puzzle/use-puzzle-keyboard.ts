@@ -1,5 +1,28 @@
-import { useEffect } from "react";
+import {
+	type ComponentPropsWithRef,
+	useEffect,
+	useLayoutEffect,
+	useRef,
+} from "react";
 import { getGuessKeyboardAction } from "@/lib/puzzle-helpers";
+import { normalizeWord } from "@/lib/puzzle-text";
+
+function hasOpenOverlay() {
+	return (
+		document.querySelector(
+			'[role="dialog"], [role="alertdialog"], [role="menu"]',
+		) !== null
+	);
+}
+
+function filterGuess(value: string, letters: string[]): string {
+	let guess = "";
+	for (const character of normalizeWord(value)) {
+		const action = getGuessKeyboardAction(character, letters);
+		if (action?.type === "append_letter") guess += action.letter;
+	}
+	return guess;
+}
 
 // The game owns unmodified typing on the page. Dialogs, editors and focused
 // controls keep their native keyboard behavior. The tutorial handles its own
@@ -9,7 +32,9 @@ export function usePuzzleKeyboard({
 	letters,
 	guess,
 	minimumGuessLength,
+	maximumGuessLength,
 	isBusy,
+	onGuessChange,
 	onLetter,
 	onBackspace,
 	onSubmit,
@@ -18,26 +43,47 @@ export function usePuzzleKeyboard({
 	letters: string[];
 	guess: string;
 	minimumGuessLength: number;
+	maximumGuessLength?: number;
 	isBusy?: () => boolean;
+	onGuessChange: (guess: string) => void;
 	onLetter: (letter: string) => void;
 	onBackspace: () => void;
 	onSubmit: () => void;
-}) {
+}): ComponentPropsWithRef<"input"> {
+	const inputRef = useRef<HTMLInputElement>(null);
+	const composing = useRef(false);
+	const displayGuess = guess.toUpperCase();
+
+	// Let the browser keep its intermediate text while an IME or dead key is active.
+	useLayoutEffect(() => {
+		if (!enabled) composing.current = false;
+		const input = inputRef.current;
+		if (
+			input &&
+			!composing.current &&
+			input.value.toUpperCase() !== displayGuess
+		) {
+			input.value = displayGuess;
+		}
+	}, [displayGuess, enabled]);
+
+	useEffect(() => {
+		if (
+			enabled &&
+			document.activeElement === document.body &&
+			!hasOpenOverlay()
+		) {
+			inputRef.current?.focus({ preventScroll: true });
+		}
+	}, [enabled]);
+
 	useEffect(() => {
 		if (!enabled) return;
 		const handleKeyDown = (event: KeyboardEvent) => {
-			if (
-				event.defaultPrevented ||
-				event.metaKey ||
-				event.ctrlKey ||
-				event.altKey ||
-				document.querySelector(
-					'[role="dialog"], [role="alertdialog"], [role="menu"]',
-				)
-			)
-				return;
+			if (event.defaultPrevented || hasOpenOverlay()) return;
 			const target = event.target;
-			if (target instanceof HTMLElement) {
+			const typingInGuess = target === inputRef.current;
+			if (!typingInGuess && target instanceof HTMLElement) {
 				if (
 					target.isContentEditable ||
 					target.closest(
@@ -51,8 +97,21 @@ export function usePuzzleKeyboard({
 				)
 					return;
 			}
+			if (event.key === "Dead" || event.key === "Process") {
+				if (!typingInGuess) inputRef.current?.focus({ preventScroll: true });
+				return;
+			}
+			if (
+				event.metaKey ||
+				event.ctrlKey ||
+				event.altKey ||
+				event.isComposing ||
+				event.keyCode === 229 ||
+				composing.current
+			)
+				return;
 			const action = getGuessKeyboardAction(event.key, letters, event.code);
-			if (!action) return;
+			if (!action || (typingInGuess && action.type !== "submit")) return;
 			if (
 				action.type === "submit" &&
 				(event.repeat || guess.trim().length < minimumGuessLength)
@@ -85,4 +144,46 @@ export function usePuzzleKeyboard({
 		onBackspace,
 		onSubmit,
 	]);
+
+	function commitInput(input: HTMLInputElement) {
+		const raw = input.value;
+		const next = filterGuess(raw, letters);
+		if (
+			!enabled ||
+			isBusy?.() ||
+			hasOpenOverlay() ||
+			(maximumGuessLength !== undefined && next.length > maximumGuessLength)
+		) {
+			input.value = displayGuess;
+			return;
+		}
+
+		const displayNext = next.toUpperCase();
+		if (raw.toUpperCase() !== displayNext) {
+			const caret = filterGuess(
+				raw.slice(0, input.selectionStart ?? raw.length),
+				letters,
+			).length;
+			input.value = displayNext;
+			input.setSelectionRange(caret, caret);
+		}
+		if (displayNext !== displayGuess) onGuessChange(next);
+	}
+
+	return {
+		ref: inputRef,
+		disabled: !enabled,
+		defaultValue: displayGuess,
+		onInput: (event) => {
+			if (!composing.current && !event.nativeEvent.isComposing)
+				commitInput(event.currentTarget);
+		},
+		onCompositionStart: () => {
+			composing.current = true;
+		},
+		onCompositionEnd: (event) => {
+			composing.current = false;
+			commitInput(event.currentTarget);
+		},
+	};
 }
