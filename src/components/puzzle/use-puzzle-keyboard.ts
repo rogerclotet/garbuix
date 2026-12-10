@@ -71,7 +71,8 @@ export function usePuzzleKeyboard({
 		if (
 			enabled &&
 			document.activeElement === document.body &&
-			!hasOpenOverlay()
+			!hasOpenOverlay() &&
+			!window.matchMedia?.("(pointer: coarse)").matches
 		) {
 			inputRef.current?.focus({ preventScroll: true });
 		}

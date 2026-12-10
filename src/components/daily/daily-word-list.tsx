@@ -4,7 +4,7 @@ import {
 	Clock3,
 	HelpingHand,
 	Info,
-	Sparkles,
+	Lightbulb,
 	Star,
 	Users,
 } from "lucide-react";
@@ -298,7 +298,7 @@ export function DailyWordList({
 									{peerClue ? (
 										<Users className="size-4" />
 									) : cluedWordIds.has(slot.id) ? (
-										<Sparkles className="size-4" />
+										<Lightbulb className="size-4" />
 									) : isWaitingForHelp ? (
 										<Clock3 className="size-4" />
 									) : (

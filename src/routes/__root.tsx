@@ -15,6 +15,7 @@ import { LeaderboardRoot } from "@/components/leaderboard/leaderboard-root";
 import { LeaderboardToasts } from "@/components/leaderboard/leaderboard-toast";
 import { links, SITE_LANGUAGE, SITE_NAME } from "@/components/meta";
 import { OrientationLock } from "@/components/orientation-lock";
+import { useIsDesktopLayout } from "@/components/puzzle/use-is-desktop-layout";
 import { ServiceWorkerRegister } from "@/components/service-worker";
 import { SignInDialog } from "@/components/sign-in/sign-in-dialog";
 import { ThemeMeta } from "@/components/theme-meta";
@@ -113,7 +114,9 @@ export const Route = createRootRouteWithContext<MyRouterContext>()({
 
 function RootDocument() {
 	const game = useRenderedGame();
-	const showDevtools = import.meta.env.DEV;
+	const isDesktop = useIsDesktopLayout();
+	// The floating trigger can cover the mobile keypad.
+	const showDevtools = import.meta.env.DEV && isDesktop;
 
 	return (
 		<html lang={SITE_LANGUAGE} data-game={game} suppressHydrationWarning>

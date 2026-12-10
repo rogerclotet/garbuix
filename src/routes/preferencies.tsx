@@ -55,37 +55,48 @@ const THEME_OPTIONS: { value: ThemePreference; label: string }[] = [
 ];
 
 const LETTER_LAYOUT_OPTIONS: { value: LetterLayout; label: string }[] = [
-	{ value: "circle", label: "Cercle" },
 	{ value: "grid", label: "Graella" },
-	{ value: "line", label: "Línia" },
+	{ value: "circle", label: "Cercle" },
 ];
 
 const PREVIEW_SLOTS = ["n", "ne", "se", "s", "sw", "nw"] as const;
 
 function LetterLayoutPreview({ layout }: { layout: LetterLayout }) {
-	if (layout === "line") {
-		return (
-			<div className="flex gap-1">
-				{PREVIEW_SLOTS.map((slot) => (
-					<div
-						key={slot}
-						className="h-3.5 w-3.5 rounded-sm border border-border bg-background"
-					/>
-				))}
-			</div>
-		);
-	}
-
 	if (layout === "grid") {
 		return (
-			<div className="grid grid-cols-3 gap-1">
-				{PREVIEW_SLOTS.map((slot) => (
-					<div
-						key={slot}
-						className="h-3.5 w-3.5 rounded-sm border border-border bg-background"
-					/>
-				))}
-			</div>
+			<>
+				<div
+					aria-hidden
+					className="grid grid-cols-[1fr_auto] items-center gap-[3px] lg:hidden"
+				>
+					<div className="h-px bg-primary/60" />
+					<div className="size-2 rounded-[2px] bg-primary" />
+					<div className="grid grid-cols-3 gap-[3px]">
+						{PREVIEW_SLOTS.map((slot) => (
+							<div
+								key={slot}
+								className="size-2.5 rounded-[2px] border border-border bg-background"
+							/>
+						))}
+					</div>
+					<div className="grid gap-[2px]">
+						{PREVIEW_SLOTS.slice(0, 3).map((slot) => (
+							<div
+								key={slot}
+								className="h-1.5 w-2 rounded-[2px] border border-border bg-muted"
+							/>
+						))}
+					</div>
+				</div>
+				<div className="hidden grid-cols-3 gap-1 lg:grid">
+					{PREVIEW_SLOTS.map((slot) => (
+						<div
+							key={slot}
+							className="h-3.5 w-3.5 rounded-sm border border-border bg-background"
+						/>
+					))}
+				</div>
+			</>
 		);
 	}
 
@@ -507,10 +518,7 @@ function PreferencesPage() {
 							Disposició de les lletres
 						</div>
 						<p className="text-sm text-muted-foreground font-ui">
-							Tria com es col·loquen les lletres per escriure: en cercle al
-							voltant del botó d'enviar, en una graella de tres columnes o en
-							una línia. La línia només s'aplica al mòbil; en pantalles grans es
-							manté la graella.
+							Al mòbil, la graella situa els botons d'acció a la dreta.
 						</p>
 					</div>
 					<fieldset

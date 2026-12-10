@@ -1,4 +1,4 @@
-import { Lightbulb, Sparkles } from "lucide-react";
+import { Lightbulb } from "lucide-react";
 import type { PointerEvent } from "react";
 import { useEffect, useRef, useState } from "react";
 import { Button } from "@/components/ui/button";
@@ -9,15 +9,15 @@ const HINT_HOLD_MS = 600;
 // A hint is spent by holding the button, so a stray tap never costs one.
 export function PuzzleHintButton({
 	canUseHint,
-	aiClueMode,
 	label,
+	compactLabel,
 	description,
 	highlighted = false,
 	onHint,
 }: {
 	canUseHint: boolean;
-	aiClueMode: boolean;
 	label: string;
+	compactLabel?: string;
 	description: string;
 	// Ringed while the tutorial points at it.
 	highlighted?: boolean;
@@ -66,11 +66,11 @@ export function PuzzleHintButton({
 		hintHoldFrameRef.current = requestAnimationFrame(tick);
 	};
 
-	const Icon = aiClueMode ? Sparkles : Lightbulb;
+	const compact = compactLabel !== undefined;
 
 	return (
 		<Button
-			variant="ghost"
+			variant={compact ? "outline" : "ghost"}
 			onPointerDown={handleHintPointerDown}
 			onPointerUp={cancelHintHold}
 			onPointerLeave={cancelHintHold}
@@ -81,23 +81,33 @@ export function PuzzleHintButton({
 			}}
 			onContextMenu={(e) => e.preventDefault()}
 			className={cn(
-				"daily-pressable daily-pressable-action gap-2 h-9 sm:h-10 touch-manipulation relative overflow-hidden select-none",
+				"daily-pressable daily-pressable-action touch-manipulation relative overflow-hidden select-none",
+				compact
+					? "h-full w-full gap-0.5 bg-muted/50 px-0 tabular-nums"
+					: "gap-2 h-9 sm:h-10",
 				highlighted &&
 					"ring-2 ring-amber-500 ring-offset-2 ring-offset-background bg-amber-500/10",
 			)}
 			disabled={!canUseHint}
 			size="lg"
 			aria-description={description}
+			aria-label={compact ? label : undefined}
+			title={compact ? label : undefined}
 		>
 			<span
 				className="absolute inset-0 bg-amber-400/25 origin-left"
 				style={{ transform: `scaleX(${hintHoldProgress})` }}
 				aria-hidden
 			/>
-			<Icon
-				className={`relative w-4 h-4 ${canUseHint ? "text-amber-500" : "text-muted-foreground/40"}`}
+			<Lightbulb
+				aria-hidden
+				className={cn(
+					"relative",
+					compact ? "size-5" : "w-4 h-4",
+					canUseHint ? "text-amber-500" : "text-muted-foreground/40",
+				)}
 			/>
-			<span className="relative">{label}</span>
+			<span className="relative">{compactLabel ?? label}</span>
 		</Button>
 	);
 }

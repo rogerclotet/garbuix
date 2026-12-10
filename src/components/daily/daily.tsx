@@ -87,7 +87,6 @@ function DailyGame({
 	const puzzle = initialData.puzzle;
 	const totalWords = puzzle.wordSlots.length;
 	const statsButtonRef = useRef<HTMLButtonElement>(null);
-	// A player can opt into any of the three arrangements via /preferencies.
 	const effectiveLetterLayout = useLetterLayout();
 	// Height of the keypad pinned to the bottom of the classic board. Measured
 	// rather than assumed: which arrangement the letters use is a preference, and

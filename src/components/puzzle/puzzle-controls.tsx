@@ -50,25 +50,12 @@ function getCircleKeyScale(letterCount: number): number {
 // takes four columns and the submit closes its last row.
 const GRID_SUBMIT_BESIDE_MAX_LETTERS = 6;
 
-// Row layout: every key plus the submit has to fit on one line at any width,
-// so the key is sized from the width the row is actually given (--row-key, see
-// rowStyle below) rather than from a fixed value. The cap is the size the keys
-// used to have, so a wide phone still gets a keyboard rather than a handful of
-// oversized buttons.
-const ROW_MAX_KEY_REM = 3.25;
-// Floor for the same clamp. Six letters, or the seven of a larger puzzle, fit
-// down to the narrowest phone; the floor only keeps the width a valid length
-// if a future puzzle carries enough keys to drive the division to zero.
-const ROW_MIN_KEY_REM = 1.5;
-const ROW_GAP_REM = 0.375;
-// The submit sits a little apart from the letters; counted into the fit so the
-// row still lands inside the panel.
-const ROW_SUBMIT_GAP_REM = 0.25;
-
 export type TutorialControlTarget =
 	| { kind: "letter"; letter: string }
 	| { kind: "submit" }
 	| { kind: "hint" };
+
+export type PuzzleKeypadLayout = LetterLayout | "mobile-grid";
 
 type PuzzleControlsProps = {
 	canSubmit?: boolean;
@@ -76,14 +63,12 @@ type PuzzleControlsProps = {
 	inline?: boolean;
 	tutorialTarget?: TutorialControlTarget;
 	aiClueMode: boolean;
-	// How the letters are arranged: around the submit button, in a grid, or in
-	// a single row. Independent of where the panel sits.
-	layout: LetterLayout;
+	// How the letters are arranged, independent of where the panel sits.
+	layout: PuzzleKeypadLayout;
 	canUseHint: boolean;
 	currentGuess: string;
 	guessInput?: GuessInputProps;
-	// Reports the panel's height, which the board above it needs to know: the
-	// letters layout is a preference, so no constant covers all three.
+	// The board above uses the measured height because keypad layouts vary.
 	onHeightChange?: (height: number) => void;
 	hintsUsed: number | null;
 	isComplete: boolean;
@@ -164,26 +149,23 @@ export function PuzzleControls({
 		return null;
 	}
 
-	const isRow = layout === "line";
 	const isCircle = layout === "circle";
+	const isMobileGrid = layout === "mobile-grid";
 	const submitClosesGrid =
-		!isRow &&
-		!isCircle &&
+		layout === "grid" &&
 		shuffledLetters.length > GRID_SUBMIT_BESIDE_MAX_LETTERS;
 	// The grid has room for the full-size key on any board; four columns only
-	// reach it once the desktop side column is wide enough for them. The circle
-	// and the row size their keys from a custom property instead (--circle-key
-	// and --row-key, see the styles below).
+	// reach it once the desktop side column is wide enough for them.
 	const gridKeySizeClass = submitClosesGrid
 		? "w-[3.25rem] h-[3.25rem] sm:w-14 sm:h-14 xl:w-16 xl:h-16"
 		: "w-[3.25rem] h-[3.25rem] sm:w-14 sm:h-14 md:w-16 md:h-16";
-	const keySizeClass = isRow
-		? "shrink-0"
+	const keySizeClass = isMobileGrid
+		? "aspect-square h-auto w-full px-0"
 		: isCircle
 			? "rounded-full"
 			: gridKeySizeClass;
-	const submitSizeClass = isRow
-		? "ml-1 shrink-0"
+	const submitSizeClass = isMobileGrid
+		? "h-full w-full rounded-xl"
 		: isCircle
 			? "rounded-full"
 			: submitClosesGrid
@@ -192,39 +174,19 @@ export function PuzzleControls({
 	const circleKeyScale = getCircleKeyScale(shuffledLetters.length);
 	const circleWheelSize = (CIRCLE_WHEEL_KEYS / circleKeyScale).toFixed(4);
 	const circleRadius = (CIRCLE_WHEEL_KEYS / circleKeyScale - 1) / 2;
-	// Every letter plus the submit, and everything the row has to fit around
-	// them: the gaps between the keys and the submit's extra breathing room.
-	const rowKeyCount = shuffledLetters.length + 1;
-	const rowReservedRem = (rowKeyCount - 1) * ROW_GAP_REM + ROW_SUBMIT_GAP_REM;
-	const rowStyle: CSSProperties | undefined = isRow
-		? ({
-				gap: `${ROW_GAP_REM}rem`,
-				"--row-key": `clamp(${ROW_MIN_KEY_REM}rem, calc((100cqi - ${rowReservedRem}rem) / ${rowKeyCount}), ${ROW_MAX_KEY_REM}rem)`,
-			} as CSSProperties)
-		: undefined;
-	const rowSquareStyle: CSSProperties | undefined = isRow
-		? {
-				width: "var(--row-key)",
-				height: "var(--row-key)",
-			}
-		: undefined;
 	const keyStyle: CSSProperties | undefined = isCircle
 		? {
 				width: "var(--circle-key)",
 				height: "var(--circle-key)",
 				fontSize: "calc(var(--circle-key) * 0.4)",
 			}
-		: isRow
-			? { ...rowSquareStyle, fontSize: "calc(var(--row-key) * 0.42)" }
-			: undefined;
+		: undefined;
 	const submitStyle: CSSProperties | undefined = isCircle
 		? {
 				width: "calc(var(--circle-key) + 0.5rem)",
 				height: "calc(var(--circle-key) + 0.5rem)",
 			}
-		: isRow
-			? { ...rowSquareStyle, borderRadius: "calc(var(--row-key) * 0.31)" }
-			: undefined;
+		: undefined;
 
 	const renderLetterButton = (letter: string) => (
 		<Button
@@ -234,8 +196,8 @@ export function PuzzleControls({
 			size="lg"
 			className={cn(
 				"daily-pressable daily-pressable-key font-bold border border-border bg-background transition-all duration-100 touch-manipulation",
-				!isCircle && "puzzle-cell",
-				isCircle || isRow ? "" : "text-xl",
+				!isCircle && !isMobileGrid && "puzzle-cell",
+				isMobileGrid ? "text-2xl" : !isCircle && "text-xl",
 				keySizeClass,
 				tutorialTarget?.kind === "letter" &&
 					tutorialTarget.letter === letter &&
@@ -274,65 +236,90 @@ export function PuzzleControls({
 			}
 			aria-label="Comprovar"
 		>
-			<CornerDownLeft
-				className={isRow ? "" : "h-5 w-5"}
-				style={
-					isRow
-						? {
-								width: "calc(var(--row-key) * 0.44)",
-								height: "calc(var(--row-key) * 0.44)",
-							}
-						: undefined
-				}
-			/>
+			<CornerDownLeft className={isMobileGrid ? "size-6" : "h-5 w-5"} />
 		</Button>
 	);
 
+	const actionClass = isMobileGrid
+		? "h-full w-full bg-muted/50 px-0"
+		: "gap-2 h-9 sm:h-10";
+	const backspaceButton = (
+		<Button
+			variant={isMobileGrid ? "outline" : "ghost"}
+			onPointerDown={(event) => runPressAction(event, onBackspace)}
+			onPointerUp={(event) => runPressAction(event, onBackspace)}
+			onClick={(event) => runClickAction(event, onBackspace)}
+			className={cn(
+				"daily-pressable daily-pressable-action touch-manipulation",
+				actionClass,
+			)}
+			disabled={currentGuess.length === 0}
+			aria-label={isMobileGrid ? "Esborrar" : undefined}
+			title={isMobileGrid ? "Esborrar" : undefined}
+		>
+			<Delete className={isMobileGrid ? "size-5" : "w-4 h-4"} />
+			{isMobileGrid ? null : "Esborrar"}
+		</Button>
+	);
+	const hintsRemaining = hintsUsed === null ? "–" : 3 - hintsUsed;
+	const hintButton = (
+		<PuzzleHintButton
+			canUseHint={canUseHint}
+			label={mini ? "Pista" : `Pista (${hintsRemaining})`}
+			compactLabel={
+				isMobileGrid ? (mini ? "" : String(hintsRemaining)) : undefined
+			}
+			description={
+				mini
+					? "Mantén premut per revelar una lletra. Pistes il·limitades."
+					: aiClueMode
+						? "Mantén premut per rebre una pista descriptiva"
+						: "Mantén premut per revelar una lletra"
+			}
+			highlighted={tutorialTarget?.kind === "hint"}
+			onHint={onHint}
+		/>
+	);
+	const shuffleButton = (
+		<Button
+			variant={isMobileGrid ? "outline" : "ghost"}
+			onPointerDown={(event) => runPressAction(event, onShuffle)}
+			onPointerUp={(event) => runPressAction(event, onShuffle)}
+			onClick={(event) => runClickAction(event, onShuffle)}
+			className={cn(
+				"daily-pressable daily-pressable-action touch-manipulation",
+				actionClass,
+			)}
+			aria-label={isMobileGrid ? "Barrejar" : undefined}
+			title={isMobileGrid ? "Barrejar" : undefined}
+		>
+			<Shuffle className={isMobileGrid ? "size-5" : "w-4 h-4"} />
+			{isMobileGrid ? null : "Barrejar"}
+		</Button>
+	);
 	const actionButtons = (
 		<>
-			<Button
-				variant="ghost"
-				onPointerDown={(event) => runPressAction(event, onBackspace)}
-				onPointerUp={(event) => runPressAction(event, onBackspace)}
-				onClick={(event) => runClickAction(event, onBackspace)}
-				className="daily-pressable daily-pressable-action gap-2 h-9 sm:h-10 touch-manipulation"
-				disabled={currentGuess.length === 0}
-			>
-				<Delete className="w-4 h-4" />
-				Esborrar
-			</Button>
-			<PuzzleHintButton
-				canUseHint={canUseHint}
-				aiClueMode={aiClueMode}
-				label={
-					mini ? "Pista" : `Pista (${hintsUsed === null ? "–" : 3 - hintsUsed})`
-				}
-				description={
-					mini
-						? "Mantén premut per revelar una lletra. Pistes il·limitades."
-						: aiClueMode
-							? "Mantén premut per rebre una pista descriptiva"
-							: "Mantén premut per revelar una lletra"
-				}
-				highlighted={tutorialTarget?.kind === "hint"}
-				onHint={onHint}
-			/>
-			<Button
-				variant="ghost"
-				onPointerDown={(event) => runPressAction(event, onShuffle)}
-				onPointerUp={(event) => runPressAction(event, onShuffle)}
-				onClick={(event) => runClickAction(event, onShuffle)}
-				className="daily-pressable daily-pressable-action gap-2 h-9 sm:h-10 touch-manipulation"
-			>
-				<Shuffle className="w-4 h-4" />
-				Barrejar
-			</Button>
+			{backspaceButton}
+			{hintButton}
+			{shuffleButton}
 		</>
 	);
+	const guessDisplay = (
+		<PuzzleGuessDisplay
+			currentGuess={currentGuess}
+			guessInput={guessInput}
+			submitFeedback={submitFeedback}
+			mini={mini}
+			className={
+				isMobileGrid
+					? "h-full sm:h-full [&>div]:text-lg [&>div]:tracking-wide"
+					: undefined
+			}
+		/>
+	);
 
-	// The keys themselves, without the surrounding actions: a wheel around the
-	// submit button, a grid, or one row that ends in the submit.
-	const lettersLayout = isCircle ? (
+	// The keys for the wheel or the desktop and inline grid.
+	const lettersLayout = isMobileGrid ? null : isCircle ? (
 		<div
 			className="relative shrink-0 overflow-visible"
 			style={
@@ -366,15 +353,6 @@ export function PuzzleControls({
 				);
 			})}
 		</div>
-	) : isRow ? (
-		// The outer box is the container --row-key measures against; an element
-		// can't query its own size, so the row itself has to be the child.
-		<div className="w-full [container-type:inline-size]">
-			<div className="flex items-center justify-center" style={rowStyle}>
-				{shuffledLetters.map((letter) => renderLetterButton(letter))}
-				{submitButton}
-			</div>
-		</div>
 	) : (
 		<div
 			className={cn(
@@ -387,15 +365,7 @@ export function PuzzleControls({
 		</div>
 	);
 
-	// The keys plus the actions. The row stacks them, the wheel puts the actions
-	// alongside it, and the grid keeps the submit beside the keys (or in their
-	// last row) with the actions spread underneath.
-	const keypad = isRow ? (
-		<div className="flex w-full flex-col gap-2">
-			{lettersLayout}
-			<div className="flex justify-center gap-2 font-ui">{actionButtons}</div>
-		</div>
-	) : isCircle ? (
+	const keypad = isMobileGrid ? null : isCircle ? (
 		<div className="flex w-full items-center justify-center gap-4 overflow-visible sm:gap-6">
 			<div className="flex flex-col-reverse gap-2 font-ui">{actionButtons}</div>
 			{lettersLayout}
@@ -430,16 +400,31 @@ export function PuzzleControls({
 				}
 			>
 				<div className="p-2 lg:px-0 lg:pt-2">
-					<div className="flex flex-col items-center gap-3 lg:gap-6">
-						<PuzzleGuessDisplay
-							currentGuess={currentGuess}
-							guessInput={guessInput}
-							submitFeedback={submitFeedback}
-							mini={mini}
-						/>
-
-						{keypad}
-					</div>
+					{isMobileGrid ? (
+						<div
+							data-slot="mobile-keypad"
+							className="mx-auto grid max-w-lg grid-cols-[minmax(0,1fr)_3.5rem] grid-rows-[3.25rem_auto] gap-2 min-[360px]:gap-x-3"
+						>
+							{guessDisplay}
+							{submitButton}
+							<div
+								className="grid content-center justify-center gap-x-2 gap-y-2.5 min-[360px]:gap-x-3"
+								style={{
+									gridTemplateColumns: `repeat(${Math.ceil(shuffledLetters.length / 2)}, minmax(0, 4.25rem))`,
+								}}
+							>
+								{shuffledLetters.map(renderLetterButton)}
+							</div>
+							<div className="grid grid-rows-[repeat(3,minmax(2.875rem,1fr))] gap-2">
+								{actionButtons}
+							</div>
+						</div>
+					) : (
+						<div className="flex flex-col items-center gap-3 lg:gap-6">
+							{guessDisplay}
+							{keypad}
+						</div>
+					)}
 				</div>
 			</div>
 		</div>
