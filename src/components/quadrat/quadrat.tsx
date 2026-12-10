@@ -353,7 +353,9 @@ function QuadratGame({
 
 	return (
 		<>
-			<div className="mx-auto flex h-full max-w-5xl flex-col gap-3 px-4 pt-2 pb-[calc(env(safe-area-inset-bottom)+0.75rem)] lg:grid lg:grid-cols-2 lg:grid-rows-[auto_minmax(0,1fr)] lg:gap-x-10 lg:gap-y-6 lg:px-6 lg:pt-6 lg:pb-6">
+			<div
+				className={`mx-auto flex h-full max-w-5xl flex-col gap-3 px-4 pt-2 pb-[calc(env(safe-area-inset-bottom)+0.75rem)] lg:grid lg:grid-cols-2 lg:grid-rows-[auto_minmax(0,1fr)] lg:gap-y-6 lg:px-6 lg:py-8 ${displayComplete ? "lg:gap-x-14" : "lg:gap-x-10"}`}
+			>
 				<PuzzleConfetti fire={celebrate && displayComplete} />
 				<div className="shrink-0 lg:col-span-2">
 					{displayComplete ? (
