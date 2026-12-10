@@ -14,7 +14,7 @@ export function PuzzleCompletion({
 }) {
 	return (
 		<section
-			className="mx-auto w-full max-w-lg shrink-0 py-2.5"
+			className="mx-auto w-full max-w-lg shrink-0 rounded-lg border border-border/60 px-3 py-2.5"
 			aria-label="Resultat del joc"
 		>
 			<div className="flex flex-wrap items-start justify-between gap-x-3 gap-y-1.5">
