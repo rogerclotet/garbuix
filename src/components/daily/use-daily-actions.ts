@@ -1,4 +1,4 @@
-import { useCallback, useRef, useState } from "react";
+import { type SetStateAction, useCallback, useRef, useState } from "react";
 import { toast } from "sonner";
 import type { usePuzzleAnimations } from "@/components/puzzle/use-puzzle-animations";
 import { isVibrationEnabled } from "@/lib/anon-identity";
@@ -213,20 +213,22 @@ export function useDailyActions({
 		markCompleting,
 	]);
 
-	const handleLetterClick = useCallback(
-		(letter: string) => {
+	const updateGuess = useCallback(
+		(next: SetStateAction<string>) => {
 			triggerHaptic(HAPTIC_TAP_MS);
 			clearSubmitFeedback();
-			setCurrentGuess((previous) => previous + letter);
+			setCurrentGuess(next);
 		},
 		[clearSubmitFeedback, triggerHaptic],
 	);
+	const handleLetterClick = useCallback(
+		(letter: string) => updateGuess((previous) => previous + letter),
+		[updateGuess],
+	);
 
 	const handleBackspace = useCallback(() => {
-		triggerHaptic(HAPTIC_TAP_MS);
-		clearSubmitFeedback();
-		setCurrentGuess((previous) => previous.slice(0, -1));
-	}, [clearSubmitFeedback, triggerHaptic]);
+		updateGuess((previous) => previous.slice(0, -1));
+	}, [updateGuess]);
 
 	const handleShuffle = useCallback(() => {
 		triggerHaptic(HAPTIC_TAP_MS);
@@ -240,6 +242,7 @@ export function useDailyActions({
 
 	return {
 		currentGuess,
+		updateGuess,
 		triggerHaptic,
 		runPressAction,
 		runClickAction,

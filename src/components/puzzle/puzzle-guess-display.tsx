@@ -1,8 +1,10 @@
 import { Check } from "lucide-react";
-import { useEffect, useState } from "react";
+import { type ComponentPropsWithRef, useEffect, useState } from "react";
 import { cn } from "@/lib/utils";
 import { HELD_FOUND_WORD_MS } from "./puzzle-animation-timing";
 import type { PuzzleSubmitFeedback } from "./puzzle-types";
+
+export type GuessInputProps = ComponentPropsWithRef<"input">;
 
 function usePrefersReducedMotion(): boolean {
 	const [prefersReducedMotion, setPrefersReducedMotion] = useState(false);
@@ -35,11 +37,13 @@ function usePrefersReducedMotion(): boolean {
 // flashing over it.
 export function PuzzleGuessDisplay({
 	currentGuess,
+	guessInput,
 	submitFeedback,
 	mini = false,
 	quadrat = false,
 }: {
 	currentGuess: string;
+	guessInput?: GuessInputProps;
 	submitFeedback: PuzzleSubmitFeedback | null;
 	mini?: boolean;
 	// Holds a found word in the quadrat green instead of flashing it.
@@ -65,7 +69,20 @@ export function PuzzleGuessDisplay({
 	return (
 		<div className="relative w-full overflow-hidden h-9 sm:h-12 border-b-2 border-primary/60">
 			<div className="absolute inset-0 flex items-center justify-center text-center text-xl font-bold tracking-widest uppercase sm:text-3xl">
-				<span data-slot="current-guess">{currentGuess}</span>
+				{guessInput ? (
+					<input
+						{...guessInput}
+						type="text"
+						data-slot="current-guess"
+						aria-label="Paraula"
+						inputMode="none"
+						autoComplete="off"
+						spellCheck={false}
+						className="h-full w-full bg-transparent text-center uppercase outline-none focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-primary/60"
+					/>
+				) : (
+					<span data-slot="current-guess">{currentGuess}</span>
+				)}
 				{submitFeedback ? (
 					<span
 						key={submitFeedback.id}

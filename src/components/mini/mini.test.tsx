@@ -282,7 +282,7 @@ it("shows a playable empty board for a new player", async () => {
 
 it("disables one- and two-letter submissions and caps typing and tapping at five letters", async () => {
 	const { data } = await fixture();
-	const { container } = render(<Mini initialData={data} />);
+	render(<Mini initialData={data} />);
 	const group = await screen.findByRole("group", { name: "Forma una paraula" });
 	const submit = within(group).getByRole("button", { name: "Comprovar" });
 	const letter = data.puzzle.letters[0];
@@ -297,9 +297,12 @@ it("disables one- and two-letter submissions and caps typing and tapping at five
 	expect(submit.hasAttribute("disabled")).toBe(false);
 	for (let index = 0; index < 4; index++) fireEvent.click(key);
 	fireEvent.keyDown(window, { key: letter });
-	expect(
-		container.querySelector('[data-slot="current-guess"]')?.textContent,
-	).toBe(letter.toUpperCase().repeat(5));
+	const input = screen.getByRole<HTMLInputElement>("textbox", {
+		name: "Paraula",
+	});
+	expect(input.value).toBe(letter.toUpperCase().repeat(5));
+	fireEvent.input(input, { target: { value: letter.repeat(6) } });
+	expect(input.value).toBe(letter.toUpperCase().repeat(5));
 	expect(submit.hasAttribute("disabled")).toBe(false);
 });
 
@@ -367,7 +370,8 @@ it("plays Mini through hints, shuffles, completion, and restoring a finished sav
 		);
 		await waitFor(() =>
 			expect(
-				document.querySelector('[data-slot="current-guess"]')?.textContent,
+				screen.getByRole<HTMLInputElement>("textbox", { name: "Paraula" })
+					.value,
 			).toBe(""),
 		);
 	}

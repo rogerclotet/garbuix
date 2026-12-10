@@ -16,6 +16,7 @@ function setup(
 		letters: ["c", "o", "s", "a"],
 		guess: "cosa",
 		minimumGuessLength: 4,
+		onGuessChange: vi.fn(),
 		onLetter: vi.fn(),
 		onBackspace: vi.fn(),
 		onSubmit: vi.fn(),

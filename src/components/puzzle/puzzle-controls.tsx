@@ -4,7 +4,10 @@ import { useCallback } from "react";
 import { Button } from "@/components/ui/button";
 import type { LetterLayout } from "@/lib/anon-identity";
 import { cn } from "@/lib/utils";
-import { PuzzleGuessDisplay } from "./puzzle-guess-display";
+import {
+	type GuessInputProps,
+	PuzzleGuessDisplay,
+} from "./puzzle-guess-display";
 import { PuzzleHintButton } from "./puzzle-hint-button";
 import type { PuzzleSubmitFeedback } from "./puzzle-types";
 
@@ -78,6 +81,7 @@ type PuzzleControlsProps = {
 	layout: LetterLayout;
 	canUseHint: boolean;
 	currentGuess: string;
+	guessInput?: GuessInputProps;
 	// Reports the panel's height, which the board above it needs to know: the
 	// letters layout is a preference, so no constant covers all three.
 	onHeightChange?: (height: number) => void;
@@ -109,6 +113,7 @@ export function PuzzleControls({
 	layout,
 	canUseHint,
 	currentGuess,
+	guessInput,
 	hintsUsed,
 	isComplete,
 	onHeightChange,
@@ -428,6 +433,7 @@ export function PuzzleControls({
 					<div className="flex flex-col items-center gap-3 lg:gap-6">
 						<PuzzleGuessDisplay
 							currentGuess={currentGuess}
+							guessInput={guessInput}
 							submitFeedback={submitFeedback}
 							mini={mini}
 						/>
