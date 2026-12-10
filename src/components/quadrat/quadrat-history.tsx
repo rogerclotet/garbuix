@@ -82,12 +82,7 @@ export function QuadratHistory({ data }: { data: QuadratHistoryData }) {
 					data.yesterday
 						? {
 								dateKey: data.yesterday.dateKey,
-								solution: (
-									<QuadratSolution
-										letters={data.yesterday.letters}
-										words={data.yesterday.words}
-									/>
-								),
+								solution: <QuadratSolution {...data.yesterday} />,
 							}
 						: null
 				}

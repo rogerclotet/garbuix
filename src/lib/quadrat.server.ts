@@ -287,13 +287,16 @@ export async function getQuadratHistory(
 	return rows.map(({ puzzle, progress }) => toHistoryEntry(puzzle, progress));
 }
 
-// A finished day's board with its words, for the history page.
+// The original board and answers for a past day.
 export async function getQuadratSolution(dateKey: string) {
 	const row = await findQuadratPuzzle(dateKey);
 	if (!row || dateKey >= getTodayDateKey()) return null;
+	const { letters, cellUses, connections } = row.publicSnapshotJson;
 	return {
 		dateKey: row.dateKey,
-		letters: row.privateSnapshotJson.letters,
+		letters,
+		cellUses,
+		connections,
 		words: row.privateSnapshotJson.words
 			.map((word) => word.displayWord)
 			.sort((left, right) => left.localeCompare(right, "ca")),

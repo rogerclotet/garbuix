@@ -1,30 +1,28 @@
 import { getRemainingBoard } from "@/lib/quadrat-board";
-import { QUADRAT_CELL_COUNT } from "@/lib/quadrat-types";
+import type { QuadratPuzzlePublic } from "@/lib/quadrat-types";
 import { QuadratBoard } from "./quadrat-board";
 
-const SOLVED_BOARD = getRemainingBoard(
-	{ cellUses: new Array<number>(QUADRAT_CELL_COUNT).fill(0), connections: [] },
-	[],
-);
-
-// A finished day's letters with its fifteen words.
 export function QuadratSolution({
 	letters,
+	cellUses,
+	connections,
 	words,
-}: {
-	letters: string[];
+}: Pick<QuadratPuzzlePublic, "letters" | "cellUses" | "connections"> & {
 	words: string[];
 }) {
+	const board = getRemainingBoard({ cellUses, connections }, []);
+
 	return (
 		<div className="space-y-4">
-			<div className="mx-auto w-full max-w-60">
+			<div className="pointer-events-none mx-auto w-full max-w-72">
 				<QuadratBoard
+					ariaLabel="Tauler de lletres d'ahir"
 					letters={letters}
-					connections={[]}
-					board={SOLVED_BOARD}
+					connections={connections}
+					board={board}
 					path={[]}
 					interactive={false}
-					complete
+					complete={false}
 					flashPath={null}
 					onPathChange={() => {}}
 					onRelease={() => {}}

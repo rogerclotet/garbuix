@@ -41,6 +41,7 @@ import type {
 import { shareCanvasImage } from "@/lib/share-image";
 import { quadratFixture } from "@/test/quadrat-fixture";
 import { Quadrat } from "./quadrat";
+import { QuadratSolution } from "./quadrat-solution";
 import {
 	setQuadratTutorialOpen,
 	useQuadratTutorialOpen,
@@ -105,6 +106,24 @@ afterEach(() => {
 	setQuadratTutorialOpen(false);
 	vi.restoreAllMocks();
 	vi.unstubAllGlobals();
+});
+
+it("renders the original tile counts and connections in yesterday's solution", () => {
+	const { container } = render(
+		<QuadratSolution
+			{...puzzle}
+			words={privateSnapshot.words.map((word) => word.displayWord)}
+		/>,
+	);
+
+	expect(container.querySelectorAll("svg line")).toHaveLength(
+		puzzle.connections.length,
+	);
+	expect(screen.getAllByRole("img").map((tile) => tile.textContent)).toEqual(
+		puzzle.letters.map(
+			(letter, cell) => `${letter.toUpperCase()}${puzzle.cellUses[cell]}`,
+		),
+	);
 });
 
 function stubDesktopLayout() {
