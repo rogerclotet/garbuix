@@ -203,10 +203,7 @@ function SyllableGame({
 		<div className="syllable-game mx-auto flex h-full max-w-4xl flex-col gap-2 px-4 pt-2 pb-[calc(env(safe-area-inset-bottom)+0.5rem)] lg:gap-4 lg:px-6 lg:pt-6 lg:pb-[calc(env(safe-area-inset-bottom)+1rem)]">
 			<PuzzleConfetti fire={celebrate && displayComplete} />
 			{displayComplete ? (
-				<PuzzleCompletion
-					justCompleted={celebrate}
-					recap={{ kind: "stars", stars: wordProgress }}
-				/>
+				<PuzzleCompletion recap={{ kind: "stars", stars: wordProgress }} />
 			) : isPresentable ? (
 				wordProgress
 			) : (

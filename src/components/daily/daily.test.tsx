@@ -397,6 +397,33 @@ describe("Daily submit feedback", () => {
 		expect(page.querySelector('[role="progressbar"]')).toBeNull();
 	});
 
+	it("shows a simplified result immediately after solving the last word", async () => {
+		resolveGuessMock.mockResolvedValue({
+			kind: "new_word",
+			isRepeatGuess: false,
+			displayWord: "cosa",
+			guessHash: "guess-cosa",
+			normalizedGuess: "cosa",
+			matchedSlotId: 0,
+			unlockToken: "unlock-0",
+		});
+		const { rerender } = renderDaily();
+		await submitCurrentGuess();
+		await waitFor(() => expect(applyLocalEventMock).toHaveBeenCalled());
+
+		progressState.guessedWordIds = [0];
+		rerender(dailyView());
+
+		const result = await screen.findByRole("region", {
+			name: "Resultat del joc",
+		});
+		expect(
+			within(result).getByRole("heading", { name: "Joc completat!" }),
+		).toBeTruthy();
+		expect.soft(within(result).queryByText("Felicitats!")).toBeNull();
+		expect.soft(result.querySelector(".lucide-check")).toBeNull();
+	});
+
 	it("shows found words on the page when reopening a completed game without a dialog", async () => {
 		progressState.guessedWordIds = [0];
 		vi.mocked(decodeRevealedAnswers).mockResolvedValue({ 0: "cosa" });

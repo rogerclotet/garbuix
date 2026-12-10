@@ -288,7 +288,6 @@ function DailyGame({
 						>
 							{displayComplete ? (
 								<PuzzleCompletion
-									justCompleted={shouldFireConfetti}
 									recap={{
 										kind: "stats",
 										attempts: derivedProgress.guessCount,
