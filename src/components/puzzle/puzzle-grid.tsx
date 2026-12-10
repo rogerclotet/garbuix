@@ -229,28 +229,10 @@ export function PuzzleGrid({
 							""
 						)}
 						{middleDotMarker?.right ? (
-							<span
-								aria-hidden
-								style={{
-									transform:
-										"translate(calc(50% + var(--grid-gap) / 2 + 1px), -50%)",
-								}}
-								className="pointer-events-none absolute top-1/2 right-0 z-10 text-[1.6em] font-black leading-none text-foreground"
-							>
-								·
-							</span>
+							<span aria-hidden data-middle-dot="horizontal" />
 						) : null}
 						{middleDotMarker?.bottom ? (
-							<span
-								aria-hidden
-								style={{
-									transform:
-										"translate(-50%, calc(50% + var(--grid-gap) / 2 + 1px))",
-								}}
-								className="pointer-events-none absolute bottom-0 left-1/2 z-10 text-[1.6em] font-black leading-none text-foreground"
-							>
-								·
-							</span>
+							<span aria-hidden data-middle-dot="vertical" />
 						) : null}
 					</div>
 				);
