@@ -1,3 +1,4 @@
+import "./zod.client";
 import "./instrument.client";
 
 import { captureException } from "@sentry/tanstackstart-react";
