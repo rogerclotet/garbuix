@@ -359,7 +359,6 @@ function QuadratGame({
 					{displayComplete ? (
 						<>
 							<PuzzleCompletion
-								justCompleted={celebrate}
 								recap={{
 									kind: "stats",
 									attempts: visibleProgress.guessCount,

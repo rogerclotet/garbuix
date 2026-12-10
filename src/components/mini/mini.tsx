@@ -237,10 +237,7 @@ function MiniGame({ data, expired }: { data: MiniPageData; expired: boolean }) {
 			<PuzzleConfetti fire={celebrate && displayComplete} />
 			<PuzzleFlyingLetters {...flyingLettersProps} />
 			{displayComplete ? (
-				<PuzzleCompletion
-					justCompleted={celebrate}
-					recap={{ kind: "stars", stars: wordProgress }}
-				/>
+				<PuzzleCompletion recap={{ kind: "stars", stars: wordProgress }} />
 			) : isPresentable ? (
 				wordProgress
 			) : (
