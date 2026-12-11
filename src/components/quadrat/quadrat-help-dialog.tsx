@@ -41,6 +41,9 @@ export function QuadratHelpDialog({
 							<p>
 								Cada dia comences amb tres pistes. Mantén premut Pista per
 								llegir com és una de les paraules i veure al tauler on comença.
+								Cada paraula té una pista. Quan ja tens les de totes les
+								paraules que et falten, les pots tornar a veure amb Repassa
+								pistes.
 							</p>
 							<p>
 								Cada cinc paraules vàlides de fora del joc et donen una pista

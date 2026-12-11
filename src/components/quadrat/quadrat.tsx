@@ -1,4 +1,5 @@
 import { useQuery } from "@tanstack/react-query";
+import { ChevronDown } from "lucide-react";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { toast } from "sonner";
 import {
@@ -49,12 +50,12 @@ import {
 	useQuadratTutorialOpen,
 } from "./quadrat-tutorial-store";
 import { QuadratWordList } from "./quadrat-word-list";
-import { QuadratWordSheet } from "./quadrat-word-sheet";
 import { useFlashPath } from "./use-flash-path";
 import { useQuadratDecoded } from "./use-quadrat-decoded";
 import { useQuadratProgress } from "./use-quadrat-progress";
 
 const CLUE_TOAST_MS = 10_000;
+const WORD_LIST_ID = "quadrat-word-list";
 
 export type QuadratPageData = Awaited<ReturnType<typeof getQuadratPageData>>;
 
@@ -112,7 +113,9 @@ function QuadratGame({
 		wordId: number;
 		sequence: number;
 	} | null>(null);
-	const [wordSheetOpen, setWordSheetOpen] = useState(false);
+	const lastPlayedClueRef = useRef<number | null>(null);
+	const boardRef = useRef<HTMLDivElement>(null);
+	const wordsRef = useRef<HTMLElement>(null);
 	const submitting = useRef(false);
 	// Clues the player just asked for, announced once their text arrives.
 	const pendingClueToastsRef = useRef(new Set<number>());
@@ -201,15 +204,19 @@ function QuadratGame({
 		initialWords: frame?.completionWords,
 	});
 	const interactive = ready && frame !== null && !busy && !complete && !expired;
-	const clueCandidates = puzzle.wordSlots.filter(
-		(slot) =>
-			!visibleProgress.guessedWordIds.includes(slot.id) &&
-			!visibleProgress.clueWordIds.includes(slot.id),
+	const missingWords = puzzle.wordSlots.filter(
+		(slot) => !visibleProgress.guessedWordIds.includes(slot.id),
 	);
-	const cluesLeft =
+	const clueCandidates = missingWords.filter(
+		(slot) => !visibleProgress.clueWordIds.includes(slot.id),
+	);
+	const cluesLeft = Math.min(
+		clueCandidates.length,
 		getQuadratClueLimit(visibleProgress.bonusWordsFound) -
-		visibleProgress.clueWordIds.length;
-	const canUseHint = interactive && cluesLeft > 0 && clueCandidates.length > 0;
+			visibleProgress.clueWordIds.length,
+	);
+	const replayClues = missingWords.length > 0 && clueCandidates.length === 0;
+	const canUseHint = interactive && (cluesLeft > 0 || replayClues);
 
 	const handlePathChange = useCallback(
 		(next: number[]) => {
@@ -282,6 +289,7 @@ function QuadratGame({
 	);
 
 	const playClue = (wordId: number) => {
+		lastPlayedClueRef.current = wordId;
 		setCluePlayback((current) => ({
 			wordId,
 			sequence: (current?.sequence ?? 0) + 1,
@@ -290,6 +298,22 @@ function QuadratGame({
 
 	const handleHint = () => {
 		if (!canUseHint) return;
+		if (replayClues) {
+			const lastIndex = missingWords.findIndex(
+				(slot) => slot.id === lastPlayedClueRef.current,
+			);
+			const choice = missingWords[(lastIndex + 1) % missingWords.length];
+			if (!choice) return;
+			const clue = clueTexts[choice.id];
+			if (clue) {
+				pendingClueToastsRef.current.delete(choice.id);
+				toast("Pista", { description: clue, duration: CLUE_TOAST_MS });
+			} else {
+				pendingClueToastsRef.current.add(choice.id);
+			}
+			playClue(choice.id);
+			return;
+		}
 		const choice =
 			clueCandidates[Math.floor(Math.random() * clueCandidates.length)];
 		if (!choice) return;
@@ -337,7 +361,10 @@ function QuadratGame({
 					]),
 				),
 				onReplay: (wordId) => {
-					setWordSheetOpen(false);
+					if (!isDesktop) {
+						boardRef.current?.focus({ preventScroll: true });
+						boardRef.current?.scrollIntoView({ block: "center" });
+					}
 					playClue(wordId);
 				},
 			}}
@@ -345,7 +372,13 @@ function QuadratGame({
 	) : null;
 
 	const wordsSection = (className: string) => (
-		<section aria-label="Paraules del dia" className={className}>
+		<section
+			ref={wordsRef}
+			id={WORD_LIST_ID}
+			aria-label="Paraules del dia"
+			tabIndex={-1}
+			className={className}
+		>
 			<h3 className="mb-3 text-xl font-extrabold tracking-tight">Paraules</h3>
 			{wordList}
 		</section>
@@ -443,7 +476,11 @@ function QuadratGame({
 								quadrat
 							/>
 						)}
-						<div className="w-[min(100cqw,calc(100cqh-4.5rem),28rem)] lg:w-full">
+						<div
+							ref={boardRef}
+							tabIndex={-1}
+							className="w-[min(100cqw,calc(100cqh-4.5rem),28rem)] lg:w-full"
+						>
 							{boardView}
 						</div>
 					</div>
@@ -457,32 +494,49 @@ function QuadratGame({
 						<div className="flex shrink-0 items-center justify-center gap-2">
 							<PuzzleHintButton
 								canUseHint={canUseHint}
-								label={`Pista (${frame ? cluesLeft : "–"})`}
-								description="Mantén premut per rebre la pista d'una paraula i veure on comença al tauler"
+								label={
+									frame && replayClues
+										? "Repassa pistes"
+										: `Pista (${frame ? cluesLeft : "–"})`
+								}
+								description={
+									replayClues
+										? "Mantén premut per tornar a veure una pista sense gastar-ne cap"
+										: "Mantén premut per rebre la pista d'una paraula i veure on comença al tauler"
+								}
 								onHint={handleHint}
 							/>
 							{isDesktop ? null : (
-								<QuadratWordSheet
-									foundCount={foundCount}
-									totalWords={totalWords}
-									open={wordSheetOpen}
-									onOpenChange={setWordSheetOpen}
-									triggerClassName="lg:hidden"
+								<Button
+									variant="ghost"
+									size="lg"
+									className="daily-pressable daily-pressable-action h-9 gap-2 touch-manipulation text-primary sm:h-10 lg:hidden"
+									disabled={foundCount === null}
+									aria-controls={frame ? WORD_LIST_ID : undefined}
+									onClick={() => {
+										const reduceMotion = window.matchMedia?.(
+											"(prefers-reduced-motion: reduce)",
+										).matches;
+										wordsRef.current?.focus({ preventScroll: true });
+										wordsRef.current?.scrollIntoView({
+											behavior: reduceMotion ? "instant" : "smooth",
+											block: "start",
+										});
+									}}
 								>
-									{wordList}
-								</QuadratWordSheet>
+									<span className="text-[0.9375rem]/5">Paraules</span>
+									<ChevronDown className="size-4" aria-hidden />
+								</Button>
 							)}
 						</div>
 					)}
 				</div>
 			</div>
-			{/* A finished board fills the phone screen as before; the list with its
-			    clues and definitions waits under it, as in the classic game. The
-			    page's own scroll reaches it because the board box above is exactly
-			    one screen tall. */}
-			{displayComplete && !isDesktop
+			{/* The page scrolls to the list on phones while the board keeps its
+			    viewport-sized layout. */}
+			{frame && !isDesktop
 				? wordsSection(
-						"mx-auto max-w-5xl px-4 pt-4 pb-[calc(env(safe-area-inset-bottom)+1.5rem)]",
+						"mx-auto max-w-5xl px-4 pt-4 pb-[calc(env(safe-area-inset-bottom)+1.5rem)] lg:hidden",
 					)
 				: null}
 		</>

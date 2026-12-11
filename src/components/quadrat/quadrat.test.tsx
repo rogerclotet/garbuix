@@ -262,14 +262,17 @@ it("finds a word by dragging, lowers its letters' counts and saves it", async ()
 		).toBe(true);
 	}
 
-	// On a phone the list waits in a sheet under the board.
-	fireEvent.click(
-		screen.getByRole("button", {
-			name: `Paraules, 1 de ${puzzle.wordSlots.length} trobades`,
-		}),
-	);
-	const sheet = await screen.findByRole("dialog", { name: "Paraules" });
-	expect(within(sheet).getByText(word.displayWord.toUpperCase())).toBeTruthy();
+	// The mobile list is part of the page and the shortcut moves focus to it.
+	const list = screen.getByRole("region", { name: "Paraules del dia" });
+	expect(within(list).getByText(word.displayWord.toUpperCase())).toBeTruthy();
+	const scrollToList = vi.fn();
+	Object.assign(list, { scrollIntoView: scrollToList });
+	fireEvent.click(screen.getByRole("button", { name: "Paraules" }));
+	expect(document.activeElement).toBe(list);
+	expect(scrollToList).toHaveBeenCalledExactlyOnceWith({
+		behavior: "smooth",
+		block: "start",
+	});
 	await waitFor(() =>
 		expect(word.path.map(usesOf)).toEqual(usesBefore.map((uses) => uses - 1)),
 	);
@@ -369,7 +372,44 @@ it("spends a clue on an unfound word and marks where it starts", async () => {
 	expect(within(list).getAllByText(/Per descobrir/)).toHaveLength(1);
 });
 
-it("replays a saved clue for four seconds and closes the mobile word list", async () => {
+it("keeps clues playable when unused credits outnumber unclued words", async () => {
+	const [clued, unclued, ...found] = privateSnapshot.words;
+	if (!clued || !unclued) throw new Error("Fixture needs two missing words");
+	const clueWordIds = [clued.id, ...found.slice(0, 5).map(({ id }) => id)];
+	const guessHashes = await Promise.all(
+		puzzle.validNormalizedGuesses
+			.slice(0, 60)
+			.map((word) => createGuessHash(puzzle.id, word)),
+	);
+	writeQuadratSave(null, puzzle.dateKey, {
+		...createEmptyProgressState({ id: puzzle.id, initialShuffledLetters: [] }),
+		guessedWordIds: found.map(({ id }) => id),
+		clueWordIds,
+		hintsUsed: clueWordIds.length,
+		guessHashes,
+	});
+	const { container } = renderQuadrat();
+	const request = await screen.findByRole("button", { name: "Pista (1)" });
+	fireEvent.click(request);
+	const replay = await screen.findByRole("button", {
+		name: "Repassa pistes",
+	});
+	expect(replay).toHaveProperty("disabled", false);
+	const saved = readQuadratSaves(null)[puzzle.dateKey];
+	expect(saved?.clueWordIds).toEqual([...clueWordIds, unclued.id]);
+	expect(saved?.hintsUsed).toBe(7);
+
+	for (const word of [clued, unclued]) {
+		fireEvent.click(replay);
+		expect(
+			container.querySelector(".quadrat-clue-ring")?.parentElement?.dataset
+				.cell,
+		).toBe(String(word.path[0]));
+	}
+	expect(readQuadratSaves(null)[puzzle.dateKey]).toEqual(saved);
+});
+
+it("returns from the mobile word list to replay a saved clue for four seconds", async () => {
 	const [clued] = privateSnapshot.words;
 	if (!clued) throw new Error("Fixture has no words");
 	writeQuadratSave(null, puzzle.dateKey, {
@@ -379,18 +419,22 @@ it("replays a saved clue for four seconds and closes the mobile word list", asyn
 	});
 	const { container } = renderQuadrat();
 	const hintButton = await screen.findByRole("button", { name: "Pista (2)" });
-	const wordsButton = screen.getByRole("button", { name: /^Paraules,/ });
+	const board = screen.getByRole("group", { name: /Tauler de lletres/ });
+	const boardContainer = board.parentElement;
+	if (!boardContainer) throw new Error("Board has no container");
+	const scrollToBoard = vi.fn();
+	Object.assign(boardContainer, { scrollIntoView: scrollToBoard });
 	const boardHighlight = () => container.querySelector(".quadrat-clue-ring");
 	expect(boardHighlight()).toBeNull();
 
-	fireEvent.click(wordsButton);
-	const sheet = screen.getByRole("dialog", { name: "Paraules" });
-	const replay = within(sheet).getByRole("button", {
+	const list = screen.getByRole("region", { name: "Paraules del dia" });
+	const replay = within(list).getByRole("button", {
 		name: /Mostra al tauler la pista/,
 	});
 	vi.useFakeTimers();
 	fireEvent.click(replay);
-	expect(screen.queryByRole("dialog", { name: "Paraules" })).toBeNull();
+	expect(document.activeElement).toBe(boardContainer);
+	expect(scrollToBoard).toHaveBeenCalledOnce();
 	expect(boardHighlight()?.parentElement?.dataset.cell).toBe(
 		String(clued.path[0]),
 	);
