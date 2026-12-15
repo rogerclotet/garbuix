@@ -1,4 +1,4 @@
-import { LogIn } from "lucide-react";
+import { LogIn, X } from "lucide-react";
 import { type RefObject, useEffect } from "react";
 import { TriesHistogram } from "@/components/leaderboard/tries-histogram";
 import {
@@ -6,7 +6,6 @@ import {
 	AlertDialogCancel,
 	AlertDialogContent,
 	AlertDialogDescription,
-	AlertDialogFooter,
 	AlertDialogHeader,
 	AlertDialogTitle,
 } from "@/components/ui/alert-dialog";
@@ -75,13 +74,21 @@ export function WinDialog({
 	return (
 		<AlertDialog open={open} onOpenChange={onOpenChange}>
 			<AlertDialogContent
-				className="max-h-[calc(100dvh-2rem)] w-[calc(100%-2rem)] gap-3 overflow-y-auto data-[size=default]:max-w-sm data-[size=default]:sm:max-w-md"
+				className="gap-3 max-[360px]:gap-1.5 data-[size=default]:max-w-sm data-[size=default]:sm:max-w-md"
 				onCloseAutoFocus={(event) => {
 					event.preventDefault();
 					triggerRef.current?.focus();
 				}}
 			>
-				<AlertDialogHeader>
+				<AlertDialogCancel
+					variant="ghost"
+					size="icon"
+					aria-label="Tancar"
+					className="absolute right-2 top-2 size-11 rounded-full"
+				>
+					<X className="size-5" />
+				</AlertDialogCancel>
+				<AlertDialogHeader className="px-8 sm:pl-0">
 					<AlertDialogTitle className="text-lg">Estadístiques</AlertDialogTitle>
 					<AlertDialogDescription>
 						El teu resultat d'avui.
@@ -136,10 +143,6 @@ export function WinDialog({
 						</Button>
 					</div>
 				) : null}
-
-				<AlertDialogFooter className="py-2">
-					<AlertDialogCancel>Tancar</AlertDialogCancel>
-				</AlertDialogFooter>
 			</AlertDialogContent>
 		</AlertDialog>
 	);

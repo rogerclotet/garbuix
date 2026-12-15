@@ -303,7 +303,7 @@ function DailyGame({
 											variant="ghost"
 											aria-haspopup="dialog"
 											onClick={() => setWinDialogOpen(true)}
-											className="shrink-0 text-primary"
+											className="shrink-0 text-primary max-sm:min-h-11"
 										>
 											Veure estadístiques
 										</Button>

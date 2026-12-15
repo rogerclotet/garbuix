@@ -1,12 +1,22 @@
 import { AlertDialog as AlertDialogPrimitive } from "radix-ui";
-import type * as React from "react";
+import * as React from "react";
 import { Button } from "@/components/ui/button";
 import { cn } from "@/lib/utils";
+
+// Radix alerts suppress outside interaction. Route backdrop clicks through
+// the same controlled close handler as Escape, including any busy-state guard.
+const OpenChangeContext = React.createContext<
+	((open: boolean) => void) | undefined
+>(undefined);
 
 function AlertDialog({
 	...props
 }: React.ComponentProps<typeof AlertDialogPrimitive.Root>) {
-	return <AlertDialogPrimitive.Root data-slot="alert-dialog" {...props} />;
+	return (
+		<OpenChangeContext.Provider value={props.onOpenChange}>
+			<AlertDialogPrimitive.Root data-slot="alert-dialog" {...props} />
+		</OpenChangeContext.Provider>
+	);
 }
 
 function AlertDialogTrigger({
@@ -48,14 +58,15 @@ function AlertDialogContent({
 }: React.ComponentProps<typeof AlertDialogPrimitive.Content> & {
 	size?: "default" | "sm";
 }) {
+	const onOpenChange = React.useContext(OpenChangeContext);
 	return (
 		<AlertDialogPortal>
-			<AlertDialogOverlay />
+			<AlertDialogOverlay onClick={() => onOpenChange?.(false)} />
 			<AlertDialogPrimitive.Content
 				data-slot="alert-dialog-content"
 				data-size={size}
 				className={cn(
-					"data-open:animate-in data-closed:animate-out data-closed:fade-out-0 data-open:fade-in-0 data-closed:zoom-out-95 data-open:zoom-in-95 bg-background ring-foreground/10 gap-4 rounded-xl p-4 ring-1 duration-100 data-[size=default]:max-w-xs data-[size=sm]:max-w-xs data-[size=default]:sm:max-w-sm group/alert-dialog-content fixed top-1/2 left-1/2 z-50 grid w-full -translate-x-1/2 -translate-y-1/2 outline-none",
+					"data-open:animate-in data-closed:animate-out data-closed:fade-out-0 data-open:fade-in-0 data-closed:zoom-out-95 data-open:zoom-in-95 bg-background ring-foreground/10 gap-4 rounded-xl p-4 ring-1 duration-100 data-[size=default]:max-w-xs data-[size=sm]:max-w-xs data-[size=default]:sm:max-w-sm group/alert-dialog-content fixed top-1/2 left-1/2 z-50 grid w-[calc(100%-2rem)] max-h-[calc(100dvh-2rem)] overflow-y-auto overscroll-contain max-sm:[&_button]:min-h-11 -translate-x-1/2 -translate-y-1/2 outline-none",
 					className,
 				)}
 				{...props}

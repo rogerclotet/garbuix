@@ -61,7 +61,7 @@ export function LeaderboardRow({
 				{rank ?? "–"}
 			</span>
 			{renderAvatar ? renderAvatar(avatar) : avatar}
-			<div className="flex min-w-0 flex-1 flex-col gap-0.5">
+			<div className="@container flex min-w-0 flex-1 flex-col gap-0.5">
 				<div className="flex min-w-0 items-baseline justify-between gap-2">
 					<span className="min-w-0 truncate text-sm font-medium">
 						{entry.name}
@@ -72,10 +72,13 @@ export function LeaderboardRow({
 					</div>
 				</div>
 				<div className="flex min-w-0 items-baseline justify-between gap-2 text-muted-foreground text-xs">
-					<span className="min-w-0 truncate">
-						{completed
-							? `Completat a les ${formatMadridTime(entry.completedAt ?? "")}`
-							: null}
+					<span className="relative min-w-0 truncate">
+						{completed ? (
+							<>
+								<span className="@max-[15rem]:sr-only">Completat a les </span>
+								{formatMadridTime(entry.completedAt ?? "")}
+							</>
+						) : null}
 					</span>
 					<span className="shrink-0">
 						{entry.clueCount} {entry.clueCount === 1 ? "pista" : "pistes"} ·{" "}
