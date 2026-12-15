@@ -12,6 +12,7 @@ import { PuzzleProgressPlaceholder } from "@/components/puzzle/puzzle-progress-p
 import { SimpleWordList } from "@/components/puzzle/simple-word-list";
 import { useDailyRollover } from "@/components/puzzle/use-daily-rollover";
 import { useDecodedProgress } from "@/components/puzzle/use-decoded-progress";
+import { useLetterLayout } from "@/components/puzzle/use-letter-layout";
 import { usePuzzleAnimations } from "@/components/puzzle/use-puzzle-animations";
 import { usePuzzleKeyboard } from "@/components/puzzle/use-puzzle-keyboard";
 import { useRevealedWords } from "@/components/puzzle/use-revealed-words";
@@ -50,6 +51,7 @@ export function Mini({ initialData }: { initialData: MiniPageData }) {
 
 function MiniGame({ data, expired }: { data: MiniPageData; expired: boolean }) {
 	const { puzzle, userId } = data;
+	const letterLayout = useLetterLayout();
 	const { progress, ready, dispatch, syncFailed } = useMiniProgress({
 		puzzle,
 		initialProgress: data.progress,
@@ -296,7 +298,7 @@ function MiniGame({ data, expired }: { data: MiniPageData; expired: boolean }) {
 								canSubmit={isMiniWordLength(guess.length)}
 								inline
 								aiClueMode={false}
-								layout="grid"
+								layout={letterLayout}
 								canUseHint={canUseHint}
 								currentGuess={guess}
 								guessInput={guessInput}
