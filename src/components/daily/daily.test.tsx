@@ -454,7 +454,17 @@ describe("Daily submit feedback", () => {
 		const dialog = await screen.findByRole("alertdialog", {
 			name: "Estadístiques",
 		});
-		fireEvent.click(within(dialog).getByRole("button", { name: "Tancar" }));
+		fireEvent.click(within(dialog).getByText("Estadístiques"));
+		expect(screen.getByRole("alertdialog")).toBe(dialog);
+		const backdrop = document.querySelector(
+			'[data-slot="alert-dialog-overlay"]',
+		);
+		if (!backdrop) throw new Error("Missing stats backdrop");
+		fireEvent.click(backdrop);
+		await waitFor(() => expect(document.activeElement).toBe(stats));
+		fireEvent.click(stats);
+		const close = await screen.findByRole("button", { name: "Tancar" });
+		fireEvent.click(close);
 		await waitFor(() => expect(document.activeElement).toBe(stats));
 	});
 

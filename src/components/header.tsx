@@ -4,12 +4,13 @@ import {
 	useRouter,
 	useRouterState,
 } from "@tanstack/react-router";
-import { ChevronLeft, HelpingHand, Share2, Trophy } from "lucide-react";
+import { ChevronLeft, HelpingHand, Share2 } from "lucide-react";
 import { HowToPlayDialog } from "@/components/daily/how-to-play-dialog";
 import {
 	setHowToPlayOpen,
 	useHowToPlayOpen,
 } from "@/components/daily/how-to-play-store";
+import { LeaderboardDialog } from "@/components/leaderboard/leaderboard-dialog";
 import { MiniHelpDialog } from "@/components/mini/mini-help-dialog";
 import { useGameShareAction } from "@/components/puzzle/game-share-store";
 import { QuadratHelpDialog } from "@/components/quadrat/quadrat-help-dialog";
@@ -32,7 +33,6 @@ import {
 } from "@/lib/use-rendered-route";
 
 const INNER_PAGE_TITLES: Record<string, string> = {
-	"/classificacio": "Classificació",
 	"/dies-anteriors": "Dies anteriors",
 	"/preferencies": "Preferències",
 	"/sobre-el-joc": "Sobre el joc",
@@ -98,7 +98,7 @@ export default function Header() {
 	};
 
 	// Share / trophy / help badge / avatar. The share action is the one the
-	// progress meters used to own. Inner pages (classificació, dies anteriors,
+	// progress meters used to own. Inner pages (dies anteriors,
 	// preferències) drop the share and ranking actions.
 	const actionButtons = (showNav: boolean) => (
 		<div className="flex items-center gap-1">
@@ -115,18 +115,7 @@ export default function Header() {
 					<Share2 className="size-5" />
 				</Button>
 			) : null}
-			{showNav && pathname !== "/classificacio" ? (
-				<Button
-					variant="ghost"
-					size="icon"
-					asChild
-					className="rounded-full size-10 text-foreground hover:bg-muted hover:text-foreground focus-visible:border-ring focus-visible:ring-ring/20 sm:size-9"
-				>
-					<Link to="/classificacio" aria-label="Classificació">
-						<Trophy className="size-5" />
-					</Link>
-				</Button>
-			) : null}
+			{showNav ? <LeaderboardDialog /> : null}
 			{pathname === "/" && helpRequestCount > 0 ? (
 				<Button
 					variant="ghost"
