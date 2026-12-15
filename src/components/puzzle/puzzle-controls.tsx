@@ -188,6 +188,16 @@ export function PuzzleControls({
 			}
 		: undefined;
 
+	// Keep every syllable at the same size, even after shuffling. Measure
+	// against the actual key so the row and wheel can shrink independently.
+	const longestLabel = Math.max(
+		...shuffledLetters.map((letter) => letter.length),
+	);
+	const labelStyle =
+		longestLabel > 1
+			? { fontSize: `min(1em, 40cqi, ${90 / longestLabel}cqi)` }
+			: undefined;
+
 	const renderLetterButton = (letter: string) => (
 		<Button
 			key={`letter-${letter}`}
@@ -199,6 +209,7 @@ export function PuzzleControls({
 				!isCircle && !isMobileGrid && "puzzle-cell",
 				isMobileGrid ? "text-2xl" : !isCircle && "text-xl",
 				keySizeClass,
+				labelStyle && "px-0 [container-type:inline-size]",
 				tutorialTarget?.kind === "letter" &&
 					tutorialTarget.letter === letter &&
 					"ring-2 ring-primary ring-offset-4 ring-offset-background bg-primary/10",
@@ -212,7 +223,11 @@ export function PuzzleControls({
 			}
 			onClick={(event) => runClickAction(event, () => onLetterClick(letter))}
 		>
-			{letter.toUpperCase()}
+			{labelStyle ? (
+				<span style={labelStyle}>{letter.toUpperCase()}</span>
+			) : (
+				letter.toUpperCase()
+			)}
 		</Button>
 	);
 

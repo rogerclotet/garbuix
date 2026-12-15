@@ -43,6 +43,28 @@ afterEach(() => {
 	vi.unstubAllGlobals();
 });
 
+it.each(["grid", "circle", "mobile-grid"] as const)(
+	"sizes every %s key label for the longest syllable",
+	(layout) => {
+		renderControls({
+			layout,
+			shuffledLetters: ["a", "pi", "mar", "tres", "la", "na"],
+		});
+		const keys = getLetterKeys();
+		expect(keys.map((key) => key.textContent)).toEqual([
+			"A",
+			"PI",
+			"MAR",
+			"TRES",
+			"LA",
+			"NA",
+		]);
+		for (const key of keys) {
+			expect(key.querySelector("span")?.style.fontSize).toContain("22.5cqi");
+		}
+	},
+);
+
 describe("PuzzleControls letter grid", () => {
 	it("keeps six letters in three columns with the submit beside them", () => {
 		renderControls({ layout: "grid", shuffledLetters: [..."abcdef"] });

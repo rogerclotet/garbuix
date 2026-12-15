@@ -10,6 +10,7 @@ import { PuzzleProgressPlaceholder } from "@/components/puzzle/puzzle-progress-p
 import { SimpleWordList } from "@/components/puzzle/simple-word-list";
 import { useDailyRollover } from "@/components/puzzle/use-daily-rollover";
 import { useDecodedProgress } from "@/components/puzzle/use-decoded-progress";
+import { useLetterLayout } from "@/components/puzzle/use-letter-layout";
 import { usePuzzleAnimations } from "@/components/puzzle/use-puzzle-animations";
 import { useRevealedWords } from "@/components/puzzle/use-revealed-words";
 import { useSyllableProgress } from "@/components/syllables/use-syllable-progress";
@@ -50,6 +51,7 @@ function SyllableGame({
 	expired: boolean;
 }) {
 	const { puzzle, userId } = data;
+	const letterLayout = useLetterLayout();
 	const { progress, ready, dispatch, syncFailed } = useSyllableProgress({
 		puzzle,
 		initialProgress: data.progress,
@@ -262,7 +264,7 @@ function SyllableGame({
 								canSubmit={guess.length > 0}
 								inline
 								aiClueMode={false}
-								layout="grid"
+								layout={letterLayout}
 								canUseHint={canUseHint}
 								currentGuess={guess
 									.map((cell) => cell.toUpperCase())
