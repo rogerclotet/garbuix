@@ -17,15 +17,12 @@ import type { PuzzleSubmitFeedback } from "./puzzle-types";
 // on it.
 export const KEYPAD_FALLBACK_HEIGHT = "17rem";
 
-// Circle layout: every size below is derived from this one clamp, set as the
-// --circle-key custom property on the wheel, so the keys, the submit button,
-// the wheel itself, and the letters' font size all scale together and in
-// proportion at any screen width instead of jumping between fixed sizes at
-// the sm/md breakpoints.
-const CIRCLE_KEY_SIZE = "clamp(3.25rem, 2.5rem + 3vw, 4rem)";
 // The wheel's width in full-size keys. It stays the same however many letters
 // the day has, so the panel around it never has to make room.
 const CIRCLE_WHEEL_KEYS = 3.4;
+// Reserve the action column and gap. Limit wheel height on short phones
+// so the crossword still has room above the keypad.
+const CIRCLE_KEY_SIZE = `min((100cqi - 4.25rem) / ${CIRCLE_WHEEL_KEYS}, clamp(3.25rem, 8svh, 4rem))`;
 // Distance between the centers of neighbouring letters, in key sizes. Six
 // full-size keys land exactly on it: they sit 1.2 keys from the center, and
 // neighbours on a hexagon are as far apart as the radius.
@@ -255,12 +252,13 @@ export function PuzzleControls({
 		</Button>
 	);
 
-	const actionClass = isMobileGrid
+	const compactActions = isMobileGrid || isCircle;
+	const actionClass = compactActions
 		? "h-full w-full bg-muted/50 px-0"
 		: "gap-2 h-9 sm:h-10";
 	const backspaceButton = (
 		<Button
-			variant={isMobileGrid ? "outline" : "ghost"}
+			variant={compactActions ? "outline" : "ghost"}
 			onPointerDown={(event) => runPressAction(event, onBackspace)}
 			onPointerUp={(event) => runPressAction(event, onBackspace)}
 			onClick={(event) => runClickAction(event, onBackspace)}
@@ -269,11 +267,11 @@ export function PuzzleControls({
 				actionClass,
 			)}
 			disabled={currentGuess.length === 0}
-			aria-label={isMobileGrid ? "Esborrar" : undefined}
-			title={isMobileGrid ? "Esborrar" : undefined}
+			aria-label={compactActions ? "Esborrar" : undefined}
+			title={compactActions ? "Esborrar" : undefined}
 		>
-			<Delete className={isMobileGrid ? "size-5" : "w-4 h-4"} />
-			{isMobileGrid ? null : "Esborrar"}
+			<Delete className={compactActions ? "size-5" : "w-4 h-4"} />
+			{compactActions ? null : "Esborrar"}
 		</Button>
 	);
 	const hintsRemaining = hintsUsed === null ? "–" : 3 - hintsUsed;
@@ -282,7 +280,7 @@ export function PuzzleControls({
 			canUseHint={canUseHint}
 			label={mini ? "Pista" : `Pista (${hintsRemaining})`}
 			compactLabel={
-				isMobileGrid ? (mini ? "" : String(hintsRemaining)) : undefined
+				compactActions ? (mini ? "" : String(hintsRemaining)) : undefined
 			}
 			description={
 				mini
@@ -297,7 +295,7 @@ export function PuzzleControls({
 	);
 	const shuffleButton = (
 		<Button
-			variant={isMobileGrid ? "outline" : "ghost"}
+			variant={compactActions ? "outline" : "ghost"}
 			onPointerDown={(event) => runPressAction(event, onShuffle)}
 			onPointerUp={(event) => runPressAction(event, onShuffle)}
 			onClick={(event) => runClickAction(event, onShuffle)}
@@ -305,11 +303,11 @@ export function PuzzleControls({
 				"daily-pressable daily-pressable-action touch-manipulation",
 				actionClass,
 			)}
-			aria-label={isMobileGrid ? "Barrejar" : undefined}
-			title={isMobileGrid ? "Barrejar" : undefined}
+			aria-label={compactActions ? "Barrejar" : undefined}
+			title={compactActions ? "Barrejar" : undefined}
 		>
-			<Shuffle className={isMobileGrid ? "size-5" : "w-4 h-4"} />
-			{isMobileGrid ? null : "Barrejar"}
+			<Shuffle className={compactActions ? "size-5" : "w-4 h-4"} />
+			{compactActions ? null : "Barrejar"}
 		</Button>
 	);
 	const actionButtons = (
@@ -318,6 +316,11 @@ export function PuzzleControls({
 			{hintButton}
 			{shuffleButton}
 		</>
+	);
+	const actionColumn = (
+		<div className="grid w-14 grid-rows-[repeat(3,minmax(2.875rem,1fr))] gap-2">
+			{actionButtons}
+		</div>
 	);
 	const guessDisplay = (
 		<PuzzleGuessDisplay
@@ -336,7 +339,7 @@ export function PuzzleControls({
 	// The keys for the wheel or the desktop and inline grid.
 	const lettersLayout = isMobileGrid ? null : isCircle ? (
 		<div
-			className="relative shrink-0 overflow-visible"
+			className="relative mx-auto overflow-visible"
 			style={
 				{
 					"--circle-key": `calc(${CIRCLE_KEY_SIZE} * ${circleKeyScale.toFixed(4)})`,
@@ -381,9 +384,9 @@ export function PuzzleControls({
 	);
 
 	const keypad = isMobileGrid ? null : isCircle ? (
-		<div className="flex w-full items-center justify-center gap-4 overflow-visible sm:gap-6">
-			<div className="flex flex-col-reverse gap-2 font-ui">{actionButtons}</div>
+		<div className="grid w-full max-w-lg grid-cols-[minmax(0,1fr)_3.5rem] gap-3 [container-type:inline-size]">
 			{lettersLayout}
+			{actionColumn}
 		</div>
 	) : (
 		<>
@@ -430,9 +433,7 @@ export function PuzzleControls({
 							>
 								{shuffledLetters.map(renderLetterButton)}
 							</div>
-							<div className="grid grid-rows-[repeat(3,minmax(2.875rem,1fr))] gap-2">
-								{actionButtons}
-							</div>
+							{actionColumn}
 						</div>
 					) : (
 						<div className="flex flex-col items-center gap-3 lg:gap-6">

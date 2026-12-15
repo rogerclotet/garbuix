@@ -99,6 +99,24 @@ describe("PuzzleControls letter wheel", () => {
 		return wheel;
 	}
 
+	it("keeps submit inside the wheel and compact actions after it", () => {
+		renderControls({ layout: "circle", shuffledLetters: [..."abcdef"] });
+		const wheel = getWheel();
+		expect(
+			wheel.contains(screen.getByRole("button", { name: "Comprovar" })),
+		).toBe(true);
+		const actions = wheel.nextElementSibling;
+		for (const [index, name] of [
+			"Esborrar",
+			"Pista (3)",
+			"Barrejar",
+		].entries()) {
+			const button = screen.getByRole("button", { name });
+			expect(actions?.children[index]).toBe(button);
+			expect(button.textContent).not.toContain(name);
+		}
+	});
+
 	it("keeps six letters at full size", () => {
 		renderControls({ layout: "circle", shuffledLetters: [..."abcdef"] });
 
