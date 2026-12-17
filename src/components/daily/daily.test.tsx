@@ -711,7 +711,7 @@ describe("Daily submit feedback", () => {
 	);
 
 	it.each([
-		["valid_but_not_in_puzzle", "Paraula extra"],
+		["already_found", "Ja l’has trobada"],
 		["not_in_dictionary", "No és al diccionari"],
 	] as const)(
 		"shows %s feedback on repeated submit and does not apply a duplicate event",

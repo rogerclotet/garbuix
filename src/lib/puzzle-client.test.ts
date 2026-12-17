@@ -134,7 +134,7 @@ describe("resolveGuess", () => {
 		expect(result.matchedSlotId).toBe(0);
 	});
 
-	it("re-emits valid_but_not_in_puzzle when the same valid non-puzzle word is guessed again", async () => {
+	it("marks an extra word as already found when repeated", async () => {
 		const puzzle = await buildTestPuzzle();
 		const guessHash = await createGuessHash(puzzle.id, "saco");
 		const progress = {
@@ -149,7 +149,7 @@ describe("resolveGuess", () => {
 			guess: "saco",
 		});
 
-		expect(result.kind).toBe("valid_but_not_in_puzzle");
+		expect(result.kind).toBe("already_found");
 		expect(result.isRepeatGuess).toBe(true);
 		expect(result.displayWord).toBeNull();
 		expect(result.matchedSlotId).toBeNull();
