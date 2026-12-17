@@ -518,6 +518,7 @@ it("counts saved extras and unlocks a requestable hint on the fifth distinct wor
 
 	const fifth = findExtraWordPath(4);
 	drag(board, fifth.path);
+	await screen.findByText("Paraula extra");
 	const hint = await screen.findByRole("button", { name: "Pista (1)" });
 	expect(meter.getAttribute("aria-valuenow")).toBe("0");
 	expect(rewardToast).toHaveBeenCalledWith("Pista desbloquejada!", {
@@ -528,6 +529,10 @@ it("counts saved extras and unlocks a requestable hint on the fifth distinct wor
 	);
 
 	drag(board, fifth.path);
+	await screen.findByText("Ja l’has trobada");
+	expect(screen.queryByText("Paraula extra")).toBeNull();
+	expect(readQuadratSaves(null)[puzzle.dateKey].bonusWordsFound).toBe(5);
+	expect(meter.getAttribute("aria-valuenow")).toBe("0");
 	await waitFor(() => expect(hint).toHaveProperty("disabled", false));
 	expect(rewardToast).toHaveBeenCalledTimes(1);
 	fireEvent.click(hint);

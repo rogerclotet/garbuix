@@ -67,27 +67,17 @@ export async function resolveGuess(options: {
 		};
 	}
 
-	// Word was tried before but isn't in the puzzle — repeat the original feedback
-	if (isDuplicateGuess) {
-		return {
-			kind: options.puzzle.validNormalizedGuesses.includes(normalizedGuess)
-				? ("valid_but_not_in_puzzle" as const)
-				: ("not_in_dictionary" as const),
-			isRepeatGuess: true,
-			displayWord: null,
-			guessHash,
-			normalizedGuess,
-			matchedSlotId: null,
-			unlockToken: null,
-		};
-	}
-
 	if (!matchedSlot) {
+		const valid =
+			options.puzzle.validNormalizedGuesses.includes(normalizedGuess);
+		const kind: GuessFeedbackKind = !valid
+			? "not_in_dictionary"
+			: isDuplicateGuess
+				? "already_found"
+				: "valid_but_not_in_puzzle";
 		return {
-			kind: options.puzzle.validNormalizedGuesses.includes(normalizedGuess)
-				? ("valid_but_not_in_puzzle" as const)
-				: ("not_in_dictionary" as const),
-			isRepeatGuess: false,
+			kind,
+			isRepeatGuess: isDuplicateGuess,
 			displayWord: null,
 			guessHash,
 			normalizedGuess,
