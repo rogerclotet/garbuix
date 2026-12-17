@@ -1,8 +1,8 @@
 import { ChevronDown, ListChecks } from "lucide-react";
 import { Dialog } from "radix-ui";
 import type { ReactNode } from "react";
+import { PuzzleActionButton } from "@/components/puzzle/puzzle-action-button";
 import { Button } from "@/components/ui/button";
-import { cn } from "@/lib/utils";
 
 // On a phone the board takes the screen, and the list waits in a sheet that
 // slides up from a button under it.
@@ -24,13 +24,8 @@ export function QuadratWordSheet({
 	return (
 		<Dialog.Root open={open} onOpenChange={onOpenChange}>
 			<Dialog.Trigger asChild>
-				<Button
-					variant="ghost"
-					size="lg"
-					className={cn(
-						"daily-pressable daily-pressable-action h-11 gap-2 touch-manipulation lg:h-10",
-						triggerClassName,
-					)}
+				<PuzzleActionButton
+					className={triggerClassName}
 					disabled={foundCount === null}
 					aria-label={
 						foundCount === null
@@ -43,7 +38,7 @@ export function QuadratWordSheet({
 					<span className="tabular-nums text-muted-foreground font-ui">
 						{foundCount ?? "–"}/{totalWords}
 					</span>
-				</Button>
+				</PuzzleActionButton>
 			</Dialog.Trigger>
 			<Dialog.Portal>
 				<Dialog.Overlay className="fixed inset-0 z-50 bg-black/20 duration-200 supports-backdrop-filter:backdrop-blur-xs data-[state=open]:animate-in data-[state=open]:fade-in-0 data-[state=closed]:animate-out data-[state=closed]:fade-out-0" />

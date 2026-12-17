@@ -10,11 +10,13 @@ import {
 	DailyWordsMeter,
 	ExtraWordsMeter,
 } from "@/components/daily/daily-status";
+import { PuzzleActionButton } from "@/components/puzzle/puzzle-action-button";
 import { HELD_FOUND_WORD_MS } from "@/components/puzzle/puzzle-animation-timing";
 import { PuzzleCompletion } from "@/components/puzzle/puzzle-completion";
 import { PuzzleConfetti } from "@/components/puzzle/puzzle-confetti";
 import { PuzzleGuessDisplay } from "@/components/puzzle/puzzle-guess-display";
 import { PuzzleHintButton } from "@/components/puzzle/puzzle-hint-button";
+import { PuzzleLayout } from "@/components/puzzle/puzzle-layout";
 import { PuzzleProgressPlaceholder } from "@/components/puzzle/puzzle-progress-placeholder";
 import { PuzzleTutorialPrompt } from "@/components/puzzle/puzzle-tutorial-prompt";
 import { useDailyRollover } from "@/components/puzzle/use-daily-rollover";
@@ -384,27 +386,22 @@ function QuadratGame({
 			tabIndex={-1}
 			className={className}
 		>
-			<h3 className="mb-3 text-xl font-extrabold tracking-tight">Paraules</h3>
+			<h3 className="puzzle-heading mb-4">Paraules</h3>
 			{wordList}
 		</section>
 	);
 
 	return (
 		<>
-			<div
-				className={`mx-auto flex h-full max-w-5xl flex-col gap-3 px-4 pt-2 pb-[calc(env(safe-area-inset-bottom)+0.75rem)] lg:grid lg:grid-cols-2 lg:grid-rows-[auto_minmax(0,1fr)] lg:gap-y-6 lg:px-6 lg:py-8 ${displayComplete ? "lg:gap-x-14" : "lg:gap-x-10"}`}
-			>
+			<PuzzleLayout className="flex flex-col gap-3 pb-[calc(env(safe-area-inset-bottom)+0.75rem)] lg:grid lg:grid-cols-2 lg:grid-rows-[auto_minmax(0,1fr)] lg:gap-x-8 lg:gap-y-6">
 				<PuzzleConfetti fire={celebrate && displayComplete} />
 				<div className="shrink-0 lg:col-span-2">
 					{displayComplete ? (
 						<>
 							<PuzzleCompletion
-								recap={{
-									kind: "stats",
-									attempts: visibleProgress.guessCount,
-									clues: visibleProgress.hintsUsed,
-									streak: currentStreak,
-								}}
+								attempts={visibleProgress.guessCount}
+								clues={visibleProgress.hintsUsed}
+								streak={currentStreak}
 							/>
 							<QuadratShareDialog
 								puzzle={puzzle}
@@ -512,10 +509,8 @@ function QuadratGame({
 								onHint={handleHint}
 							/>
 							{isDesktop ? null : (
-								<Button
-									variant="ghost"
-									size="lg"
-									className="daily-pressable daily-pressable-action h-11 gap-2 touch-manipulation text-primary lg:h-10 lg:hidden"
+								<PuzzleActionButton
+									className="text-primary lg:hidden"
 									disabled={foundCount === null}
 									aria-controls={frame ? WORD_LIST_ID : undefined}
 									onClick={() => {
@@ -529,19 +524,19 @@ function QuadratGame({
 										});
 									}}
 								>
-									<span className="text-[0.9375rem]/5">Paraules</span>
+									Paraules
 									<ChevronDown className="size-4" aria-hidden />
-								</Button>
+								</PuzzleActionButton>
 							)}
 						</div>
 					)}
 				</div>
-			</div>
+			</PuzzleLayout>
 			{/* The page scrolls to the list on phones while the board keeps its
 			    viewport-sized layout. */}
 			{frame && !isDesktop
 				? wordsSection(
-						"mx-auto max-w-5xl px-4 pt-4 pb-[calc(env(safe-area-inset-bottom)+1.5rem)] lg:hidden",
+						"puzzle-shell pt-4 pb-[calc(env(safe-area-inset-bottom)+1.5rem)] lg:hidden",
 					)
 				: null}
 		</>

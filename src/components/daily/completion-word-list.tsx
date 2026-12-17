@@ -66,7 +66,7 @@ export function CompletionWordList({
 							<li
 								key={word}
 								className={cn(
-									"max-w-full text-[13px] leading-[18px]",
+									"max-w-full text-sm leading-5",
 									isInPuzzle
 										? "font-extrabold text-primary"
 										: "text-muted-foreground",

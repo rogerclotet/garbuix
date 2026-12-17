@@ -8,7 +8,7 @@ const LEGACY_ANON_IDENTITY_KEY = "paraules-anon-identity-v1";
 const ANON_LB_REPORTED_KEY = "paraules-anon-leaderboard-reported-v1";
 const SKIP_SHARE_PREVIEW_KEY = "paraules-skip-share-preview-v1";
 const VIBRATION_KEY = "paraules-vibration-v1";
-const LETTER_LAYOUT_KEY = "paraules-letter-layout-v1";
+export const LETTER_LAYOUT_KEY = "paraules-letter-layout-v1";
 
 // What was last reported to the leaderboard for this device, so a reload
 // doesn't replay it. Carries every field the score is built from, not just the
@@ -179,6 +179,7 @@ export function getLetterLayout(): LetterLayout {
 export function setLetterLayout(layout: LetterLayout): void {
 	if (typeof window === "undefined") return;
 	try {
+		document.documentElement.dataset.letterLayout = layout;
 		window.localStorage.setItem(LETTER_LAYOUT_KEY, layout);
 	} catch {
 		// Best-effort persistence; ignore storage failures.
