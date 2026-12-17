@@ -1,16 +1,22 @@
 import {
 	type CSSProperties,
+	type KeyboardEvent,
 	type PointerEvent,
+	useEffect,
 	useId,
 	useMemo,
 	useRef,
+	useState,
 } from "react";
 import { HELD_FOUND_WORD_MS } from "@/components/puzzle/puzzle-animation-timing";
 import {
 	canExtendPath,
+	getCellCol,
+	getCellRow,
 	getQuadratCellCenter,
 	isConnectionAvailable,
 	QUADRAT_TILE_PITCH as PITCH,
+	QUADRAT_NEIGHBORS,
 	type QuadratBoardState,
 	QUADRAT_BOARD_SPAN as SPAN,
 } from "@/lib/quadrat-board";
@@ -110,7 +116,7 @@ function ClueLine({ cells }: { cells: readonly [number, number] }) {
 }
 
 export function QuadratBoard({
-	ariaLabel = "Tauler de lletres. Arrossega d'una lletra a l'altra per formar una paraula.",
+	ariaLabel = "Tauler de lletres",
 	letters,
 	connections,
 	board,
@@ -120,6 +126,7 @@ export function QuadratBoard({
 	clueHighlight,
 	flashPath,
 	guidePath = NO_GUIDE,
+	readOnly = false,
 	onPathChange,
 	onRelease,
 }: {
@@ -127,7 +134,7 @@ export function QuadratBoard({
 	letters: string[];
 	connections: QuadratConnection[];
 	board: QuadratBoardState;
-	// The drag in progress.
+	readOnly?: boolean;
 	path: number[];
 	interactive: boolean;
 	// A finished board shows every letter and line plainly, without counts.
@@ -143,7 +150,90 @@ export function QuadratBoard({
 }) {
 	const boardRef = useRef<HTMLFieldSetElement>(null);
 	// The live drag, read by pointer handlers between renders.
-	const dragRef = useRef<{ pointerId: number; path: number[] } | null>(null);
+	const dragRef = useRef<{
+		pointerId: number;
+		path: number[];
+		moved: boolean;
+		repeat: boolean;
+	} | null>(null);
+	const [focusCell, setFocusCell] = useState(
+		() => CELLS.find((cell) => canExtendPath(board, [], cell)) ?? 0,
+	);
+	const instructions = useId();
+	const Tile = readOnly || complete ? "div" : "button";
+
+	useEffect(() => {
+		if (!interactive || !path.length) return;
+		function cancelOutside(event: globalThis.PointerEvent) {
+			if (
+				!dragRef.current &&
+				event.target instanceof Node &&
+				!boardRef.current?.contains(event.target)
+			)
+				onPathChange([]);
+		}
+		document.addEventListener("pointerdown", cancelOutside, true);
+		return () =>
+			document.removeEventListener("pointerdown", cancelOutside, true);
+	}, [interactive, path.length, onPathChange]);
+
+	function step(current: number[], cell: number) {
+		if (cell === current.at(-2)) return current.slice(0, -1);
+		return canExtendPath(board, current, cell) ? [...current, cell] : current;
+	}
+
+	function activate(cell: number) {
+		if (!interactive || dragRef.current) return;
+		if (cell === path.at(-1)) onRelease(path);
+		else {
+			const next = step(path, cell);
+			if (next !== path) onPathChange(next);
+		}
+	}
+
+	function handleKey(event: KeyboardEvent, cell: number) {
+		if (!interactive || event.altKey || event.metaKey || event.ctrlKey) return;
+		const row = getCellRow(cell);
+		const col = getCellCol(cell);
+		let next = cell;
+		switch (event.key) {
+			case "ArrowLeft":
+				if (col > 0) next--;
+				break;
+			case "ArrowRight":
+				if (col < QUADRAT_SIZE - 1) next++;
+				break;
+			case "ArrowUp":
+				if (row > 0) next -= QUADRAT_SIZE;
+				break;
+			case "ArrowDown":
+				if (row < QUADRAT_SIZE - 1) next += QUADRAT_SIZE;
+				break;
+			case "Escape":
+				if (!path.length) return;
+				dragRef.current = null;
+				onPathChange([]);
+				break;
+			case "Backspace":
+				if (!dragRef.current && path.length) onPathChange(path.slice(0, -1));
+				break;
+			case "Enter":
+				if (!event.repeat && !dragRef.current && path.length) onRelease(path);
+				break;
+			case " ":
+				if (!event.repeat && cell !== path.at(-1)) activate(cell);
+				break;
+			default:
+				return;
+		}
+		event.preventDefault();
+		event.stopPropagation();
+		if (next !== cell)
+			boardRef.current
+				?.querySelector<HTMLElement>(`[data-cell="${next}"]`)
+				?.focus();
+	}
+
 	const visibleConnections = complete
 		? connections
 		: connections.filter(({ cells: [from, to] }) =>
@@ -167,10 +257,18 @@ export function QuadratBoard({
 		const point = toBoardUnits(event);
 		const cell = point && findCellAt(point.x, point.y, START_HIT_RADIUS);
 		if (cell == null || !canExtendPath(board, [], cell)) return;
+		const repeat = cell === path.at(-1);
+		const next = step(path, cell);
+		if (!repeat && next === path) return;
 		event.preventDefault();
 		event.currentTarget.setPointerCapture(event.pointerId);
-		dragRef.current = { pointerId: event.pointerId, path: [cell] };
-		onPathChange([cell]);
+		dragRef.current = {
+			pointerId: event.pointerId,
+			path: next,
+			moved: false,
+			repeat,
+		};
+		if (!repeat) onPathChange(next);
 	};
 
 	const extendDrag = (point: { x: number; y: number }) => {
@@ -178,13 +276,10 @@ export function QuadratBoard({
 		if (!drag) return;
 		const cell = findCellAt(point.x, point.y, MOVE_HIT_RADIUS);
 		if (cell == null || cell === drag.path.at(-1)) return;
-		if (cell === drag.path.at(-2)) {
-			drag.path = drag.path.slice(0, -1);
-		} else if (canExtendPath(board, drag.path, cell)) {
-			drag.path = [...drag.path, cell];
-		} else {
-			return;
-		}
+		const next = step(drag.path, cell);
+		if (next === drag.path) return;
+		drag.moved = true;
+		drag.path = next;
 		onPathChange(drag.path);
 	};
 
@@ -203,7 +298,8 @@ export function QuadratBoard({
 		const drag = dragRef.current;
 		if (drag?.pointerId !== event.pointerId) return;
 		dragRef.current = null;
-		onRelease(drag.path);
+		// Only a stroke or a second tap on the endpoint commits a guess.
+		if (interactive && (drag.moved || drag.repeat)) onRelease(drag.path);
 	};
 
 	const handlePointerCancel = (event: PointerEvent<HTMLFieldSetElement>) => {
@@ -211,6 +307,26 @@ export function QuadratBoard({
 		dragRef.current = null;
 		onPathChange([]);
 	};
+
+	function describeCell(cell: number) {
+		const position = (i: number) =>
+			`fila ${getCellRow(i) + 1}, columna ${getCellCol(i) + 1}`;
+		const neighbors = (QUADRAT_NEIGHBORS[cell] ?? []).filter((i) =>
+			isConnectionAvailable(board, cell, i),
+		);
+		const connections = neighbors
+			.map((i) => `${letters[i]?.toUpperCase()}, ${position(i)}`)
+			.join("; ");
+		const action =
+			cell === path.at(-1)
+				? "Comprova la paraula."
+				: cell === path.at(-2)
+					? "Desfés l’última lletra."
+					: canExtendPath(board, path, cell)
+						? "Disponible."
+						: "No disponible.";
+		return `${position(cell)}. ${action}${connections ? ` Connexions: ${connections}` : ""}`;
+	}
 
 	const pathConnections = path
 		.slice(1)
@@ -232,13 +348,28 @@ export function QuadratBoard({
 			ref={boardRef}
 			aria-label={ariaLabel}
 			aria-disabled={!interactive}
+			aria-describedby={interactive ? instructions : undefined}
 			className="relative m-0 aspect-square w-full min-w-0 touch-none select-none border-0 p-0 [container-type:inline-size]"
 			onPointerDown={handlePointerDown}
 			onPointerMove={handlePointerMove}
 			onPointerUp={handlePointerUp}
 			onPointerCancel={handlePointerCancel}
+			onLostPointerCapture={handlePointerCancel}
 			onContextMenu={(event) => event.preventDefault()}
 		>
+			{Tile === "button" && (
+				<>
+					<span className="sr-only" id={instructions}>
+						Toca les lletres o arrossega el dit per formar una paraula. Fletxes
+						per moure’t, espai per triar, retrocés per desfer, retorn per
+						comprovar i Esc per esborrar. També pots tornar a tocar l’última
+						lletra per comprovar la paraula.
+					</span>
+					<span className="sr-only" aria-live="polite" aria-atomic="true">
+						{path.map((i) => letters[i]).join(" ")}
+					</span>
+				</>
+			)}
 			<svg
 				viewBox={`0 0 ${SPAN} ${SPAN}`}
 				className="pointer-events-none absolute inset-0 size-full overflow-visible"
@@ -299,10 +430,25 @@ export function QuadratBoard({
 				// Only dimming fades: a tile joins the drag the moment the finger
 				// reaches it.
 				return (
-					<div
+					<Tile
 						key={cell}
+						{...(Tile === "button"
+							? {
+									type: "button" as const,
+									tabIndex: interactive && focusCell === cell ? 0 : -1,
+									"aria-pressed": selected,
+									"aria-disabled": !interactive || uses === 0,
+									"aria-description": describeCell(cell),
+									onFocus: () => setFocusCell(cell),
+									onKeyDown: (event: KeyboardEvent) => handleKey(event, cell),
+									// Pointer gestures are handled by the fieldset. Assistive
+									// technology can activate a tile directly without a pointer.
+									onClick: (event: React.MouseEvent) => {
+										if (event.detail === 0) activate(cell);
+									},
+								}
+							: { role: "img" })}
 						data-cell={cell}
-						role="img"
 						aria-label={
 							complete
 								? label
@@ -311,7 +457,7 @@ export function QuadratBoard({
 									: `${label}, ${uses} paraules`
 						}
 						className={cn(
-							"puzzle-cell quadrat-cell absolute flex items-center justify-center border-2 font-bold leading-none transition-opacity duration-300",
+							"puzzle-cell quadrat-cell absolute p-0 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-primary focus-visible:opacity-100 flex items-center justify-center border-2 font-bold leading-none transition-opacity duration-300",
 							selected
 								? "border-primary bg-primary text-primary-foreground"
 								: guideCells.has(cell)
@@ -350,7 +496,7 @@ export function QuadratBoard({
 								{uses}
 							</span>
 						) : null}
-					</div>
+					</Tile>
 				);
 			})}
 		</fieldset>

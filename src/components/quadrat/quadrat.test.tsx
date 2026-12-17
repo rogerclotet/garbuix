@@ -285,6 +285,21 @@ it("finds a word by dragging, lowers its letters' counts and saves it", async ()
 	]);
 });
 
+it("cancels an interrupted selection without submitting on the later release", async () => {
+	const { container } = renderQuadrat();
+	const board = await screen.findByRole("group", { name: /Tauler de lletres/ });
+	const [word] = privateSnapshot.words;
+	if (!word) throw new Error("Fixture has no words");
+	drag(board, word.path, false);
+	fireEvent.pointerCancel(board, { pointerId: 1 });
+	fireEvent.pointerUp(board, { pointerId: 1 });
+	expect(
+		container.querySelector('[data-slot="current-guess"]')?.textContent,
+	).toBe("");
+	expect(container.querySelector('[data-slot="submit-feedback"]')).toBeNull();
+	expect(readQuadratSaves(null)[puzzle.dateKey]).toBeUndefined();
+});
+
 it("cancels a drag shorter than a word without counting it", async () => {
 	const { container } = renderQuadrat();
 	const board = await screen.findByRole("group", { name: /Tauler de lletres/ });

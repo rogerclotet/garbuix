@@ -37,9 +37,9 @@ const STEP_COPY: Record<
 	{ title: string; instruction: string }
 > = {
 	drag: {
-		title: "Arrossega per formar PORTA",
+		title: "Forma la paraula PORTA",
 		instruction:
-			"Posa el dit a la P i arrossega'l per la O, la R i la T fins a la A. Quan l'aixequis, es comprova la paraula.",
+			"Segueix les lletres marcades de la P a la A. Arrossega el dit i deixa’l anar, o toca les lletres una a una i torna a tocar la A per comprovar la paraula.",
 	},
 	follow: {
 		title: "Els números baixen",
