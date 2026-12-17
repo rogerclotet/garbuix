@@ -1,6 +1,7 @@
 import { Lightbulb } from "lucide-react";
 import type { PointerEvent } from "react";
 import { useEffect, useRef, useState } from "react";
+import { toast } from "sonner";
 import { Button } from "@/components/ui/button";
 import { cn } from "@/lib/utils";
 
@@ -46,6 +47,7 @@ export function PuzzleHintButton({
 		if (!canUseHint) return;
 		if (event.pointerType === "mouse" && event.button !== 0) return;
 		event.preventDefault();
+		toast.dismiss("hint-hold");
 		event.currentTarget.setPointerCapture(event.pointerId);
 
 		const startTime = performance.now();
@@ -72,7 +74,12 @@ export function PuzzleHintButton({
 		<Button
 			variant={compact ? "outline" : "ghost"}
 			onPointerDown={handleHintPointerDown}
-			onPointerUp={cancelHintHold}
+			onPointerUp={() => {
+				if (hintHoldFrameRef.current !== null) {
+					toast.info(description, { id: "hint-hold", duration: 3000 });
+				}
+				cancelHintHold();
+			}}
 			onPointerLeave={cancelHintHold}
 			onPointerCancel={cancelHintHold}
 			onClick={(event) => {
@@ -84,7 +91,7 @@ export function PuzzleHintButton({
 				"daily-pressable daily-pressable-action touch-manipulation relative overflow-hidden select-none",
 				compact
 					? "h-full w-full gap-0.5 bg-muted/50 px-0 tabular-nums"
-					: "gap-2 h-9 sm:h-10",
+					: "gap-2 h-11 lg:h-10",
 				highlighted &&
 					"ring-2 ring-amber-500 ring-offset-2 ring-offset-background bg-amber-500/10",
 			)}

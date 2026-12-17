@@ -8,7 +8,7 @@ export const Route = createFileRoute("/dies-anteriors")({
 	head: () =>
 		pageHead({
 			path: "/dies-anteriors",
-			title: "Dies anteriors · Garbuix!",
+			title: "Historial · Garbuix!",
 			description:
 				"Consulta la solució dels mots encreuats d’ahir i el teu historial de partides a Garbuix.",
 		}),

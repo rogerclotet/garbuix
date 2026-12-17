@@ -18,6 +18,7 @@ import { usePuzzleKeyboard } from "@/components/puzzle/use-puzzle-keyboard";
 import { openSignIn } from "@/components/sign-in/sign-in-store";
 import { Button } from "@/components/ui/button";
 import { WORD_LIST_SECTION_ID } from "@/lib/clue-request-types";
+import { triggerHaptic } from "@/lib/haptics";
 import {
 	buildCellLetters,
 	buildRevealedCells,
@@ -226,7 +227,6 @@ function DailyGame({
 	const {
 		currentGuess,
 		updateGuess,
-		triggerHaptic,
 		runPressAction,
 		runClickAction,
 		handleGuess,

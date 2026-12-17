@@ -20,8 +20,8 @@ import { withGameHistory } from "@/lib/game-history";
 import Header from "./header";
 
 vi.mock("@/lib/use-active-session-user", () => ({
-	useActiveSessionUser: () => ({
-		activeUser: null,
+	useActiveSessionUser: (activeUser: unknown) => ({
+		activeUser,
 		session: { isPending: false },
 	}),
 }));
@@ -42,9 +42,9 @@ afterEach(() => {
 	vi.restoreAllMocks();
 });
 
-async function setup(initialEntry = "/") {
+async function setup(initialEntry = "/", signedIn = false) {
 	const root = createRootRoute({
-		loader: () => ({ sessionUser: null }),
+		loader: () => ({ sessionUser: signedIn ? { name: "Joana" } : null }),
 		component: Header,
 	});
 	const routeTree = root.addChildren(
@@ -52,6 +52,7 @@ async function setup(initialEntry = "/") {
 			"/",
 			"/mini",
 			"/mini/dies-anteriors",
+			"/sillabes",
 			"/quadrat",
 			"/quadrat/dies-anteriors",
 			"/preferencies",
@@ -61,7 +62,7 @@ async function setup(initialEntry = "/") {
 	const history = createMemoryHistory({ initialEntries: [initialEntry] });
 	const router = createRouter({ routeTree, history: withGameHistory(history) });
 	render(<RouterProvider router={router} />);
-	await screen.findByRole("button", { name: "Obrir el menú" });
+	await screen.findByRole("button", { name: /^Obrir el menú/ });
 	return router;
 }
 
@@ -181,14 +182,27 @@ it("links to the Reddit community above the other navigation items", async () =>
 	expect(link.getAttribute("target")).toBe("_blank");
 });
 
-it("leaves the Reddit community out of the mini menu", async () => {
-	await setup("/mini");
-	openMenu();
-	await screen.findByRole("menuitem", { name: "Historial" });
-	expect(
-		screen.queryByRole("menuitem", { name: "Comunitat de Reddit" }),
-	).toBeNull();
-});
+it.each(["/mini", "/quadrat", "/sillabes"])(
+	"offers preferences without Reddit on %s",
+	async (path) => {
+		const router = await setup(path);
+		openMenu();
+		await screen.findByRole("menuitem", { name: "Historial" });
+		expect(
+			screen
+				.getByRole("menuitem", { name: "Preferències" })
+				.getAttribute("href"),
+		).toBe(`/preferencies?joc=${path.slice(1)}`);
+		expect(
+			screen.queryByRole("menuitem", { name: "Comunitat de Reddit" }),
+		).toBeNull();
+		fireEvent.click(screen.getByRole("menuitem", { name: "Preferències" }));
+		await screen.findByRole("heading", { name: "Preferències" });
+		fireEvent.click(screen.getByRole("button", { name: "Tornar" }));
+		await waitFor(() => expect(router.state.location.pathname).toBe(path));
+		expect(router.history.location.state.__TSR_index).toBe(0);
+	},
+);
 
 it("keeps Quadrat sharing in the header of its puzzle while a completed board publishes it", async () => {
 	const router = await setup("/quadrat");
@@ -211,3 +225,21 @@ it("keeps Quadrat sharing in the header of its puzzle while a completed board pu
 	board.unmount();
 	expect(share()).toBeNull();
 });
+
+it.each(["/", "/mini", "/sillabes", "/quadrat"])(
+	"keeps the profile link exclusive to Classic and sign-out reachable from %s",
+	async (path) => {
+		await setup(path, true);
+		fireEvent.pointerDown(
+			screen.getByRole("button", { name: "Obrir el menú de Joana" }),
+			{ button: 0, ctrlKey: false, pointerType: "mouse" },
+		);
+		await screen.findByRole("menuitem", { name: "Preferències" });
+		expect(
+			Boolean(screen.queryByRole("menuitem", { name: "Obrir el perfil" })),
+		).toBe(path === "/");
+		expect(
+			Boolean(screen.queryByRole("menuitem", { name: "Tancar sessió" })),
+		).toBe(path !== "/");
+	},
+);

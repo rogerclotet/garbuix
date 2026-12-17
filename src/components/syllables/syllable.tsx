@@ -15,6 +15,7 @@ import { usePuzzleAnimations } from "@/components/puzzle/use-puzzle-animations";
 import { useRevealedWords } from "@/components/puzzle/use-revealed-words";
 import { useSyllableProgress } from "@/components/syllables/use-syllable-progress";
 import { Button } from "@/components/ui/button";
+import { triggerHaptic } from "@/lib/haptics";
 import { createPuzzleEvent } from "@/lib/puzzle-client";
 import {
 	buildCellLetters,
@@ -111,6 +112,7 @@ function SyllableGame({
 
 	const appendSyllable = useCallback(
 		(letter: string) => {
+			triggerHaptic();
 			clearSubmitFeedback();
 			setGuess((current) =>
 				current.join("").length + letter.length <= 12
@@ -121,6 +123,7 @@ function SyllableGame({
 		[clearSubmitFeedback],
 	);
 	const backspace = useCallback(() => {
+		triggerHaptic();
 		clearSubmitFeedback();
 		setGuess((current) => current.slice(0, -1));
 	}, [clearSubmitFeedback]);
@@ -133,6 +136,7 @@ function SyllableGame({
 			submitting.current
 		)
 			return;
+		triggerHaptic("submit");
 		submitting.current = true;
 		setBusy(true);
 		try {
@@ -168,11 +172,13 @@ function SyllableGame({
 		if (!canUseHint || expired || busy) return;
 		const cellKey = getRandomHintCellKey(puzzle, revealedCells);
 		if (!cellKey) return;
+		triggerHaptic();
 		dispatch(createPuzzleEvent("hint_used", { cellKey }));
 	};
 
 	const shuffle = () => {
 		if (!canPlay || complete || expired || busy) return;
+		triggerHaptic();
 		dispatch(
 			createPuzzleEvent("letters_shuffled", {
 				shuffledLetters: shuffleArray(progress.shuffledLetters),

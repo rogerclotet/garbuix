@@ -48,16 +48,16 @@ export function ExtraWordsMeter({
 				className="absolute inset-y-0 left-0 bg-blue-500/25 transition-[width] duration-500 ease-out"
 				style={{ width: `${bonusPercent}%` }}
 			/>
-			<div className="relative flex h-full items-center justify-between gap-2 px-2.5 text-[11px] font-semibold font-ui">
+			<div className="relative flex h-full items-center justify-between gap-2 px-2.5 text-xs font-semibold font-ui">
 				<span className="flex items-baseline gap-1">
-					<span className="tabular-nums text-xs text-blue-700 dark:text-blue-300">
+					<span className="tabular-nums text-xs text-blue-900 dark:text-blue-100">
 						{bonusCount}
 					</span>
-					<span className="ml-1 hidden text-blue-700/70 dark:text-blue-300/70 sm:inline">
-						paraules extra
+					<span className="ml-1 text-blue-900 dark:text-blue-100">
+						{bonusCount === 1 ? "paraula extra" : "paraules extra"}
 					</span>
 				</span>
-				<span className="tabular-nums text-blue-700/70 dark:text-blue-300/70">
+				<span className="tabular-nums text-blue-900 dark:text-blue-100">
 					{wordsToNextClue} per a {reward}
 				</span>
 			</div>
@@ -88,17 +88,17 @@ export function DailyWordsMeter({
 				className="absolute inset-y-0 left-0 bg-primary/15 transition-[width] duration-500 ease-out"
 				style={{ width: `${percent}%` }}
 			/>
-			<div className="relative flex h-full items-center justify-between gap-2 px-2.5 text-[11px] font-semibold font-ui">
+			<div className="relative flex h-full items-center justify-between gap-2 px-2.5 text-xs font-semibold font-ui">
 				<span className="flex items-baseline gap-1">
 					<span className="text-foreground tabular-nums text-xs">
 						{foundCount}
 					</span>
-					<span className="text-muted-foreground/50">/</span>
+					<span className="text-muted-foreground">/</span>
 					<span className="text-muted-foreground tabular-nums">
 						{totalWords}
 					</span>
-					<span className="ml-1 hidden text-muted-foreground sm:inline">
-						paraules
+					<span className="ml-1 text-muted-foreground">
+						{totalWords === 1 ? "paraula" : "paraules"}
 					</span>
 				</span>
 				<span className="text-muted-foreground tabular-nums">

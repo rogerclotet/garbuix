@@ -443,63 +443,55 @@ code {
 		var(--guess-letter-delay, 0ms), var(--pangram-wave-delay, 0ms);
 }
 
-@keyframes daily-submit-feedback-burst {
-	0% {
-		transform: scale(1);
+@keyframes guess-fade {
+	0%,
+	78% {
 		opacity: 1;
 	}
-
-	68% {
-		transform: scale(1.08);
-		opacity: 1;
-	}
-
 	100% {
-		transform: scale(1.08);
-		opacity: 0;
-	}
-}
-
-.daily-submit-feedback {
-	animation: daily-submit-feedback-burst 480ms cubic-bezier(0.2, 0.82, 0.24, 1)
-		both;
-	text-shadow: 0 0 0.35rem color-mix(in srgb, currentColor 16%, transparent);
-	will-change: transform, opacity;
-}
-
-/* A found word pops in, stays readable, and fades out at the very end. */
-@keyframes held-found-word {
-	0% {
-		transform: scale(1);
-	}
-
-	12% {
-		transform: scale(1.1);
-	}
-
-	24% {
-		transform: scale(1);
-	}
-
-	82% {
-		opacity: 1;
-	}
-
-	100% {
-		transform: scale(1);
 		opacity: 0;
 	}
 }
 
 .held-found-word {
-	animation: held-found-word 1600ms ease-out both;
-	will-change: transform, opacity;
+	animation: guess-fade 1400ms ease-out both;
 }
 
-.daily-submit-feedback-reduced-motion {
+/* Let the check take up space gradually so the word starts centered. */
+@keyframes guess-check-in {
+	from {
+		margin-left: 0;
+		width: 0;
+		opacity: 0;
+	}
+}
+
+@media (prefers-reduced-motion: no-preference) {
+	.guess-check {
+		animation: guess-check-in 160ms ease-out both;
+	}
+}
+
+@keyframes guess-rise {
+	from {
+		transform: translateY(0);
+	}
+	75% {
+		transform: translateY(-0.75rem);
+	}
+	to {
+		transform: translateY(-1.25rem);
+	}
+}
+
+.guess-verdict {
+	animation: guess-rise ease-out both;
+	animation-duration: inherit;
+}
+
+.daily-submit-feedback-reduced-motion,
+.daily-submit-feedback-reduced-motion .guess-verdict {
 	animation: none;
-	text-shadow: none;
-	will-change: auto;
 }
 
 .daily-pressable {
@@ -686,10 +678,9 @@ code {
 		animation: none;
 	}
 
-	.daily-submit-feedback {
+	.held-found-word,
+	.guess-verdict {
 		animation: none;
-		text-shadow: none;
-		will-change: auto;
 	}
 
 	.daily-pressable-key:active,

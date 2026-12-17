@@ -98,7 +98,9 @@ it("requires a full clue hold, cancels early release, and keeps keyboard activat
 	});
 });
 
-it("colors submitted words, flies correct letters into the board, and clears feedback on typing", async () => {
+it("explains submitted words, flies correct letters into the board, and clears feedback on typing", async () => {
+	const vibrate = vi.fn();
+	vi.stubGlobal("navigator", { vibrate });
 	const { data, word } = await fixture();
 	const { container } = render(<Mini initialData={data} />);
 	await screen.findByRole("group", { name: "Forma una paraula" });
@@ -106,9 +108,12 @@ it("colors submitted words, flies correct letters into the board, and clears fee
 	fireEvent.keyDown(window, { key: "Enter" });
 	await waitFor(() => {
 		expect(
-			container.querySelector('[data-feedback-kind="new_word"]')?.className,
-		).toContain("text-teal-600");
+			container.querySelector('[data-feedback-kind="new_word"]')?.textContent,
+		).toContain("Paraula trobada");
 	});
+	expect(vibrate).toHaveBeenCalledWith(14);
+	expect(vibrate).toHaveBeenCalledWith(18);
+	expect(vibrate).toHaveBeenCalledWith([14, 28, 20]);
 	await waitFor(() => {
 		expect(container.querySelectorAll("[data-flying-letter]")).toHaveLength(
 			word.length,
@@ -139,8 +144,8 @@ it("colors submitted words, flies correct letters into the board, and clears fee
 	await waitFor(() => {
 		expect(
 			container.querySelector('[data-feedback-kind="already_found"]')
-				?.className,
-		).toContain("text-muted-foreground");
+				?.textContent,
+		).toContain("Ja l’has trobada");
 	});
 	expect(container.querySelector("[data-flying-letter]")).toBeNull();
 
@@ -151,9 +156,10 @@ it("colors submitted words, flies correct letters into the board, and clears fee
 	await waitFor(() => {
 		expect(
 			container.querySelector('[data-feedback-kind="not_in_dictionary"]')
-				?.className,
-		).toContain("text-destructive");
+				?.textContent,
+		).toContain("No és al diccionari");
 	});
+	expect(vibrate).toHaveBeenCalledWith([24, 32, 16]);
 	expect(container.querySelector("[data-flying-letter]")).toBeNull();
 });
 
@@ -471,8 +477,12 @@ it("reveals a correct word without flying letters when reduced motion is request
 		).toMatch(/[A-ZÀ-Ü]/);
 	}
 	expect(container.querySelector("[data-flying-letter]")).toBeNull();
-	await waitFor(() =>
-		expect(container.querySelector('[data-slot="submit-feedback"]')).toBeNull(),
+	await waitFor(
+		() =>
+			expect(
+				container.querySelector('[data-slot="submit-feedback"]'),
+			).toBeNull(),
+		{ timeout: 2000 },
 	);
 });
 

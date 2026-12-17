@@ -136,7 +136,7 @@ export function DailyWordList({
 	// "Ajuda" buttons and "Has ajudat" confirmations share one list and one row
 	// height, so a word mixing both keeps its rows evenly spaced.
 	const helpRowClassName =
-		"flex min-h-9 max-w-full w-fit items-center gap-1.5 py-1.5 text-left text-sm font-ui lg:min-h-8";
+		"flex min-h-11 max-w-full w-fit items-center gap-1.5 py-1.5 text-left text-sm font-ui lg:min-h-8";
 
 	const renderHelpRows = (wordId: number) => {
 		// Open requests come first so the actionable rows sit together above the

@@ -17,6 +17,7 @@ import { usePuzzleAnimations } from "@/components/puzzle/use-puzzle-animations";
 import { usePuzzleKeyboard } from "@/components/puzzle/use-puzzle-keyboard";
 import { useRevealedWords } from "@/components/puzzle/use-revealed-words";
 import { Button } from "@/components/ui/button";
+import { triggerHaptic } from "@/lib/haptics";
 import {
 	isMiniWordLength,
 	MINI_MAX_WORD_LENGTH,
@@ -113,6 +114,7 @@ function MiniGame({ data, expired }: { data: MiniPageData; expired: boolean }) {
 
 	const appendLetter = useCallback(
 		(letter: string) => {
+			triggerHaptic();
 			clearSubmitFeedback();
 			setGuess((current) =>
 				current.length < MINI_MAX_WORD_LENGTH
@@ -123,6 +125,7 @@ function MiniGame({ data, expired }: { data: MiniPageData; expired: boolean }) {
 		[clearSubmitFeedback],
 	);
 	const backspace = useCallback(() => {
+		triggerHaptic();
 		clearSubmitFeedback();
 		setGuess((current) => current.slice(0, -1));
 	}, [clearSubmitFeedback]);
@@ -135,6 +138,7 @@ function MiniGame({ data, expired }: { data: MiniPageData; expired: boolean }) {
 			submitting.current
 		)
 			return;
+		triggerHaptic("submit");
 		submitting.current = true;
 		setBusy(true);
 		try {
@@ -187,6 +191,7 @@ function MiniGame({ data, expired }: { data: MiniPageData; expired: boolean }) {
 		maximumGuessLength: MINI_MAX_WORD_LENGTH,
 		isBusy: () => submitting.current,
 		onGuessChange: (next) => {
+			triggerHaptic();
 			clearSubmitFeedback();
 			setGuess(next.toUpperCase());
 		},
@@ -201,11 +206,13 @@ function MiniGame({ data, expired }: { data: MiniPageData; expired: boolean }) {
 		if (!canUseHint || expired || busy) return;
 		const cellKey = getRandomHintCellKey(puzzle, revealedCells);
 		if (!cellKey) return;
+		triggerHaptic();
 		dispatch(createPuzzleEvent("hint_used", { cellKey }));
 	};
 
 	const shuffle = () => {
 		if (!canPlay || complete || expired || busy) return;
+		triggerHaptic();
 		dispatch(
 			createPuzzleEvent("letters_shuffled", {
 				shuffledLetters: shuffleArray(progress.shuffledLetters),

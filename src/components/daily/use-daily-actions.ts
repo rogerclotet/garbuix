@@ -1,7 +1,8 @@
 import { type SetStateAction, useCallback, useRef, useState } from "react";
 import { toast } from "sonner";
 import type { usePuzzleAnimations } from "@/components/puzzle/use-puzzle-animations";
-import { isVibrationEnabled } from "@/lib/anon-identity";
+import { triggerHaptic } from "@/lib/haptics";
+
 import { createPuzzleEvent, resolveGuess } from "@/lib/puzzle-client";
 import {
 	getRandomHintCellKey,
@@ -18,11 +19,6 @@ import {
 import { shuffleArray } from "@/lib/shuffle";
 
 const POINTER_CLICK_DEDUP_MS = 350;
-const HAPTIC_TAP_MS = 14;
-const HAPTIC_SUBMIT_MS = 18;
-const HAPTIC_SUCCESS_PATTERN = [14, 28, 20];
-const HAPTIC_ERROR_PATTERN = [24, 32, 16];
-
 // Classic input policy: event recording, bonus words, haptics and feedback.
 // Mini uses the same guess resolver but has different input and hint rules.
 export function useDailyActions({
@@ -49,25 +45,6 @@ export function useDailyActions({
 	const totalWords = puzzle.wordSlots.length;
 	const [currentGuess, setCurrentGuess] = useState("");
 	const lastPointerPressAtRef = useRef(0);
-	const triggerHaptic = useCallback(
-		(pattern: number | number[] = HAPTIC_TAP_MS) => {
-			if (typeof navigator === "undefined") {
-				return;
-			}
-
-			if (typeof navigator.vibrate !== "function") {
-				return;
-			}
-
-			if (!isVibrationEnabled()) {
-				return;
-			}
-
-			navigator.vibrate(pattern);
-		},
-		[],
-	);
-
 	const runPressAction = useCallback(
 		(
 			event: React.PointerEvent<HTMLButtonElement>,
@@ -102,14 +79,13 @@ export function useDailyActions({
 	);
 
 	const handleGuess = useCallback(async () => {
-		triggerHaptic(HAPTIC_SUBMIT_MS);
+		triggerHaptic("submit");
 
 		if (!currentGuess.trim()) return;
 		const guess = currentGuess.trim();
 		const prettyGuess = formatGuess(guess);
 
 		if (!/^[a-zA-ZÀ-ÿçÇ·]+$/.test(guess)) {
-			triggerHaptic(HAPTIC_ERROR_PATTERN);
 			showSubmitFeedback(prettyGuess, "invalid_input");
 			setCurrentGuess("");
 			return;
@@ -163,7 +139,7 @@ export function useDailyActions({
 					applyLocalEvent(
 						createPuzzleEvent("bonus_clue_revealed", { cellKey }),
 					);
-					triggerHaptic(HAPTIC_SUCCESS_PATTERN);
+					triggerHaptic("success");
 					toast.success("Lletra desbloquejada!", {
 						description: `Has trobat ${WORDS_PER_BONUS_CLUE} paraules vàlides de fora del joc.`,
 					});
@@ -172,7 +148,6 @@ export function useDailyActions({
 		}
 
 		if (result.kind === "new_word") {
-			triggerHaptic(HAPTIC_SUCCESS_PATTERN);
 			const isPangramWord =
 				result.displayWord != null &&
 				isPangram(result.displayWord, puzzle.letters);
@@ -194,8 +169,6 @@ export function useDailyActions({
 			if (derivedProgress.guessedWordIds.length + 1 === totalWords) {
 				markCompleting();
 			}
-		} else if (result.kind === "not_in_dictionary") {
-			triggerHaptic(HAPTIC_ERROR_PATTERN);
 		}
 
 		setCurrentGuess("");
@@ -209,17 +182,16 @@ export function useDailyActions({
 		showSubmitFeedback,
 		totalWords,
 		triggerFlyingLetters,
-		triggerHaptic,
 		markCompleting,
 	]);
 
 	const updateGuess = useCallback(
 		(next: SetStateAction<string>) => {
-			triggerHaptic(HAPTIC_TAP_MS);
+			triggerHaptic();
 			clearSubmitFeedback();
 			setCurrentGuess(next);
 		},
-		[clearSubmitFeedback, triggerHaptic],
+		[clearSubmitFeedback],
 	);
 	const handleLetterClick = useCallback(
 		(letter: string) => updateGuess((previous) => previous + letter),
@@ -231,19 +203,18 @@ export function useDailyActions({
 	}, [updateGuess]);
 
 	const handleShuffle = useCallback(() => {
-		triggerHaptic(HAPTIC_TAP_MS);
+		triggerHaptic();
 		const shuffledLetters = shuffleArray(derivedProgress.shuffledLetters);
 		applyLocalEvent(
 			createPuzzleEvent("letters_shuffled", {
 				shuffledLetters,
 			}),
 		);
-	}, [applyLocalEvent, derivedProgress.shuffledLetters, triggerHaptic]);
+	}, [applyLocalEvent, derivedProgress.shuffledLetters]);
 
 	return {
 		currentGuess,
 		updateGuess,
-		triggerHaptic,
 		runPressAction,
 		runClickAction,
 		handleGuess,

@@ -177,7 +177,7 @@ export function usePuzzleAnimations(puzzle: DailyPuzzlePublic) {
 			window.requestAnimationFrame(() => {
 				window.requestAnimationFrame(() => {
 					const sourceElement = document.querySelector<HTMLElement>(
-						'[data-slot="submit-feedback"]',
+						'[data-slot="submitted-word"]',
 					);
 					if (!sourceElement) {
 						finishFlyingLettersFallback(wordId);
