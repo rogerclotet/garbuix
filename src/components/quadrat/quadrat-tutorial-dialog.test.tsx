@@ -117,24 +117,82 @@ afterEach(() => {
 });
 
 describe("Garbuix quadrat tutorial", () => {
+	it("keeps tapped letters until the endpoint is tapped again", () => {
+		render(<Tutorial />);
+		const tap = (cell: number) => drag([cell]);
+		tap(2);
+		tap(1);
+		tap(2);
+		const selection = () =>
+			Array.from(
+				document.querySelectorAll('[aria-pressed="true"][data-cell]'),
+				(el) => el.getAttribute("data-cell"),
+			);
+		expect(selection()).toEqual(["2"]);
+		tap(10);
+		expect(selection()).toEqual(["2"]);
+		fireEvent.pointerDown(document.body);
+		expect(selection()).toEqual([]);
+		for (const cell of TUTORIAL_GUIDED_WORD.path) tap(cell);
+		expectFoundWords(3);
+		tap(10);
+		expectFoundWords(4);
+	});
+
+	it("can continue a tapped selection by dragging from its endpoint", () => {
+		render(<Tutorial />);
+		drag([2]);
+		drag([1]);
+		drag([1, 5, 9, 10]);
+		expectFoundWords(4);
+	});
+
+	it("navigates with arrows, edits with Space, Backspace and Escape, and submits with Enter", () => {
+		render(<Tutorial />);
+		const tile = (cell: number) => {
+			const button = document.querySelector<HTMLButtonElement>(
+				`[data-cell="${cell}"]`,
+			);
+			if (!button) throw new Error(`Missing tile ${cell}`);
+			return button;
+		};
+		const key = (key: string) =>
+			fireEvent.keyDown(document.activeElement ?? document.body, { key });
+		act(() => tile(2).focus());
+		expect(tile(2).getAttribute("aria-description")).toContain("Connexions");
+		key(" ");
+		key("ArrowLeft");
+		key(" ");
+		expect(document.activeElement).toBe(tile(1));
+		key("Backspace");
+		expect(tile(1).getAttribute("aria-pressed")).toBe("false");
+		key("Escape");
+		expect(tile(2).getAttribute("aria-pressed")).toBe("false");
+		key("ArrowRight");
+		key(" ");
+		key("ArrowLeft");
+		key(" ");
+		key("ArrowDown");
+		key(" ");
+		key("ArrowDown");
+		key(" ");
+		key("ArrowRight");
+		key(" ");
+		expectFoundWords(3);
+		key("Enter");
+		expectFoundWords(4);
+		expect(document.activeElement).toBe(tile(10));
+	});
+
 	it("guides the first word, then lets the player follow the lines to the last", () => {
 		vi.useFakeTimers();
 		render(<Tutorial />);
 		expectFoundWords(3);
-		expect(stepTitle()).toBe("Arrossega per formar PORTA");
+		expect(stepTitle()).toBe("Forma la paraula PORTA");
 		expect(usesOf(9)).toBe("T, 2 paraules");
 
-		// Tapping letters one by one, as on the daily board, does nothing.
-		drag([2]);
-		expect(
-			screen.getByText(
-				"Toca la P i, sense aixecar el dit, arrossega'l fins a la O.",
-			),
-		).toBeTruthy();
 		drag([2, 1, 5, 9]);
-		expect(
-			screen.getByText("Gairebé! Continua fins a la A sense aixecar el dit."),
-		).toBeTruthy();
+		expect(screen.getByText("Gairebé! Continua fins a la A.")).toBeTruthy();
 		expectFoundWords(3);
 
 		drag(TUTORIAL_GUIDED_WORD.path);
@@ -178,7 +236,7 @@ describe("Garbuix quadrat tutorial", () => {
 
 		fireEvent.click(screen.getByRole("button", { name: "Reobrir" }));
 		expectFoundWords(3);
-		expect(stepTitle()).toBe("Arrossega per formar PORTA");
+		expect(stepTitle()).toBe("Forma la paraula PORTA");
 	});
 
 	it("drops a drag shorter than a word silently", () => {

@@ -120,21 +120,7 @@ export function releaseTutorialPath(
 		step === "drag"
 			? `Segueix les lletres marcades, de la ${letterName(target.path[0])} a la ${letterName(target.path.at(-1))}.`
 			: "Segueix les línies que queden, d'una punta a l'altra.";
-	const keepGoing = `Gairebé! Continua fins a la ${letterName(target.path.at(-1))} sense aixecar el dit.`;
-	const withMessage = (message: string) => ({
-		state: { ...state, message },
-		feedback: null,
-		foundPath: null,
-	});
-
-	// A tap is not a guess, but it is the usual first try at this board.
-	if (path.length === 1)
-		return withMessage(
-			step === "drag"
-				? `Toca la ${letterName(target.path[0])} i, sense aixecar el dit, arrossega'l fins a la ${letterName(target.path[1])}.`
-				: "Sense aixecar el dit, arrossega'l d'una lletra a la següent.",
-		);
-
+	const keepGoing = `Gairebé! Continua fins a la ${letterName(target.path.at(-1))}.`;
 	// A drag shorter than a word is dropped silently, as on the daily board.
 	if (path.length < QUADRAT_MIN_WORD_LENGTH)
 		return { state, feedback: null, foundPath: null };

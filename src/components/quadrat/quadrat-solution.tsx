@@ -21,6 +21,7 @@ export function QuadratSolution({
 					connections={connections}
 					board={board}
 					path={[]}
+					readOnly
 					interactive={false}
 					complete={false}
 					flashPath={null}

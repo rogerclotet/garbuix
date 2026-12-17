@@ -33,6 +33,16 @@ export function QuadratHelpDialog({
 								surt una vegada.
 							</p>
 							<p>
+								També pots tocar les lletres una a una. Toca la penúltima per
+								desfer o torna a tocar l’última per comprovar la paraula. Toca
+								fora del tauler per esborrar-la.
+							</p>
+							<p>
+								Amb el teclat, mou-te amb les fletxes i tria cada lletra amb la
+								barra espaiadora. Prem Retrocés per desfer, Retorn per comprovar
+								o Esc per esborrar.
+							</p>
+							<p>
 								El número de cada lletra diu quantes paraules hi passen encara,
 								i les línies uneixen les lletres que van juntes en alguna
 								paraula. Quan en trobes una, els números baixen. Les lletres que
