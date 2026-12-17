@@ -2,7 +2,8 @@ import { Lightbulb } from "lucide-react";
 import type { PointerEvent } from "react";
 import { useEffect, useRef, useState } from "react";
 import { toast } from "sonner";
-import { Button } from "@/components/ui/button";
+import { PuzzleActionButton } from "@/components/puzzle/puzzle-action-button";
+
 import { cn } from "@/lib/utils";
 
 const HINT_HOLD_MS = 600;
@@ -71,8 +72,8 @@ export function PuzzleHintButton({
 	const compact = compactLabel !== undefined;
 
 	return (
-		<Button
-			variant={compact ? "outline" : "ghost"}
+		<PuzzleActionButton
+			compact={compact}
 			onPointerDown={handleHintPointerDown}
 			onPointerUp={() => {
 				if (hintHoldFrameRef.current !== null) {
@@ -88,21 +89,17 @@ export function PuzzleHintButton({
 			}}
 			onContextMenu={(e) => e.preventDefault()}
 			className={cn(
-				"daily-pressable daily-pressable-action touch-manipulation relative overflow-hidden select-none",
-				compact
-					? "h-full w-full gap-0.5 bg-muted/50 px-0 tabular-nums"
-					: "gap-2 h-11 lg:h-10",
+				"relative overflow-hidden select-none",
 				highlighted &&
-					"ring-2 ring-amber-500 ring-offset-2 ring-offset-background bg-amber-500/10",
+					"ring-2 ring-hint ring-offset-2 ring-offset-background bg-hint-fill/10",
 			)}
 			disabled={!canUseHint}
-			size="lg"
 			aria-description={description}
 			aria-label={compact ? label : undefined}
 			title={compact ? label : undefined}
 		>
 			<span
-				className="absolute inset-0 bg-amber-400/25 origin-left"
+				className="absolute inset-0 bg-hint-fill/25 origin-left"
 				style={{ transform: `scaleX(${hintHoldProgress})` }}
 				aria-hidden
 			/>
@@ -111,10 +108,11 @@ export function PuzzleHintButton({
 				className={cn(
 					"relative",
 					compact ? "size-5" : "w-4 h-4",
-					canUseHint ? "text-amber-500" : "text-muted-foreground/40",
+					canUseHint ? "text-hint" : "text-muted-foreground/40",
 				)}
 			/>
-			<span className="relative">{compactLabel ?? label}</span>
-		</Button>
+			{compact && <span className="relative keypad-count">{compactLabel}</span>}
+			<span className={cn("relative", compact && "keypad-label")}>{label}</span>
+		</PuzzleActionButton>
 	);
 }

@@ -49,7 +49,7 @@ export function QuadratWordList({
 		<div className="flex min-w-0 flex-col">
 			<div className="min-w-0 px-1 pb-1">
 				{missingSlots.length > 0 ? (
-					<h4 className="mb-1 flex items-center justify-between text-[0.625rem] font-medium uppercase tracking-wider text-muted-foreground font-ui">
+					<h4 className="mb-1 flex items-center justify-between text-xs font-medium uppercase tracking-wider text-muted-foreground font-ui">
 						Per descobrir{" "}
 						<span className="tabular-nums">{missingSlots.length}</span>
 					</h4>
@@ -95,7 +95,7 @@ export function QuadratWordList({
 										? `Mostra al tauler la pista de ${prefix}.`
 										: "Paraula per descobrir"}
 								</span>
-								<span className="ml-auto flex shrink-0 items-center gap-2 text-[0.625rem] text-muted-foreground font-ui">
+								<span className="ml-auto flex shrink-0 items-center gap-2 text-xs text-muted-foreground font-ui">
 									{slot.length} lletres
 									{prefix ? (
 										<LocateFixed className="size-4" aria-hidden />
@@ -108,7 +108,7 @@ export function QuadratWordList({
 				})}
 				{foundSlots.length > 0 ? (
 					<h4
-						className={`${missingSlots.length > 0 ? "mt-6" : ""} mb-1 flex items-center justify-between text-[0.625rem] font-medium uppercase tracking-wider text-muted-foreground font-ui`}
+						className={`${missingSlots.length > 0 ? "mt-6" : ""} mb-1 flex items-center justify-between text-xs font-medium uppercase tracking-wider text-muted-foreground font-ui`}
 					>
 						Trobades <span className="tabular-nums">{foundSlots.length}</span>
 					</h4>
@@ -139,7 +139,7 @@ export function QuadratWordList({
 								>
 									<Info className="size-4" />
 								</a>
-								<span className="shrink-0 text-[0.625rem] text-muted-foreground font-ui">
+								<span className="shrink-0 text-xs text-muted-foreground font-ui">
 									{slot.length} lletres
 								</span>
 							</div>

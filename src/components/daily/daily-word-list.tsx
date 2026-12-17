@@ -248,7 +248,7 @@ export function DailyWordList({
 					>
 						<Info className="size-4" />
 					</a>
-					<span className="shrink-0 text-[0.625rem] text-muted-foreground font-ui">
+					<span className="shrink-0 text-xs text-muted-foreground font-ui">
 						{slot.length} lletres
 					</span>
 				</div>
@@ -260,12 +260,10 @@ export function DailyWordList({
 
 	return (
 		<div className="flex min-w-0 flex-col lg:min-h-0 lg:flex-1">
-			<h3 className="mb-4 shrink-0 text-2xl font-extrabold tracking-tight lg:text-xl">
-				Paraules
-			</h3>
+			<h3 className="mb-4 shrink-0 puzzle-heading">Paraules</h3>
 			<div className="min-w-0 px-1 pb-1 lg:min-h-0 lg:flex-1 lg:overflow-y-auto">
 				{notFoundSlots.length > 0 ? (
-					<h4 className="mb-1 flex items-center justify-between text-[0.625rem] font-medium uppercase tracking-wider text-muted-foreground font-ui">
+					<h4 className="mb-1 flex items-center justify-between text-xs font-medium uppercase tracking-wider text-muted-foreground font-ui">
 						Per descobrir{" "}
 						<span className="tabular-nums">{notFoundSlots.length}</span>
 					</h4>
@@ -308,7 +306,7 @@ export function DailyWordList({
 								<span className="min-w-0 font-bold tracking-[0.3em] wrap-anywhere">
 									{getDisplayedSlotWord(slot, cellLetters)}
 								</span>
-								<span className="ml-auto shrink-0 text-[0.625rem] text-muted-foreground font-ui">
+								<span className="ml-auto shrink-0 text-xs text-muted-foreground font-ui">
 									{slot.length} lletres
 								</span>
 							</button>
@@ -351,7 +349,7 @@ export function DailyWordList({
 
 				{needsHelpSlots.length > 0 ? (
 					<h4
-						className={`${notFoundSlots.length > 0 ? "mt-6" : ""} mb-1 flex items-center justify-between text-[0.625rem] font-medium uppercase tracking-wider text-primary font-ui`}
+						className={`${notFoundSlots.length > 0 ? "mt-6" : ""} mb-1 flex items-center justify-between text-xs font-medium uppercase tracking-wider text-primary font-ui`}
 					>
 						Ajuda pendent{" "}
 						<span className="tabular-nums">{needsHelpSlots.length}</span>
@@ -361,7 +359,7 @@ export function DailyWordList({
 
 				{otherFoundSlots.length > 0 ? (
 					<h4
-						className={`${notFoundSlots.length > 0 || needsHelpSlots.length > 0 ? "mt-6" : ""} mb-1 flex items-center justify-between text-[0.625rem] font-medium uppercase tracking-wider text-primary font-ui`}
+						className={`${notFoundSlots.length > 0 || needsHelpSlots.length > 0 ? "mt-6" : ""} mb-1 flex items-center justify-between text-xs font-medium uppercase tracking-wider text-primary font-ui`}
 					>
 						Trobades{" "}
 						<span className="tabular-nums">{otherFoundSlots.length}</span>

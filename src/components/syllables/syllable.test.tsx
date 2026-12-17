@@ -160,6 +160,11 @@ it("plays with syllable buttons, deletes a whole syllable, saves extras, and loc
 		{ timeout: 3000 },
 	);
 	expect(screen.queryByRole("group", { name: "Forma una paraula" })).toBeNull();
+	const summary = within(
+		screen.getByRole("region", { name: "Resultat del joc" }),
+	);
+	expect(summary.getByText("6 intents · 1 pista")).toBeTruthy();
+	expect(summary.getByRole("img", { name: "Cinc estrelles" })).toBeTruthy();
 	const completedWords = screen.getByRole("region", {
 		name: "Paraules trobades",
 	});

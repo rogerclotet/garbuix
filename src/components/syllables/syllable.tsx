@@ -6,11 +6,11 @@ import { PuzzleCompletion } from "@/components/puzzle/puzzle-completion";
 import { PuzzleConfetti } from "@/components/puzzle/puzzle-confetti";
 import { PuzzleControls } from "@/components/puzzle/puzzle-controls";
 import { PuzzleGrid } from "@/components/puzzle/puzzle-grid";
+import { PuzzleLayout } from "@/components/puzzle/puzzle-layout";
 import { PuzzleProgressPlaceholder } from "@/components/puzzle/puzzle-progress-placeholder";
 import { SimpleWordList } from "@/components/puzzle/simple-word-list";
 import { useDailyRollover } from "@/components/puzzle/use-daily-rollover";
 import { useDecodedProgress } from "@/components/puzzle/use-decoded-progress";
-import { useLetterLayout } from "@/components/puzzle/use-letter-layout";
 import { usePuzzleAnimations } from "@/components/puzzle/use-puzzle-animations";
 import { useRevealedWords } from "@/components/puzzle/use-revealed-words";
 import { useSyllableProgress } from "@/components/syllables/use-syllable-progress";
@@ -52,7 +52,6 @@ function SyllableGame({
 	expired: boolean;
 }) {
 	const { puzzle, userId } = data;
-	const letterLayout = useLetterLayout();
 	const { progress, ready, dispatch, syncFailed } = useSyllableProgress({
 		puzzle,
 		initialProgress: data.progress,
@@ -208,10 +207,15 @@ function SyllableGame({
 	);
 
 	return (
-		<div className="syllable-game mx-auto flex h-full max-w-4xl flex-col gap-2 px-4 pt-2 pb-[calc(env(safe-area-inset-bottom)+0.5rem)] lg:gap-4 lg:px-6 lg:pt-8 lg:pb-[calc(env(safe-area-inset-bottom)+2rem)]">
+		<PuzzleLayout className="flex flex-col gap-2 pb-[env(safe-area-inset-bottom)] lg:gap-6">
 			<PuzzleConfetti fire={celebrate && displayComplete} />
 			{displayComplete ? (
-				<PuzzleCompletion recap={{ kind: "stars", stars: wordProgress }} />
+				<PuzzleCompletion
+					attempts={snapshot.progress.guessCount}
+					clues={snapshot.progress.hintsUsed}
+				>
+					{wordProgress}
+				</PuzzleCompletion>
 			) : isPresentable ? (
 				wordProgress
 			) : (
@@ -221,7 +225,7 @@ function SyllableGame({
 				/>
 			)}
 			{expired ? (
-				<p role="status">Estem preparant el nou Garbuix síl·labes...</p>
+				<p role="status">Estem preparant el nou Garbuix síl·labes…</p>
 			) : null}
 			{syncFailed ? (
 				<p role="status" className="mb-2 text-sm text-muted-foreground">
@@ -234,7 +238,7 @@ function SyllableGame({
 				</Button>
 			) : null}
 			<div
-				className={`flex min-h-0 flex-1 flex-col gap-2 ${displayComplete ? "" : "lg:grid lg:grid-cols-[1.1fr_1fr] lg:items-center lg:gap-8"}`}
+				className={`mx-auto flex w-full lg:max-w-4xl min-h-0 flex-1 flex-col gap-2 ${displayComplete ? "" : "lg:grid lg:grid-cols-[1.1fr_1fr] lg:items-center lg:gap-8"}`}
 			>
 				<div className="flex min-h-0 w-full flex-1 flex-col gap-2 lg:h-full">
 					<div
@@ -260,7 +264,7 @@ function SyllableGame({
 					)}
 				</div>
 				{!displayComplete ? (
-					<div className="-mx-4 w-[calc(100%+2rem)] shrink-0 touch-none space-y-1 rounded-t-2xl border-t border-border/60 bg-background px-4 pt-2 lg:mx-0 lg:w-full lg:max-w-sm lg:touch-auto lg:space-y-3 lg:rounded-none lg:border-0 lg:bg-transparent lg:p-0">
+					<div className="-mx-3 shrink-0 touch-none sm:-mx-4 lg:mx-auto lg:w-full lg:max-w-sm lg:touch-auto">
 						<fieldset
 							disabled={!canPlay || busy || expired || complete}
 							aria-label="Forma una paraula"
@@ -270,7 +274,6 @@ function SyllableGame({
 								canSubmit={guess.length > 0}
 								inline
 								aiClueMode={false}
-								layout={letterLayout}
 								canUseHint={canUseHint}
 								currentGuess={guess
 									.map((cell) => cell.toUpperCase())
@@ -307,6 +310,6 @@ function SyllableGame({
 					displayWords={puzzle.displayWords}
 				/>
 			) : null}
-		</div>
+		</PuzzleLayout>
 	);
 }

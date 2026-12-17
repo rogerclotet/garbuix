@@ -411,6 +411,11 @@ it("plays Mini through hints, shuffles, completion, and restoring a finished sav
 		{ timeout: 2000 },
 	);
 	expect(document.querySelector("[data-flying-letter]")).toBeNull();
+	const summary = within(
+		screen.getByRole("region", { name: "Resultat del joc" }),
+	);
+	expect(summary.getByText("6 intents · 1 pista")).toBeTruthy();
+	expect(summary.getByRole("img", { name: "Cinc estrelles" })).toBeTruthy();
 	const completedWords = screen.getByRole("region", {
 		name: "Paraules trobades",
 	});

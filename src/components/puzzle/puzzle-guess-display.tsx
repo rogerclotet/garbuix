@@ -61,7 +61,7 @@ export function PuzzleGuessDisplay({
 			new_word: {
 				icon: Check,
 				label: "Paraula trobada",
-				tone: "text-green-800 dark:text-green-300",
+				tone: "text-success",
 			},
 			already_found: {
 				icon: RotateCcw,
@@ -71,7 +71,7 @@ export function PuzzleGuessDisplay({
 			valid_but_not_in_puzzle: {
 				icon: mini ? CircleAlert : Plus,
 				label: mini ? "Fora del joc" : "Paraula extra",
-				tone: "text-blue-800 dark:text-blue-200",
+				tone: "text-bonus",
 			},
 			not_in_dictionary: {
 				icon: CircleAlert,

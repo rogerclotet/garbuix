@@ -21,6 +21,7 @@ import { SignInDialog } from "@/components/sign-in/sign-in-dialog";
 import { ThemeMeta } from "@/components/theme-meta";
 import { Toaster } from "@/components/ui/sonner";
 import { TooltipProvider } from "@/components/ui/tooltip";
+import { LETTER_LAYOUT_KEY } from "@/lib/anon-identity";
 import { getSignInMethods } from "@/lib/auth-server-fns";
 import { getClueRequestsRootData } from "@/lib/clue-request-server-fns";
 import { materialThemeCss } from "@/lib/material-theme";
@@ -123,6 +124,8 @@ function RootDocument() {
 			<head>
 				<HeadContent />
 				<style>{materialThemeCss}</style>
+				{/* Apply the saved wheel before the server-rendered keypad can paint. */}
+				<script>{`try{if(localStorage.getItem("${LETTER_LAYOUT_KEY}")==="circle")document.documentElement.dataset.letterLayout="circle"}catch{}`}</script>
 			</head>
 			<body className="min-h-svh bg-background text-foreground">
 				<ThemeProvider

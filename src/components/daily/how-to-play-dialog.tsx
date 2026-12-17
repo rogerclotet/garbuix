@@ -15,7 +15,6 @@ import {
 	type TutorialControlTarget,
 } from "@/components/puzzle/puzzle-controls";
 import { PuzzleGrid } from "@/components/puzzle/puzzle-grid";
-import { useLetterLayout } from "@/components/puzzle/use-letter-layout";
 import { Button } from "@/components/ui/button";
 import { validateClueText } from "@/lib/clue-fairness";
 import type { ClueRequest } from "@/lib/clue-request-types";
@@ -90,7 +89,6 @@ function TutorialPuzzle({ onFinish }: { onFinish: () => void }) {
 	const [state, dispatch] = useReducer(tutorialReducer, INITIAL_TUTORIAL_STATE);
 	const [letters, setLetters] = useState(TUTORIAL_LETTERS);
 	const [locatedWordId, setLocatedWordId] = useState<number | null>(null);
-	const letterLayout = useLetterLayout();
 	// Height of the keypad pinned to the bottom of a phone, which the board
 	// above it is sized against. See the daily board.
 	const [keypadHeight, setKeypadHeight] = useState<number | null>(null);
@@ -352,7 +350,6 @@ function TutorialPuzzle({ onFinish }: { onFinish: () => void }) {
 							<div className="lg:col-start-2 lg:row-start-2">
 								<PuzzleControls
 									aiClueMode
-									layout={letterLayout}
 									tutorialTarget={target}
 									canUseHint={canUseHint}
 									currentGuess={state.guess}

@@ -8,11 +8,11 @@ import {
 } from "@/components/puzzle/puzzle-controls";
 import { PuzzleFlyingLetters } from "@/components/puzzle/puzzle-flying-letters";
 import { PuzzleGrid } from "@/components/puzzle/puzzle-grid";
+import { PuzzleLayout } from "@/components/puzzle/puzzle-layout";
 import { PuzzleProgressPlaceholder } from "@/components/puzzle/puzzle-progress-placeholder";
 import { PuzzleTutorialPrompt } from "@/components/puzzle/puzzle-tutorial-prompt";
 import { SharePreviewDialog } from "@/components/puzzle/share-preview-dialog";
 import { useDecodedProgress } from "@/components/puzzle/use-decoded-progress";
-import { useLetterLayout } from "@/components/puzzle/use-letter-layout";
 import { usePuzzleAnimations } from "@/components/puzzle/use-puzzle-animations";
 import { usePuzzleKeyboard } from "@/components/puzzle/use-puzzle-keyboard";
 import { openSignIn } from "@/components/sign-in/sign-in-store";
@@ -88,7 +88,6 @@ function DailyGame({
 	const puzzle = initialData.puzzle;
 	const totalWords = puzzle.wordSlots.length;
 	const statsButtonRef = useRef<HTMLButtonElement>(null);
-	const effectiveLetterLayout = useLetterLayout();
 	// Height of the keypad pinned to the bottom of the classic board. Measured
 	// rather than assumed: which arrangement the letters use is a preference, and
 	// each one is a different height.
@@ -268,16 +267,16 @@ function DailyGame({
 		<>
 			<PuzzleConfetti fire={shouldFireConfetti} />
 			<PuzzleFlyingLetters {...flyingLettersProps} />
-			<div
+			<PuzzleLayout
 				ref={isPresentable ? contentRef : undefined}
 				// h-full, not min-h-full: the word list below the fold overflows this
 				// box on purpose, so the board above it can be sized against the room
 				// the viewport really has.
-				className="h-full px-3 sm:px-4 lg:flex lg:min-h-0 lg:flex-col lg:px-8 pt-2 sm:pt-3 lg:py-8"
+				className="lg:flex lg:min-h-0 lg:flex-col"
 				style={{ "--daily-keypad-h": keypadHeightCss } as CSSProperties}
 			>
 				<div
-					className={`mx-auto h-full w-full max-w-5xl lg:grid lg:h-auto lg:min-h-0 lg:flex-1 lg:grid-cols-[1fr_18rem] lg:grid-rows-[auto_minmax(0,1fr)] xl:grid-cols-[1fr_20rem] ${displayComplete ? "lg:gap-x-12" : "lg:gap-x-8"}`}
+					className={`h-full lg:grid lg:h-auto lg:min-h-0 lg:flex-1 lg:grid-cols-[1fr_18rem] lg:grid-rows-[auto_minmax(0,1fr)] xl:grid-cols-[1fr_20rem] ${displayComplete ? "lg:gap-x-12" : "lg:gap-x-8"}`}
 				>
 					{/* Above the fold: the meters and the board split the room left
 					    between the header and the keypad pinned to the bottom, so the
@@ -290,25 +289,21 @@ function DailyGame({
 						>
 							{displayComplete ? (
 								<PuzzleCompletion
-									recap={{
-										kind: "stats",
-										attempts: derivedProgress.guessCount,
-										clues: cluesUsed,
-										streak: streakStats.currentStreak,
-									}}
-									actions={
-										<Button
-											ref={statsButtonRef}
-											size="sm"
-											variant="ghost"
-											aria-haspopup="dialog"
-											onClick={() => setWinDialogOpen(true)}
-											className="shrink-0 text-primary max-sm:min-h-11"
-										>
-											Veure estadístiques
-										</Button>
-									}
-								/>
+									attempts={derivedProgress.guessCount}
+									clues={cluesUsed}
+									streak={streakStats.currentStreak}
+								>
+									<Button
+										ref={statsButtonRef}
+										size="sm"
+										variant="outline"
+										aria-haspopup="dialog"
+										onClick={() => setWinDialogOpen(true)}
+										className="shrink-0 text-primary font-ui max-sm:min-h-11"
+									>
+										Veure estadístiques
+									</Button>
+								</PuzzleCompletion>
 							) : (
 								<div className="relative">
 									{isPresentable ? (
@@ -366,7 +361,6 @@ function DailyGame({
 							>
 								<PuzzleControls
 									aiClueMode
-									layout={effectiveLetterLayout}
 									canUseHint={canPlay && canUseSelfHint}
 									currentGuess={currentGuess}
 									guessInput={guessInput}
@@ -424,7 +418,7 @@ function DailyGame({
 						</div>
 					</div>
 				</div>
-			</div>
+			</PuzzleLayout>
 			<WelcomeDialog open={welcomeOpen} onOpenChange={setWelcomeOpen} />
 			<WordRulesAnnouncementDialog
 				open={wordRulesAnnouncementOpen}
