@@ -3,6 +3,7 @@ import { setupRouterSsrQueryIntegration } from "@tanstack/react-router-ssr-query
 import { RouterErrorComponent } from "@/components/router-error";
 import { withGameHistory } from "@/lib/game-history";
 import { rememberRenderedLoaderData } from "@/lib/offline-loader";
+import { initializeSwitcherNotice } from "@/lib/puzzle-local";
 import * as TanstackQuery from "./integrations/tanstack-query/root-provider";
 
 // Import the generated route tree
@@ -10,6 +11,7 @@ import { routeTree } from "./routeTree.gen";
 
 // Create a new router instance
 export const getRouter = () => {
+	initializeSwitcherNotice();
 	const rqContext = TanstackQuery.getContext();
 
 	const router = createRouter({

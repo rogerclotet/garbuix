@@ -237,6 +237,37 @@ export function markWordRulesAnnouncementSeen(): void {
 	markAnnouncementSeen(WORD_RULES_ANNOUNCEMENT_SEEN_KEY);
 }
 
+const SWITCHER_NOTICE_KEY = "garbuix-switcher-notice-v1";
+
+// Run before the first puzzle creates a device ID or writes a save.
+export function initializeSwitcherNotice() {
+	if (typeof window === "undefined") return;
+	try {
+		const storage = window.localStorage;
+		if (storage.getItem(SWITCHER_NOTICE_KEY) !== null) return;
+		const returning =
+			storage.getItem(DEVICE_ID_KEY) ||
+			storage.getItem("garbuix-quadrat-tutorial-seen-v1") ||
+			Object.keys(storage).some((key) =>
+				/^garbuix-(mini|quadrat|syllable)-v1:/.test(key),
+			);
+		storage.setItem(SWITCHER_NOTICE_KEY, returning ? "pending" : "done");
+	} catch {
+		// Skip this optional hint when storage is unavailable.
+	}
+}
+
+export function consumeSwitcherNotice() {
+	try {
+		if (window.localStorage.getItem(SWITCHER_NOTICE_KEY) !== "pending")
+			return false;
+		window.localStorage.setItem(SWITCHER_NOTICE_KEY, "done");
+		return true;
+	} catch {
+		return false;
+	}
+}
+
 export function getDeviceId() {
 	if (typeof window === "undefined") {
 		return "server-device";
