@@ -1,15 +1,11 @@
-import {
-	Link,
-	useNavigate,
-	useRouter,
-	useRouterState,
-} from "@tanstack/react-router";
+import { useNavigate, useRouter, useRouterState } from "@tanstack/react-router";
 import { ChevronLeft, HelpingHand, Share2 } from "lucide-react";
 import { HowToPlayDialog } from "@/components/daily/how-to-play-dialog";
 import {
 	setHowToPlayOpen,
 	useHowToPlayOpen,
 } from "@/components/daily/how-to-play-store";
+import { GameSwitcher } from "@/components/game-switcher";
 import { LeaderboardDialog } from "@/components/leaderboard/leaderboard-dialog";
 import { MiniHelpDialog } from "@/components/mini/mini-help-dialog";
 import { useGameShareAction } from "@/components/puzzle/game-share-store";
@@ -134,7 +130,7 @@ export default function Header() {
 					</span>
 				</Button>
 			) : null}
-			<UserMenu onReturnToGarbuix={() => returnToGame("/")} />
+			<UserMenu showGameHint={!innerTitle} />
 		</div>
 	);
 
@@ -184,36 +180,10 @@ export default function Header() {
 							</h1>
 						</div>
 					) : (
-						<Link
-							to={gamePath}
-							replace
-							className="hover:opacity-80 transition-opacity"
-						>
-							<h1 className="text-2xl font-bold text-primary">
-								{game === "quadrat" ? (
-									<>
-										Garbuix{" "}
-										<span className="text-[var(--quadrat-accent)]">
-											quadrat
-										</span>
-									</>
-								) : game === "syllables" ? (
-									<>
-										Garbuix{" "}
-										<span className="text-[var(--syllable-star)]">
-											síl·labes
-										</span>
-									</>
-								) : game === "mini" ? (
-									<>
-										Garbuix{" "}
-										<span className="text-[var(--mini-gold)]">mini</span>
-									</>
-								) : (
-									"Garbuix!"
-								)}
-							</h1>
-						</Link>
+						<GameSwitcher
+							game={game}
+							onReturnToGarbuix={() => returnToGame("/")}
+						/>
 					)}
 					{actionButtons(!innerTitle && game === "regular")}
 				</div>
