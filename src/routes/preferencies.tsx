@@ -6,8 +6,7 @@ import {
 import { useServerFn } from "@tanstack/react-start";
 import { LogOut } from "lucide-react";
 import { useTheme } from "next-themes";
-import { useEffect, useId, useState } from "react";
-import { toast } from "sonner";
+import { type ReactNode, useEffect, useId, useState } from "react";
 import { pageHead } from "@/components/meta";
 import { Avatar, AvatarFallback, AvatarImage } from "@/components/ui/avatar";
 import { Button } from "@/components/ui/button";
@@ -32,10 +31,14 @@ import {
 	setSkipSharePreview,
 	setVibrationPreference,
 } from "@/lib/anon-identity";
-import { authClient } from "@/lib/auth-client";
-import { forgetCachedPages } from "@/lib/page-cache";
+import { supportsVibration } from "@/lib/haptics";
 import { getSessionUser, updateUserProfile } from "@/lib/puzzle-server-fns";
 import { useActiveSessionUser } from "@/lib/use-active-session-user";
+import {
+	useRenderedGame,
+	validatePreferencesSearch,
+} from "@/lib/use-rendered-route";
+import { useSignOut } from "@/lib/use-sign-out";
 import {
 	DISPLAY_NAME_MAX_LENGTH,
 	initialsFromName,
@@ -151,6 +154,7 @@ function AvatarPreferencePreview({
 }
 
 export const Route = createFileRoute("/preferencies")({
+	validateSearch: validatePreferencesSearch,
 	head: () =>
 		pageHead({
 			path: "/preferencies",
@@ -176,7 +180,28 @@ function isLikelyConnectionError(error: unknown): boolean {
 	return false;
 }
 
+function PreferenceSection({
+	title,
+	children,
+}: {
+	title: string;
+	children: ReactNode;
+}) {
+	const headingId = useId();
+	return (
+		<section aria-labelledby={headingId} className="space-y-2">
+			<h2 id={headingId} className="text-lg font-bold">
+				{title}
+			</h2>
+			<div className="rounded-xl border border-border/40 bg-muted/30 divide-y divide-border/40">
+				{children}
+			</div>
+		</section>
+	);
+}
+
 function PreferencesPage() {
+	const game = useRenderedGame();
 	const rootData = rootRoute.useLoaderData();
 	const router = useRouter();
 	const { activeUser, session } = useActiveSessionUser(rootData.sessionUser);
@@ -198,7 +223,7 @@ function PreferencesPage() {
 	const [avatarPreference, setAvatarPreferenceState] =
 		useState<AvatarPreference>("initials");
 	const [profileSaving, setProfileSaving] = useState(false);
-	const [signingOut, setSigningOut] = useState(false);
+	const { signingOut, handleSignOut } = useSignOut(session);
 	const [profileError, setProfileError] = useState<string | null>(null);
 	const [profileSaved, setProfileSaved] = useState(false);
 	const [mounted, setMounted] = useState(false);
@@ -211,7 +236,7 @@ function PreferencesPage() {
 	}, []);
 
 	useEffect(() => {
-		if (!mounted) {
+		if (!mounted || game !== "regular") {
 			return;
 		}
 		if (activeUser) {
@@ -225,7 +250,7 @@ function PreferencesPage() {
 		}
 		setProfileError(null);
 		setProfileSaved(false);
-	}, [activeUser, mounted]);
+	}, [activeUser, mounted, game]);
 
 	const handleToggleSharePreview = (next: boolean) => {
 		setShowSharePreview(next);
@@ -250,27 +275,6 @@ function PreferencesPage() {
 	const handleAvatarPreferenceChange = (next: AvatarPreference) => {
 		setAvatarPreferenceState(next);
 		setProfileSaved(false);
-	};
-
-	const handleSignOut = async () => {
-		setSigningOut(true);
-		try {
-			const result = await authClient.signOut();
-			if (result.error) {
-				toast.error("No s'ha pogut tancar la sessió. Torna-ho a provar.");
-				return;
-			}
-			await forgetCachedPages().catch((error: unknown) => {
-				console.warn("Could not forget cached pages", error);
-			});
-			await session.refetch();
-			await router.invalidate({ sync: true });
-			await router.navigate({ to: "/" });
-		} catch {
-			toast.error("No s'ha pogut tancar la sessió. Torna-ho a provar.");
-		} finally {
-			setSigningOut(false);
-		}
 	};
 
 	const handleSaveProfile = async () => {
@@ -349,116 +353,14 @@ function PreferencesPage() {
 
 	return (
 		<div className="mx-auto flex max-w-2xl flex-col gap-6 px-4 py-6 sm:py-10">
-			<p className="text-muted-foreground text-sm">
-				Ajusta com vols jugar i compartir el teu progrés.
-			</p>
-			<section className="rounded-xl border border-border/40 bg-muted/30 divide-y divide-border/40">
-				<div className="flex flex-col gap-4 p-4 sm:p-5">
-					<div className="space-y-1">
-						<label htmlFor={displayNameInputId} className="font-medium">
-							Nom visible
-						</label>
-						<p className="text-sm text-muted-foreground font-ui">
-							Aquest nom es mostra a la classificació i quan demanes o dones
-							pistes.
-						</p>
-					</div>
-					<div className="flex flex-col gap-3 sm:flex-row sm:items-start">
-						<Input
-							id={displayNameInputId}
-							value={displayName}
-							maxLength={DISPLAY_NAME_MAX_LENGTH}
-							onChange={(event) => {
-								setDisplayName(event.target.value);
-								setProfileSaved(false);
-								setProfileError(null);
-							}}
-							className="sm:max-w-xs"
-						/>
-						<Button
-							type="button"
-							onClick={handleSaveProfile}
-							disabled={profileSaving || signingOut}
-							className="shrink-0"
-						>
-							{profileSaving ? "Desant..." : "Desa el perfil"}
-						</Button>
-					</div>
-					{profileError ? (
-						<p className="text-destructive text-sm">{profileError}</p>
-					) : null}
-					{profileSaved ? (
-						<p className="text-muted-foreground text-sm">Perfil desat.</p>
-					) : null}
-					{canChooseGoogleAvatar ? (
-						<div className="flex flex-col gap-3 pt-1">
-							<div className="space-y-1">
-								<div id={avatarPreferenceGroupId} className="font-medium">
-									Avatar
-								</div>
-								<p className="text-sm text-muted-foreground font-ui">
-									Tria si vols mostrar la foto de Google o l'avatar de convidat
-									amb les inicials.
-								</p>
-							</div>
-							<fieldset
-								aria-labelledby={avatarPreferenceGroupId}
-								className="flex gap-3 border-0 p-0 m-0"
-							>
-								{(
-									[
-										{ value: "google", label: "Google" },
-										{ value: "initials", label: "Convidat" },
-									] as const
-								).map((option) => {
-									const selected = avatarPreference === option.value;
-									return (
-										<label
-											key={option.value}
-											className={cn(
-												// Positioned so the visually hidden radio lands inside
-												// this label rather than against the document.
-												"relative flex flex-1 flex-col items-center gap-2 rounded-lg border p-3 transition-colors cursor-pointer",
-												selected
-													? "border-primary ring-2 ring-primary bg-background"
-													: "border-border bg-background hover:border-primary/50",
-											)}
-										>
-											<input
-												type="radio"
-												name="avatar-preference"
-												value={option.value}
-												checked={selected}
-												onChange={() =>
-													handleAvatarPreferenceChange(option.value)
-												}
-												className="sr-only"
-											/>
-											<AvatarPreferencePreview
-												preference={option.value}
-												displayName={previewName}
-												googleImage={activeUser?.googleImage}
-											/>
-											<span className="text-sm font-medium font-ui">
-												{option.label}
-											</span>
-										</label>
-									);
-								})}
-							</fieldset>
-						</div>
-					) : null}
-				</div>
-			</section>
-			<section className="rounded-xl border border-border/40 bg-muted/30 divide-y divide-border/40">
+			<PreferenceSection title="Aspecte">
 				<div className="flex items-start justify-between gap-4 p-4 sm:p-5">
 					<div className="space-y-1">
 						<label htmlFor={themeSelectId} className="font-medium">
 							Tema
 						</label>
 						<p className="text-sm text-muted-foreground font-ui">
-							Tria si vols seguir el tema del sistema o forçar el mode clar o
-							fosc.
+							El tema s’aplica a tots els jocs.
 						</p>
 					</div>
 					<Select value={themeValue} onValueChange={handleThemeChange}>
@@ -474,111 +376,221 @@ function PreferencesPage() {
 						</SelectContent>
 					</Select>
 				</div>
-				<label
-					htmlFor={sharePreviewToggleId}
-					className="flex items-start justify-between gap-4 p-4 sm:p-5 cursor-pointer"
-				>
-					<div className="space-y-1">
-						<div className="font-medium">
-							Mostra la vista prèvia abans de compartir
+			</PreferenceSection>
+			<PreferenceSection title="Joc">
+				{game !== "quadrat" && (
+					<div className="flex flex-col gap-3 p-4 sm:p-5">
+						<div className="space-y-1">
+							<div id={letterLayoutGroupId} className="font-medium">
+								{game === "syllables"
+									? "Disposició de les síl·labes"
+									: "Disposició de les lletres"}
+							</div>
+							<p className="text-sm text-muted-foreground font-ui">
+								La disposició s’aplica a Garbuix!, Mini i Síl·labes.
+							</p>
 						</div>
-						<p className="text-sm text-muted-foreground font-ui">
-							Abans de compartir el progrés, mostra una vista prèvia de la
-							imatge. Si ho desactives, el diàleg per compartir s'obrirà
-							directament.
-						</p>
+						<fieldset
+							aria-labelledby={letterLayoutGroupId}
+							className="flex gap-3 border-0 p-0 m-0"
+						>
+							{LETTER_LAYOUT_OPTIONS.map((option) => {
+								const selected = letterLayout === option.value;
+								return (
+									<label
+										key={option.value}
+										className={cn(
+											// Positioned so the visually hidden radio lands inside
+											// this label rather than against the document.
+											"relative flex flex-1 flex-col items-center gap-2 rounded-lg border p-3 transition-colors cursor-pointer",
+											selected
+												? "border-primary ring-2 ring-primary bg-background"
+												: "border-border bg-background hover:border-primary/50",
+										)}
+									>
+										<input
+											type="radio"
+											name="letter-layout"
+											value={option.value}
+											checked={selected}
+											onChange={() => handleLayoutChange(option.value)}
+											className="sr-only"
+										/>
+										<div className="flex h-20 items-center justify-center">
+											<LetterLayoutPreview layout={option.value} />
+										</div>
+										<span className="text-sm font-medium font-ui">
+											{option.label}
+										</span>
+									</label>
+								);
+							})}
+						</fieldset>
 					</div>
-					<Switch
-						id={sharePreviewToggleId}
-						checked={showSharePreview}
-						onCheckedChange={handleToggleSharePreview}
-					/>
-				</label>
-				<label
-					htmlFor={vibrationToggleId}
-					className="flex items-start justify-between gap-4 p-4 sm:p-5 cursor-pointer"
-				>
-					<div className="space-y-1">
-						<div className="font-medium">Vibració</div>
-						<p className="text-sm text-muted-foreground font-ui">
-							Fes vibrar el dispositiu en encertar paraules i altres accions. Si
-							no tries res, seguim la preferència de moviment reduït del teu
-							dispositiu.
-						</p>
-					</div>
-					<Switch
-						id={vibrationToggleId}
-						checked={vibrationEnabled}
-						onCheckedChange={handleToggleVibration}
-					/>
-				</label>
-				<div className="flex flex-col gap-3 p-4 sm:p-5">
-					<div className="space-y-1">
-						<div id={letterLayoutGroupId} className="font-medium">
-							Disposició de les lletres
-						</div>
-						<p className="text-sm text-muted-foreground font-ui">
-							Al mòbil, la graella situa els botons d'acció a la dreta.
-						</p>
-					</div>
-					<fieldset
-						aria-labelledby={letterLayoutGroupId}
-						className="flex gap-3 border-0 p-0 m-0"
+				)}
+				{mounted && supportsVibration() && (
+					<label
+						htmlFor={vibrationToggleId}
+						className="flex items-start justify-between gap-4 p-4 sm:p-5 cursor-pointer"
 					>
-						{LETTER_LAYOUT_OPTIONS.map((option) => {
-							const selected = letterLayout === option.value;
-							return (
-								<label
-									key={option.value}
-									className={cn(
-										// Positioned so the visually hidden radio lands inside
-										// this label rather than against the document.
-										"relative flex flex-1 flex-col items-center gap-2 rounded-lg border p-3 transition-colors cursor-pointer",
-										selected
-											? "border-primary ring-2 ring-primary bg-background"
-											: "border-border bg-background hover:border-primary/50",
-									)}
-								>
-									<input
-										type="radio"
-										name="letter-layout"
-										value={option.value}
-										checked={selected}
-										onChange={() => handleLayoutChange(option.value)}
-										className="sr-only"
-									/>
-									<div className="flex h-20 items-center justify-center">
-										<LetterLayoutPreview layout={option.value} />
+						<div className="space-y-1">
+							<div className="font-medium">Vibració</div>
+							<p className="text-sm text-muted-foreground font-ui">
+								Activa la vibració en prémer els botons i formar paraules a tots
+								els jocs. Per defecte, es respecta la configuració de moviment
+								reduït del dispositiu.
+							</p>
+						</div>
+						<Switch
+							id={vibrationToggleId}
+							checked={vibrationEnabled}
+							onCheckedChange={handleToggleVibration}
+						/>
+					</label>
+				)}
+				{(game === "regular" || game === "quadrat") && (
+					<label
+						htmlFor={sharePreviewToggleId}
+						className="flex items-start justify-between gap-4 p-4 sm:p-5 cursor-pointer"
+					>
+						<div className="space-y-1">
+							<div className="font-medium">
+								Mostra la vista prèvia abans de compartir
+							</div>
+							<p className="text-sm text-muted-foreground font-ui">
+								Revisa la imatge abans de compartir-la a Garbuix! i Garbuix
+								quadrat.
+							</p>
+						</div>
+						<Switch
+							id={sharePreviewToggleId}
+							checked={showSharePreview}
+							onCheckedChange={handleToggleSharePreview}
+						/>
+					</label>
+				)}
+			</PreferenceSection>
+			{game === "regular" && (
+				<PreferenceSection title="Perfil i compte">
+					<div className="flex flex-col gap-4 p-4 sm:p-5">
+						<div className="space-y-1">
+							<label htmlFor={displayNameInputId} className="font-medium">
+								Nom visible
+							</label>
+							<p className="text-sm text-muted-foreground font-ui">
+								Aquest nom es mostra a la classificació i quan demanes o dones
+								pistes.
+							</p>
+						</div>
+						<div className="flex flex-col gap-3 sm:flex-row sm:items-start">
+							<Input
+								id={displayNameInputId}
+								value={displayName}
+								maxLength={DISPLAY_NAME_MAX_LENGTH}
+								onChange={(event) => {
+									setDisplayName(event.target.value);
+									setProfileSaved(false);
+									setProfileError(null);
+								}}
+								className="sm:max-w-xs"
+							/>
+							<Button
+								type="button"
+								onClick={handleSaveProfile}
+								disabled={profileSaving || signingOut}
+								className="shrink-0"
+							>
+								{profileSaving ? "Desant..." : "Desa el perfil"}
+							</Button>
+						</div>
+						{profileError ? (
+							<p className="text-destructive text-sm">{profileError}</p>
+						) : null}
+						{profileSaved ? (
+							<p className="text-muted-foreground text-sm">Perfil desat.</p>
+						) : null}
+						{canChooseGoogleAvatar ? (
+							<div className="flex flex-col gap-3 pt-1">
+								<div className="space-y-1">
+									<div id={avatarPreferenceGroupId} className="font-medium">
+										Avatar
 									</div>
-									<span className="text-sm font-medium font-ui">
-										{option.label}
-									</span>
-								</label>
-							);
-						})}
-					</fieldset>
-				</div>
-			</section>
-			{activeUser ? (
-				<section className="flex flex-col gap-4 border-t border-border/40 pt-6 sm:flex-row sm:items-center sm:justify-between">
-					<div className="min-w-0 space-y-1">
-						<h2 className="font-medium">Compte</h2>
-						<p className="break-words text-sm text-muted-foreground font-ui">
-							{activeUser.email}
-						</p>
+									<p className="text-sm text-muted-foreground font-ui">
+										Tria si vols mostrar la foto de Google o l'avatar de
+										convidat amb les inicials.
+									</p>
+								</div>
+								<fieldset
+									aria-labelledby={avatarPreferenceGroupId}
+									className="flex gap-3 border-0 p-0 m-0"
+								>
+									{(
+										[
+											{ value: "google", label: "Google" },
+											{ value: "initials", label: "Convidat" },
+										] as const
+									).map((option) => {
+										const selected = avatarPreference === option.value;
+										return (
+											<label
+												key={option.value}
+												className={cn(
+													// Positioned so the visually hidden radio lands inside
+													// this label rather than against the document.
+													"relative flex flex-1 flex-col items-center gap-2 rounded-lg border p-3 transition-colors cursor-pointer",
+													selected
+														? "border-primary ring-2 ring-primary bg-background"
+														: "border-border bg-background hover:border-primary/50",
+												)}
+											>
+												<input
+													type="radio"
+													name="avatar-preference"
+													value={option.value}
+													checked={selected}
+													onChange={() =>
+														handleAvatarPreferenceChange(option.value)
+													}
+													className="sr-only"
+												/>
+												<AvatarPreferencePreview
+													preference={option.value}
+													displayName={previewName}
+													googleImage={activeUser?.googleImage}
+												/>
+												<span className="text-sm font-medium font-ui">
+													{option.label}
+												</span>
+											</label>
+										);
+									})}
+								</fieldset>
+							</div>
+						) : null}
 					</div>
-					<Button
-						type="button"
-						variant="destructive"
-						className="min-h-11 self-start sm:self-auto"
-						disabled={session.isPending || signingOut || profileSaving}
-						onClick={handleSignOut}
-					>
-						<LogOut className="size-4" />
-						{signingOut ? "Tancant sessió..." : "Tancar sessió"}
-					</Button>
-				</section>
-			) : null}
+
+					{activeUser ? (
+						<div className="flex flex-col gap-4 p-4 sm:p-5 sm:flex-row sm:items-center sm:justify-between">
+							<div className="min-w-0 space-y-1">
+								<p className="font-medium">Compte</p>
+								<p className="break-words text-sm text-muted-foreground font-ui">
+									{activeUser.email}
+								</p>
+							</div>
+							<Button
+								type="button"
+								variant="destructive"
+								className="min-h-11 self-start sm:self-auto"
+								disabled={session.isPending || signingOut || profileSaving}
+								onClick={handleSignOut}
+							>
+								<LogOut className="size-4" />
+								{signingOut ? "Tancant sessió..." : "Tancar sessió"}
+							</Button>
+						</div>
+					) : null}
+				</PreferenceSection>
+			)}
 		</div>
 	);
 }

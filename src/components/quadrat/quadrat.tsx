@@ -21,6 +21,7 @@ import { useDailyRollover } from "@/components/puzzle/use-daily-rollover";
 import { useIsDesktopLayout } from "@/components/puzzle/use-is-desktop-layout";
 import { useSubmitFeedback } from "@/components/puzzle/use-submit-feedback";
 import { Button } from "@/components/ui/button";
+import { triggerHaptic } from "@/lib/haptics";
 import { createPuzzleEvent } from "@/lib/puzzle-client";
 import { buildHistoryEntry } from "@/lib/puzzle-helpers";
 import {
@@ -220,6 +221,7 @@ function QuadratGame({
 
 	const handlePathChange = useCallback(
 		(next: number[]) => {
+			if (next.length) triggerHaptic();
 			clearSubmitFeedback();
 			clearFlashPath();
 			setPath(next);
@@ -234,6 +236,7 @@ function QuadratGame({
 			if (released.length < QUADRAT_MIN_WORD_LENGTH) return;
 			if (!interactive || submitting.current) return;
 			const word = getWordFromPath(puzzle.letters, released);
+			triggerHaptic("submit");
 			submitting.current = true;
 			setBusy(true);
 			try {
@@ -260,6 +263,7 @@ function QuadratGame({
 					next &&
 					next.bonusWordsFound % WORDS_PER_BONUS_CLUE === 0
 				) {
+					triggerHaptic("success");
 					toast.success("Pista desbloquejada!", {
 						description: `Has trobat ${WORDS_PER_BONUS_CLUE} paraules vàlides de fora del joc.`,
 					});
@@ -289,6 +293,7 @@ function QuadratGame({
 	);
 
 	const playClue = (wordId: number) => {
+		triggerHaptic();
 		lastPlayedClueRef.current = wordId;
 		setCluePlayback((current) => ({
 			wordId,
@@ -510,7 +515,7 @@ function QuadratGame({
 								<Button
 									variant="ghost"
 									size="lg"
-									className="daily-pressable daily-pressable-action h-9 gap-2 touch-manipulation text-primary sm:h-10 lg:hidden"
+									className="daily-pressable daily-pressable-action h-11 gap-2 touch-manipulation text-primary lg:h-10 lg:hidden"
 									disabled={foundCount === null}
 									aria-controls={frame ? WORD_LIST_ID : undefined}
 									onClick={() => {

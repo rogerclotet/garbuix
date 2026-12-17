@@ -1,7 +1,10 @@
-import { Check } from "lucide-react";
+import { Check, CircleAlert, Plus, RotateCcw } from "lucide-react";
 import { type ComponentPropsWithRef, useEffect, useState } from "react";
 import { cn } from "@/lib/utils";
-import { HELD_FOUND_WORD_MS } from "./puzzle-animation-timing";
+import {
+	HELD_FOUND_WORD_MS,
+	SUBMIT_FEEDBACK_DURATION_MS,
+} from "./puzzle-animation-timing";
 import type { PuzzleSubmitFeedback } from "./puzzle-types";
 
 export type GuessInputProps = ComponentPropsWithRef<"input">;
@@ -33,8 +36,7 @@ function usePrefersReducedMotion(): boolean {
 	return prefersReducedMotion;
 }
 
-// The input panel: the word being formed, with the verdict on the last guess
-// flashing over it.
+// Keep the submitted word in place as the origin of the flying letters.
 export function PuzzleGuessDisplay({
 	currentGuess,
 	guessInput,
@@ -47,31 +49,46 @@ export function PuzzleGuessDisplay({
 	guessInput?: GuessInputProps;
 	submitFeedback: PuzzleSubmitFeedback | null;
 	mini?: boolean;
-	// Holds a found word in the quadrat green instead of flashing it.
+	// Match the longer board highlight in Quadrat.
 	quadrat?: boolean;
 	className?: string;
 }) {
 	const prefersReducedMotion = usePrefersReducedMotion();
 	const heldFoundWord = quadrat && submitFeedback?.kind === "new_word";
-	const submitFeedbackToneClass =
-		submitFeedback?.kind === "new_word"
-			? mini
-				? "text-teal-600 dark:text-teal-400"
-				: quadrat
-					? "text-[var(--quadrat-found)]"
-					: "text-primary"
-			: submitFeedback?.kind === "valid_but_not_in_puzzle" ||
-					(mini && submitFeedback?.kind === "already_found")
-				? "text-muted-foreground opacity-65"
-				: submitFeedback?.kind === "not_in_dictionary" ||
-						submitFeedback?.kind === "invalid_input"
-					? "text-destructive"
-					: "text-foreground";
+	const verdict =
+		submitFeedback &&
+		{
+			new_word: {
+				icon: Check,
+				label: "Paraula trobada",
+				tone: "text-green-800 dark:text-green-300",
+			},
+			already_found: {
+				icon: RotateCcw,
+				label: "Ja l’has trobada",
+				tone: "text-foreground",
+			},
+			valid_but_not_in_puzzle: {
+				icon: mini ? CircleAlert : Plus,
+				label: mini ? "Fora del joc" : "Paraula extra",
+				tone: "text-blue-800 dark:text-blue-200",
+			},
+			not_in_dictionary: {
+				icon: CircleAlert,
+				label: "No és al diccionari",
+				tone: "text-destructive",
+			},
+			invalid_input: {
+				icon: CircleAlert,
+				label: "Entrada no vàlida",
+				tone: "text-destructive",
+			},
+		}[submitFeedback.kind];
 
 	return (
 		<div
 			className={cn(
-				"relative w-full overflow-hidden h-9 sm:h-12 border-b-2 border-primary/60",
+				"relative w-full h-9 sm:h-12 border-b-2 border-primary/60",
 				className,
 			)}
 		>
@@ -88,36 +105,56 @@ export function PuzzleGuessDisplay({
 						className="h-full w-full bg-transparent text-center uppercase outline-none focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-primary/60"
 					/>
 				) : (
-					<span data-slot="current-guess">{currentGuess}</span>
+					<span className="truncate" data-slot="current-guess">
+						{currentGuess}
+					</span>
 				)}
-				{submitFeedback ? (
-					<span
-						key={submitFeedback.id}
-						data-feedback-kind={submitFeedback.kind}
-						data-reduced-motion={prefersReducedMotion ? "true" : "false"}
-						data-slot="submit-feedback"
-						className={cn(
-							"pointer-events-none absolute inset-0 flex items-center justify-center",
-							heldFoundWord ? "held-found-word" : "daily-submit-feedback",
-							submitFeedbackToneClass,
-							prefersReducedMotion && "daily-submit-feedback-reduced-motion",
-						)}
-						style={
-							heldFoundWord
-								? { animationDuration: `${HELD_FOUND_WORD_MS}ms` }
-								: undefined
-						}
-					>
-						{heldFoundWord ? (
-							<span className="flex items-center gap-[0.3em]">
-								<Check className="size-[0.9em]" strokeWidth={3.5} aria-hidden />
+				<span aria-live="polite" aria-atomic="true">
+					{submitFeedback && verdict && (
+						<span
+							key={submitFeedback.id}
+							data-feedback-kind={submitFeedback.kind}
+							data-reduced-motion={prefersReducedMotion ? "true" : "false"}
+							data-slot="submit-feedback"
+							className={cn(
+								"pointer-events-none absolute inset-0 z-10 flex items-center justify-center",
+								"held-found-word",
+								verdict.tone,
+								prefersReducedMotion && "daily-submit-feedback-reduced-motion",
+							)}
+							style={{
+								animationDuration: `${
+									heldFoundWord
+										? HELD_FOUND_WORD_MS
+										: SUBMIT_FEEDBACK_DURATION_MS
+								}ms`,
+							}}
+						>
+							<span data-slot="submitted-word" className="truncate">
 								{submitFeedback.word}
 							</span>
-						) : (
-							submitFeedback.word
-						)}
-					</span>
-				) : null}
+							{submitFeedback.kind === "new_word" ? (
+								<>
+									<Check
+										className="guess-check ml-1 size-4 shrink-0"
+										strokeWidth={3}
+										aria-hidden
+									/>
+									<span className="sr-only"> · {verdict.label}</span>
+								</>
+							) : (
+								<span className="guess-verdict absolute bottom-full mb-1 flex items-center gap-1.5 whitespace-nowrap rounded-full border border-border bg-popover px-3 py-1 font-ui text-sm font-semibold tracking-normal normal-case shadow-sm">
+									<verdict.icon
+										className="size-4 shrink-0"
+										strokeWidth={2.5}
+										aria-hidden
+									/>
+									{verdict.label}
+								</span>
+							)}
+						</span>
+					)}
+				</span>
 			</div>
 		</div>
 	);

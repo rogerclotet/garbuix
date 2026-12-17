@@ -5,6 +5,7 @@ import {
 	History,
 	Info,
 	LogIn,
+	LogOut,
 	Menu,
 	MessagesSquare,
 	Moon,
@@ -22,6 +23,7 @@ import {
 	DropdownMenu,
 	DropdownMenuContent,
 	DropdownMenuItem,
+	DropdownMenuLabel,
 	DropdownMenuSeparator,
 	DropdownMenuTrigger,
 } from "@/components/ui/dropdown-menu";
@@ -31,7 +33,9 @@ import {
 	GAME_PATHS,
 	type GameMode,
 	useRenderedGame,
+	validatePreferencesSearch,
 } from "@/lib/use-rendered-route";
+import { useSignOut } from "@/lib/use-sign-out";
 import { initialsFromName } from "@/lib/user-profile";
 
 const REDDIT_COMMUNITY_URL = "https://www.reddit.com/r/garbuix";
@@ -84,9 +88,13 @@ export function UserMenu({
 	onReturnToGarbuix: () => void;
 }) {
 	const game = useRenderedGame();
+	const preferencesSearch = validatePreferencesSearch({
+		joc: GAME_PATHS[game].slice(1),
+	});
 	const isRegular = game === "regular";
 	const rootData = rootRoute.useLoaderData();
 	const { activeUser, session } = useActiveSessionUser(rootData.sessionUser);
+	const { signingOut, handleSignOut } = useSignOut(session);
 	const [open, setOpen] = useState(false);
 	const [failedImageSrc, setFailedImageSrc] = useState<string | null>(null);
 
@@ -115,30 +123,40 @@ export function UserMenu({
 			>
 				{activeUser ? (
 					<>
-						<DropdownMenuItem asChild className="gap-2 font-medium sm:gap-2">
-							<Link to="/preferencies" aria-label="Obrir el perfil">
-								<Avatar className="size-8 shrink-0 border border-border">
-									{showUserImage ? (
-										<AvatarImage
-											src={activeUser.image ?? undefined}
-											alt={activeUser.name}
-											referrerPolicy="no-referrer"
-											onError={() => {
-												setFailedImageSrc(imageSrc);
-											}}
-										/>
-									) : (
-										<AvatarFallback className="bg-muted text-muted-foreground text-xs">
-											{avatarInitials}
-										</AvatarFallback>
-									)}
-								</Avatar>
-								<span className="min-w-0 truncate text-foreground text-sm">
-									{activeUser.name}
-								</span>
-								<ChevronRight className="ml-auto size-4" />
-							</Link>
-						</DropdownMenuItem>
+						{isRegular ? (
+							<DropdownMenuItem asChild className="gap-2 font-medium sm:gap-2">
+								<Link
+									to="/preferencies"
+									search={preferencesSearch}
+									aria-label="Obrir el perfil"
+								>
+									<Avatar className="size-8 shrink-0 border border-border">
+										{showUserImage ? (
+											<AvatarImage
+												src={activeUser.image ?? undefined}
+												alt={activeUser.name}
+												referrerPolicy="no-referrer"
+												onError={() => {
+													setFailedImageSrc(imageSrc);
+												}}
+											/>
+										) : (
+											<AvatarFallback className="bg-muted text-muted-foreground text-xs">
+												{avatarInitials}
+											</AvatarFallback>
+										)}
+									</Avatar>
+									<span className="min-w-0 truncate text-foreground text-sm">
+										{activeUser.name}
+									</span>
+									<ChevronRight className="ml-auto size-4" />
+								</Link>
+							</DropdownMenuItem>
+						) : (
+							<DropdownMenuLabel className="truncate">
+								{activeUser.name}
+							</DropdownMenuLabel>
+						)}
 						<DropdownMenuSeparator />
 					</>
 				) : (
@@ -189,14 +207,12 @@ export function UserMenu({
 						<span>Sobre el joc</span>
 					</Link>
 				</DropdownMenuItem>
-				{isRegular ? (
-					<DropdownMenuItem asChild>
-						<Link to="/preferencies">
-							<Settings className="size-4" />
-							<span>Preferències</span>
-						</Link>
-					</DropdownMenuItem>
-				) : null}
+				<DropdownMenuItem asChild>
+					<Link to="/preferencies" search={preferencesSearch}>
+						<Settings className="size-4" />
+						<span>Preferències</span>
+					</Link>
+				</DropdownMenuItem>
 				<ThemeMenuToggle />
 				<DropdownMenuSeparator />
 				{isRegular ? null : (
@@ -228,6 +244,18 @@ export function UserMenu({
 						</Link>
 					</DropdownMenuItem>
 				))}
+				{activeUser && !isRegular && (
+					<>
+						<DropdownMenuSeparator />
+						<DropdownMenuItem
+							disabled={session.isPending || signingOut}
+							onSelect={() => void handleSignOut()}
+						>
+							<LogOut className="size-4" />
+							<span>{signingOut ? "Tancant sessió..." : "Tancar sessió"}</span>
+						</DropdownMenuItem>
+					</>
+				)}
 			</DropdownMenuContent>
 		</DropdownMenu>
 	);

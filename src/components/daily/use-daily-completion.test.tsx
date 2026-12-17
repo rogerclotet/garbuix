@@ -88,8 +88,8 @@ afterEach(() => {
 });
 
 it.each([
-	{ reducedMotion: false, duration: 520 },
-	{ reducedMotion: true, duration: 200 },
+	{ reducedMotion: false, duration: 1400 },
+	{ reducedMotion: true, duration: 1400 },
 ])(
 	"waits for feedback before celebrating, reduced motion: $reducedMotion",
 	({ reducedMotion, duration }) => {

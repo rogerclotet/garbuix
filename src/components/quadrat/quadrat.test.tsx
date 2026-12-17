@@ -225,6 +225,8 @@ it("server-renders the public letter tiles and connections before play", () => {
 });
 
 it("finds a word by dragging, lowers its letters' counts and saves it", async () => {
+	const vibrate = vi.fn();
+	vi.stubGlobal("navigator", { vibrate });
 	const { container } = renderQuadrat();
 	const board = await screen.findByRole("group", { name: /Tauler de lletres/ });
 	const [word] = privateSnapshot.words;
@@ -234,6 +236,7 @@ it("finds a word by dragging, lowers its letters' counts and saves it", async ()
 		container.querySelector('[data-slot="current-guess"]')?.textContent;
 
 	drag(board, word.path, false);
+	expect(vibrate).toHaveBeenCalledWith(14);
 	expect(currentGuess()).toBe(
 		getWordFromPath(puzzle.letters, word.path).toUpperCase(),
 	);
@@ -245,6 +248,7 @@ it("finds a word by dragging, lowers its letters' counts and saves it", async ()
 		expect(feedback?.getAttribute("data-feedback-kind")).toBe("new_word");
 		expect(feedback?.classList.contains("held-found-word")).toBe(true);
 	});
+	expect(vibrate).toHaveBeenCalledWith([14, 28, 20]);
 	// The meter follows the decoded progress, which can land a beat later.
 	await waitFor(() =>
 		expect(

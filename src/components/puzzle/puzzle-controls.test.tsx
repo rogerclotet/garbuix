@@ -1,9 +1,11 @@
 // @vitest-environment jsdom
 
-import { cleanup, render, screen } from "@testing-library/react";
+import { cleanup, fireEvent, render, screen } from "@testing-library/react";
 import type { ComponentProps } from "react";
+import { toast } from "sonner";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { PuzzleControls } from "./puzzle-controls";
+import { PuzzleHintButton } from "./puzzle-hint-button";
 
 const noop = () => {};
 
@@ -158,4 +160,29 @@ describe("PuzzleControls height", () => {
 
 		expect(onHeightChange).toHaveBeenCalledWith(225);
 	});
+});
+
+it("explains a short tap without spending a hint", () => {
+	const info = vi.spyOn(toast, "info").mockReturnValue("hint-hold");
+	const onHint = vi.fn();
+	render(
+		<PuzzleHintButton
+			canUseHint
+			label="Pista"
+			description="Mantén premut per revelar una lletra"
+			onHint={onHint}
+		/>,
+	);
+	const hint = screen.getByRole("button", { name: "Pista" });
+	hint.setPointerCapture = vi.fn();
+	fireEvent.pointerDown(hint, { pointerType: "touch", pointerId: 1 });
+	fireEvent.pointerUp(hint, { pointerType: "touch", pointerId: 1 });
+	fireEvent.click(hint, { detail: 1 });
+	expect(info).toHaveBeenCalledWith(
+		"Mantén premut per revelar una lletra",
+		expect.anything(),
+	);
+	expect(onHint).not.toHaveBeenCalled();
+	fireEvent.click(hint, { detail: 0 });
+	expect(onHint).toHaveBeenCalledTimes(1);
 });

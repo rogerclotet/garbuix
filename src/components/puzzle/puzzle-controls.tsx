@@ -255,7 +255,7 @@ export function PuzzleControls({
 	const compactActions = isMobileGrid || isCircle;
 	const actionClass = compactActions
 		? "h-full w-full bg-muted/50 px-0"
-		: "gap-2 h-9 sm:h-10";
+		: "gap-2 h-11 lg:h-10";
 	const backspaceButton = (
 		<Button
 			variant={compactActions ? "outline" : "ghost"}

@@ -33,7 +33,7 @@ import {
 } from "@/lib/use-rendered-route";
 
 const INNER_PAGE_TITLES: Record<string, string> = {
-	"/dies-anteriors": "Dies anteriors",
+	"/dies-anteriors": "Historial",
 	"/preferencies": "Preferències",
 	"/sobre-el-joc": "Sobre el joc",
 	"/privacitat": "Privacitat",
@@ -107,7 +107,7 @@ export default function Header() {
 					variant="ghost"
 					size="icon"
 					onClick={(event) => shareAction.onShare(event.currentTarget)}
-					className="rounded-full size-10 text-foreground hover:bg-muted hover:text-foreground focus-visible:border-ring focus-visible:ring-ring/20 sm:size-9"
+					className="rounded-full size-11 text-foreground hover:bg-muted hover:text-foreground focus-visible:border-ring focus-visible:ring-ring/20 sm:size-9"
 					aria-label={
 						game === "regular" ? "Compartir progrés" : "Compartir resultat"
 					}
@@ -121,7 +121,7 @@ export default function Header() {
 					variant="ghost"
 					size="icon"
 					onClick={goToWordList}
-					className="relative rounded-full size-10 text-foreground hover:bg-muted sm:size-9"
+					className="relative rounded-full size-11 text-foreground hover:bg-muted sm:size-9"
 					aria-label={`${helpRequestCount} ${
 						helpRequestCount === 1
 							? "jugador demana ajuda"

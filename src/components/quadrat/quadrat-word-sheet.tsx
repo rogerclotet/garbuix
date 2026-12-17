@@ -28,7 +28,7 @@ export function QuadratWordSheet({
 					variant="ghost"
 					size="lg"
 					className={cn(
-						"daily-pressable daily-pressable-action h-9 gap-2 touch-manipulation sm:h-10",
+						"daily-pressable daily-pressable-action h-11 gap-2 touch-manipulation lg:h-10",
 						triggerClassName,
 					)}
 					disabled={foundCount === null}

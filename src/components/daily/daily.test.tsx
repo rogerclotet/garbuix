@@ -414,9 +414,13 @@ describe("Daily submit feedback", () => {
 		progressState.guessedWordIds = [0];
 		rerender(dailyView());
 
-		const result = await screen.findByRole("region", {
-			name: "Resultat del joc",
-		});
+		const result = await screen.findByRole(
+			"region",
+			{
+				name: "Resultat del joc",
+			},
+			{ timeout: 2500 },
+		);
 		expect(
 			within(result).getByRole("heading", { name: "Joc completat!" }),
 		).toBeTruthy();
@@ -664,13 +668,13 @@ describe("Daily submit feedback", () => {
 	});
 
 	it.each([
-		["new_word", "text-primary"],
-		["already_found", "text-foreground"],
-		["valid_but_not_in_puzzle", "opacity-65"],
-		["not_in_dictionary", "text-destructive"],
+		["new_word", "Paraula trobada"],
+		["already_found", "Ja l’has trobada"],
+		["valid_but_not_in_puzzle", "Paraula extra"],
+		["not_in_dictionary", "No és al diccionari"],
 	] as const)(
-		"shows %s feedback with the correct tone and clears the input",
-		async (kind, expectedClassName) => {
+		"shows %s feedback with the correct label and clears the input",
+		async (kind, expectedLabel) => {
 			resolveGuessMock.mockResolvedValue({
 				kind,
 				isRepeatGuess: false,
@@ -694,7 +698,11 @@ describe("Daily submit feedback", () => {
 			});
 
 			expect(feedback.getAttribute("data-feedback-kind")).toBe(kind);
-			expect(feedback.className).toContain(expectedClassName);
+			expect(feedback.textContent).toContain(expectedLabel);
+			expect(feedback.querySelector(".guess-verdict")?.textContent).toBe(
+				kind === "new_word" ? undefined : expectedLabel,
+			);
+			expect(feedback.textContent).toContain("Cosa");
 			expect(
 				screen.getByRole<HTMLInputElement>("textbox", { name: "Paraula" })
 					.value,
@@ -703,11 +711,11 @@ describe("Daily submit feedback", () => {
 	);
 
 	it.each([
-		["valid_but_not_in_puzzle", "opacity-65"],
-		["not_in_dictionary", "text-destructive"],
+		["valid_but_not_in_puzzle", "Paraula extra"],
+		["not_in_dictionary", "No és al diccionari"],
 	] as const)(
 		"shows %s feedback on repeated submit and does not apply a duplicate event",
-		async (kind, expectedClassName) => {
+		async (kind, expectedLabel) => {
 			resolveGuessMock.mockResolvedValue({
 				kind,
 				isRepeatGuess: true,
@@ -730,7 +738,7 @@ describe("Daily submit feedback", () => {
 			});
 
 			expect(feedback.getAttribute("data-feedback-kind")).toBe(kind);
-			expect(feedback.className).toContain(expectedClassName);
+			expect(feedback.textContent).toContain(expectedLabel);
 			expect(applyLocalEventMock).not.toHaveBeenCalled();
 		},
 	);

@@ -35,7 +35,24 @@ export function getGameForPathname(pathname: string): GameMode {
 	return "regular";
 }
 
+export function validatePreferencesSearch(search: Record<string, unknown>): {
+	joc?: "mini" | "sillabes" | "quadrat";
+} {
+	const { joc } = search;
+	return joc === "mini" || joc === "sillabes" || joc === "quadrat"
+		? { joc }
+		: {};
+}
+
 // The game whose page is on screen, including its inner pages.
 export function useRenderedGame(): GameMode {
-	return getGameForPathname(useRenderedPathname());
+	return useRouterState({
+		select: ({ matches }) => {
+			const match = matches.at(-1);
+			if (match?.routeId === "/preferencies" && match.search.joc) {
+				return getGameForPathname(`/${match.search.joc}`);
+			}
+			return getGameForPathname(match?.pathname ?? "/");
+		},
+	});
 }

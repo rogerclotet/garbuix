@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
-import { getSubmitFeedbackDuration } from "@/components/puzzle/puzzle-animation-timing";
+import { SUBMIT_FEEDBACK_DURATION_MS } from "@/components/puzzle/puzzle-animation-timing";
 import { buildHistoryEntry } from "@/lib/puzzle-helpers";
 import { getSortedAnonymousHistoryEntries } from "@/lib/puzzle-local";
 import {
@@ -92,7 +92,7 @@ export function useDailyCompletion({
 				setIsCompletionPending(false);
 				setShouldFireConfetti(true);
 				completionTransitionTimerRef.current = null;
-			}, getSubmitFeedbackDuration());
+			}, SUBMIT_FEEDBACK_DURATION_MS);
 		} else {
 			// Puzzle was already complete on load — show immediately, no confetti
 			setIsCompletionPending(false);

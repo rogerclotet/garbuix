@@ -17,6 +17,7 @@ import {
 import type { ReactNode } from "react";
 import { renderToString } from "react-dom/server";
 import { afterEach, beforeEach, expect, it, vi } from "vitest";
+import { setVibrationPreference } from "@/lib/anon-identity";
 import { readMiniSaves } from "@/lib/mini-local";
 import { normalizeWord } from "@/lib/puzzle-text";
 import { getSyllableCells } from "@/lib/syllable-generator";
@@ -77,6 +78,8 @@ it("server-renders the crossword and disabled syllable keys", async () => {
 });
 
 it("plays with syllable buttons, deletes a whole syllable, saves extras, and locks the completed game on reload", async () => {
+	const vibrate = vi.fn();
+	vi.stubGlobal("navigator", { vibrate });
 	const { puzzle, crossword } = await syllableFixture();
 	const data = {
 		puzzle,
@@ -112,8 +115,12 @@ it("plays with syllable buttons, deletes a whole syllable, saves extras, and loc
 	expect(container.querySelectorAll('[data-slot="letter-key"]')).toHaveLength(
 		6,
 	);
+	setVibrationPreference(false);
 	press("pi");
+	expect(vibrate).not.toHaveBeenCalled();
+	setVibrationPreference(true);
 	press("la");
+	expect(vibrate).toHaveBeenCalledExactlyOnceWith(14);
 	expect(input()).toBe("PI · LA");
 	fireEvent.click(within(group).getByRole("button", { name: "Esborrar" }));
 	expect(input()).toBe("PI");
@@ -138,6 +145,7 @@ it("plays with syllable buttons, deletes a whole syllable, saves extras, and loc
 	await waitFor(() =>
 		expect(readSyllableSaves(null)[puzzle.dateKey].bonusWordsFound).toBe(1),
 	);
+	expect(vibrate).toHaveBeenCalledWith(18);
 	expect(screen.queryByRole("region", { name: "Paraules extra" })).toBeNull();
 	for (const [index, { word }] of crossword.words.entries()) {
 		for (const cell of getSyllableCells(word).map(normalizeWord)) press(cell);
