@@ -51,7 +51,8 @@ it.each([false, true])(
 				currentStreak: 1,
 				bestStreak: 1,
 				avgGuesses: 1,
-				cluesGiven: 0,
+				cluesGiven: 5,
+				clueLikesReceived: 3,
 			},
 			yesterdayPuzzle: {
 				dateKey: "2026-10-03",
@@ -66,6 +67,7 @@ it.each([false, true])(
 		const container = document.createElement("div");
 		container.innerHTML = renderToString(<ServerHistory {...props} />);
 		const serverText = container.textContent;
+		expect(serverText?.includes("M’agrada rebuts: 3")).toBe(!mini);
 		expect(serverText).toContain("3 d’octubre del 2026");
 
 		vi.resetModules();

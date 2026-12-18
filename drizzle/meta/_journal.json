@@ -106,6 +106,13 @@
       "when": 1796044467624,
       "tag": "0014_classic_leaderboard_moderation",
       "breakpoints": true
+    },
+    {
+      "idx": 15,
+      "version": "7",
+      "when": 1797584696540,
+      "tag": "0015_clue_likes",
+      "breakpoints": true
     }
   ]
 }

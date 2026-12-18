@@ -411,3 +411,15 @@ export type DbPuzzleProgressRow = typeof userPuzzleProgress.$inferSelect;
 export type DbLegacyHistoryRow = typeof legacyImportedResults.$inferSelect;
 export type DbHistoryRow = HistorySummaryEntry;
 export type DbPuzzleProgress = PuzzleProgressState;
+
+// One credit per delivery, even on concurrent retries. No clue text or liker identity.
+export const clueLikes = pgTable(
+	"clue_likes",
+	{
+		deliveryId: text("delivery_id").primaryKey(),
+		responderId: text("responder_id")
+			.notNull()
+			.references(() => user.id, { onDelete: "cascade" }),
+	},
+	(table) => [index("clue_likes_responder_idx").on(table.responderId)],
+);

@@ -2,6 +2,7 @@ import {
 	Check,
 	Circle,
 	Clock3,
+	Heart,
 	HelpingHand,
 	Info,
 	Lightbulb,
@@ -9,6 +10,7 @@ import {
 	Users,
 } from "lucide-react";
 import { useState } from "react";
+import { toast } from "sonner";
 import {
 	ClueResponder,
 	collectGivenHints,
@@ -27,7 +29,7 @@ import {
 	getSortedWordSlots,
 } from "@/lib/puzzle-helpers";
 import type { PuzzleWordSlot } from "@/lib/puzzle-types";
-import type { RespondResult } from "@/lib/use-clue-requests";
+import { type RespondResult, useClueRequests } from "@/lib/use-clue-requests";
 
 type DailyWordListProps = {
 	puzzle: { wordSlots: PuzzleWordSlot[] };
@@ -193,7 +195,15 @@ export function DailyWordList({
 						key={clueHelpGivenField(record.requesterId, record.wordId)}
 						className={`${helpRowClassName} text-muted-foreground`}
 					>
-						<Check className="size-3.5 shrink-0" />
+						{record.liked ? (
+							<Heart
+								role="img"
+								aria-label="Ha agraït la pista"
+								className="size-3.5 shrink-0 fill-current"
+							/>
+						) : (
+							<Check className="size-3.5 shrink-0" />
+						)}
 						Has ajudat {record.requesterName}
 					</span>
 				))}
@@ -253,6 +263,12 @@ export function DailyWordList({
 					</span>
 				</div>
 				{foundClueText ? renderClueLine(foundClueText, "muted") : null}
+				{peerCluesByWordId[slot.id] && (
+					<PeerClue
+						key={peerCluesByWordId[slot.id].deliveryId}
+						clue={peerCluesByWordId[slot.id]}
+					/>
+				)}
 				{renderHelpRows(slot.id)}
 			</div>
 		);
@@ -311,14 +327,9 @@ export function DailyWordList({
 								</span>
 							</button>
 							{clueText ? renderClueLine(clueText, "muted") : null}
-							{peerClue ? (
-								<span className="block pl-7 text-sm leading-relaxed wrap-anywhere font-ui">
-									<span className="text-foreground">{peerClue.text}</span>
-									<span className="mt-1 block text-xs text-muted-foreground">
-										Pista de {peerClue.responderName}
-									</span>
-								</span>
-							) : null}
+							{peerClue && (
+								<PeerClue key={peerClue.deliveryId} clue={peerClue} />
+							)}
 							{canRequestHelp ? (
 								<div className="pl-7">
 									<Button
@@ -366,6 +377,44 @@ export function DailyWordList({
 					</h4>
 				) : null}
 				{otherFoundSlots.map(renderFoundSlot)}
+			</div>
+		</div>
+	);
+}
+
+function PeerClue({ clue }: { clue: ClueResponse }) {
+	const { likeClue } = useClueRequests();
+	const [pending, setPending] = useState(false);
+	const label = clue.liked ? "Agraïda" : "Agraeix";
+	return (
+		<div className="pl-7 text-sm leading-relaxed wrap-anywhere font-ui">
+			<span className="text-foreground">{clue.text}</span>
+			<div className="mt-1 flex items-center justify-between gap-3 text-xs text-muted-foreground">
+				<span>Pista de {clue.responderName}</span>
+				{clue.deliveryId && (
+					<button
+						type="button"
+						aria-label={`${label} · Pista de ${clue.responderName}`}
+						disabled={pending || clue.liked}
+						className="-my-1 flex min-h-8 shrink-0 cursor-pointer items-center gap-1.5 rounded-sm px-1 font-medium text-primary hover:underline focus-visible:outline-2 focus-visible:outline-ring disabled:cursor-default disabled:no-underline disabled:text-muted-foreground"
+						onClick={async () => {
+							setPending(true);
+							try {
+								await likeClue(clue);
+							} catch {
+								toast.error("No s’ha pogut enviar el cor. Torna-ho a provar.");
+							} finally {
+								setPending(false);
+							}
+						}}
+					>
+						<Heart
+							aria-hidden="true"
+							className={`size-3.5 ${clue.liked ? "fill-current text-rose-500" : ""}`}
+						/>
+						{label}
+					</button>
+				)}
 			</div>
 		</div>
 	);

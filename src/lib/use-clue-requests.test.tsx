@@ -1,3 +1,4 @@
+import { toast } from "sonner";
 // @vitest-environment jsdom
 
 import { act, cleanup, render } from "@testing-library/react";
@@ -7,6 +8,8 @@ import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { DailyWordList } from "@/components/daily/daily-word-list";
 import type { ClueRequestStreamEvent } from "@/lib/clue-request-types";
 import { ClueRequestsProvider, useClueRequests } from "./use-clue-requests";
+
+vi.mock("sonner", () => ({ toast: vi.fn() }));
 
 const DATE_KEY = "2026-06-11";
 const USER_ID = "user-1";
@@ -124,6 +127,70 @@ describe("ClueRequestsProvider snapshot replay", () => {
 		vi.useRealTimers();
 		vi.unstubAllGlobals();
 		vi.restoreAllMocks();
+	});
+
+	it("toasts a live thank-you once, keeping reconnects and hidden tabs quiet", () => {
+		vi.mocked(toast).mockClear();
+		renderProvider();
+		const source = lastEventSource();
+		const record = {
+			requesterId: "a",
+			requesterName: "Marta",
+			wordId: 3,
+			at: CLUE.at,
+			liked: true,
+		};
+		const event = { type: "liked", record };
+		act(() =>
+			source.emit("snapshot", { helpGiven: [{ ...record, wordId: 2 }] }),
+		);
+		expect(toast).not.toHaveBeenCalled();
+		act(() => source.emit("message", event));
+		expect(toast).toHaveBeenCalledWith(
+			"Marta t’ha agraït la pista!",
+			expect.objectContaining({ duration: 4000, icon: expect.anything() }),
+		);
+		act(() => source.emit("message", event));
+		act(() => source.emit("snapshot", { helpGiven: [record] }));
+		setPageVisibility("hidden");
+		act(() =>
+			source.emit("message", {
+				type: "liked",
+				record: { ...record, wordId: 4 },
+			}),
+		);
+		expect(toast).toHaveBeenCalledTimes(1);
+		expect(context().helpGivenRecords).toHaveLength(3);
+	});
+
+	it("retains hearts across stale snapshots for both sides", async () => {
+		renderProvider();
+		const source = lastEventSource();
+		const clue = { ...CLUE, deliveryId: "delivery-1", seen: true };
+		const record = {
+			requesterId: "a",
+			requesterName: "Anna",
+			wordId: 3,
+			at: CLUE.at,
+		};
+		const snapshot = { responses: [clue], helpGiven: [record] };
+		act(() => source.emit("snapshot", snapshot));
+		await act(async () => context().likeClue(clue));
+		expect(fetch).toHaveBeenCalledWith(
+			`/api/clue-requests/${DATE_KEY}/like`,
+			expect.objectContaining({
+				body: JSON.stringify({ deliveryId: clue.deliveryId }),
+			}),
+		);
+		act(() =>
+			source.emit("message", {
+				type: "liked",
+				record: { ...record, liked: true },
+			}),
+		);
+		act(() => source.emit("snapshot", snapshot));
+		expect(context().receivedClues[3]?.liked).toBe(true);
+		expect(context().helpGivenRecords).toEqual([{ ...record, liked: true }]);
 	});
 
 	it("server-renders saved help confirmations before the stream connects", () => {

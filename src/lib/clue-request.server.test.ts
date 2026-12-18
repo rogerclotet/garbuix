@@ -84,12 +84,18 @@ vi.mock("@/lib/redis.server", () => ({
 	getRedisSub: () => redisRef.current,
 }));
 
+const { credit } = vi.hoisted(() => ({
+	credit: vi.fn(() => ({ onConflictDoNothing: async () => {} })),
+}));
+vi.mock("@/lib/db", () => ({ db: { insert: () => ({ values: credit }) } }));
+
 import {
 	createClueRequest,
 	getClueInbox,
 	getClueRequest,
 	getHelpGivenRecords,
 	hasHelpedRequesterForWord,
+	likeClue,
 	markCluesSeen,
 	publishClueResponse,
 	resolveClueRequest,
@@ -120,6 +126,48 @@ describe("clue request store-and-forward", () => {
 	beforeEach(() => {
 		redisRef.current = new FakeRedis();
 	});
+
+	it.each(["responder-1", "anon:guest"])(
+		"binds a heart to the recipient and credits %s at most once",
+		async (responderId) => {
+			credit.mockClear();
+			const request = await createClueRequest(createInput());
+			if (!request) throw new Error("Missing request");
+			await publishClueResponse({
+				request,
+				text: "Pista",
+				responderId,
+				responderName: "Bru",
+			});
+			const [response] = await getClueInbox(request.requesterId, DATE_KEY);
+			const deliveryId = response?.deliveryId;
+			if (!deliveryId) throw new Error("Missing delivery");
+			expect(await likeClue("another", DATE_KEY, deliveryId)).toBe(false);
+			expect(
+				await likeClue(request.requesterId, "2026-06-28", deliveryId),
+			).toBe(false);
+			expect(credit).not.toHaveBeenCalled();
+			await resolveClueRequest(DATE_KEY, request);
+			expect(await likeClue(request.requesterId, DATE_KEY, deliveryId)).toBe(
+				true,
+			);
+			expect(await likeClue(request.requesterId, DATE_KEY, deliveryId)).toBe(
+				true,
+			);
+			expect(credit).toHaveBeenCalledTimes(
+				responderId.startsWith("anon:") ? 0 : 1,
+			);
+			expect(
+				(await getClueInbox(request.requesterId, DATE_KEY))[0]?.liked,
+			).toBe(true);
+			expect((await getHelpGivenRecords(responderId, DATE_KEY))[0]?.liked).toBe(
+				true,
+			);
+			expect(redisRef.current?.published.at(-1)?.message).toContain(
+				'"type":"liked"',
+			);
+		},
+	);
 
 	it("delivers a clue to the asker's inbox after the request stops being advertised", async () => {
 		const request = await createClueRequest(createInput());

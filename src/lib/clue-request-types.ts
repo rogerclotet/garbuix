@@ -20,6 +20,8 @@ export type ClueRequest = {
 };
 
 export type ClueResponse = {
+	deliveryId?: string;
+	liked?: boolean;
 	requestId: string;
 	wordId: number;
 	text: string;
@@ -34,6 +36,7 @@ export type ClueResponse = {
 // A responder can only help a given asker once per word. Stored per responder so
 // the client can hide already-answered requests after reload.
 export type ClueHelpGiven = {
+	liked?: boolean;
 	requesterId: string;
 	wordId: number;
 	requesterName: string;
@@ -45,6 +48,7 @@ export type ClueHelpGiven = {
 
 export type ClueRequestStreamEvent =
 	| { type: "request"; request: ClueRequest }
+	| { type: "liked"; record: ClueHelpGiven }
 	| { type: "response"; response: ClueResponse }
 	// A request no longer needs answering — it was helped, or the asker found the
 	// word. Responders drop it from their badge/list on receipt.

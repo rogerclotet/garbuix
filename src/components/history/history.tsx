@@ -1,6 +1,7 @@
 import { captureException } from "@sentry/tanstackstart-react";
 import { getRouteApi } from "@tanstack/react-router";
 import { useServerFn } from "@tanstack/react-start";
+import { Heart } from "lucide-react";
 import { type ReactNode, useEffect, useMemo, useRef, useState } from "react";
 import { toast } from "sonner";
 import { ModeratedLeaderboard } from "@/components/leaderboard/moderated-leaderboard";
@@ -278,7 +279,24 @@ export function HistoryView({
 		},
 		{
 			label: "Pistes donades",
-			value: stats.cluesGiven,
+			value: (
+				<span className="flex items-center justify-between gap-1">
+					{stats.cluesGiven}
+					{stats.clueLikesReceived !== undefined && (
+						<span
+							className="inline-flex items-center gap-1 text-sm text-muted-foreground"
+							title="M’agrada rebuts"
+						>
+							<Heart
+								aria-hidden
+								className="size-4 fill-current text-rose-500"
+							/>
+							<span className="sr-only">M’agrada rebuts: </span>
+							{stats.clueLikesReceived}
+						</span>
+					)}
+				</span>
+			),
 			hidden: mini || mode !== "regular",
 		},
 		{
