@@ -26,6 +26,7 @@ function mergeSessionUser(
 			email: authUser.email,
 			image: resolveAvatarImage(profile),
 			googleImage: authUser.image ?? null,
+			avatarColor: fallbackUser.avatarColor,
 			useGoogleAvatar: fallbackUser.useGoogleAvatar ?? true,
 		};
 	}
@@ -60,6 +61,7 @@ function isSameSessionUser(left: SessionUser, right: SessionUser): boolean {
 		left.displayName === right.displayName &&
 		left.email === right.email &&
 		left.image === right.image &&
+		left.avatarColor === right.avatarColor &&
 		left.googleImage === right.googleImage &&
 		left.useGoogleAvatar === right.useGoogleAvatar
 	);

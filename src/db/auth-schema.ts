@@ -8,6 +8,7 @@ import {
 	timestamp,
 	uniqueIndex,
 } from "drizzle-orm/pg-core";
+import type { AvatarColor } from "@/lib/avatar-color";
 
 export const user = pgTable("user", {
 	id: text("id").primaryKey(),
@@ -17,6 +18,7 @@ export const user = pgTable("user", {
 	emailVerified: boolean("email_verified").default(false).notNull(),
 	image: text("image"),
 	useGoogleAvatar: boolean("use_google_avatar").default(true).notNull(),
+	avatarColor: text("avatar_color").$type<AvatarColor>(),
 	// Lifetime count of peer clue requests this user answered, shown on the
 	// profile as a "clues given" stat. Incremented server-side whenever a clue
 	// response is delivered (see incrementCluesGivenCount).

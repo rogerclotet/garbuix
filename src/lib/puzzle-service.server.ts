@@ -2,6 +2,7 @@ import { getRequestHeaders } from "@tanstack/react-start/server";
 import { eq, sql } from "drizzle-orm";
 import { user } from "@/db/auth-schema";
 import { auth } from "@/lib/auth";
+import type { AvatarColor } from "@/lib/avatar-color";
 import { db } from "@/lib/db";
 import { recordDisplayNameChange } from "@/lib/display-name-history.server";
 import {
@@ -60,6 +61,7 @@ function toSessionUser(
 	sessionData: Awaited<ReturnType<typeof getAuthSession>>,
 	profile?: {
 		displayName: string | null;
+		avatarColor?: AvatarColor | null;
 		useGoogleAvatar: boolean;
 	} | null,
 ): SessionUser {
@@ -78,6 +80,7 @@ function toSessionUser(
 		displayName: profile?.displayName ?? null,
 		email: sessionData.user.email,
 		image: resolveAvatarImage(userRecord),
+		avatarColor: profile?.avatarColor ?? null,
 		googleImage: sessionData.user.image ?? null,
 		useGoogleAvatar: profile?.useGoogleAvatar ?? true,
 	};
@@ -87,6 +90,7 @@ async function getUserProfileFields(userId: string) {
 	const profiles = await db
 		.select({
 			displayName: user.displayName,
+			avatarColor: user.avatarColor,
 			useGoogleAvatar: user.useGoogleAvatar,
 		})
 		.from(user)
@@ -158,6 +162,7 @@ export async function incrementCluesGivenCount(userId: string): Promise<void> {
 export async function updateUserProfileData(input: {
 	userId: string;
 	displayName?: string;
+	avatarColor?: AvatarColor | null;
 	useGoogleAvatar?: boolean;
 }) {
 	const normalizedName =
@@ -173,10 +178,13 @@ export async function updateUserProfileData(input: {
 		name: user.name,
 		displayName: user.displayName,
 		image: user.image,
+		avatarColor: user.avatarColor,
 		useGoogleAvatar: user.useGoogleAvatar,
 	};
 	const hasUpdate =
-		normalizedName !== undefined || input.useGoogleAvatar !== undefined;
+		normalizedName !== undefined ||
+		input.useGoogleAvatar !== undefined ||
+		input.avatarColor !== undefined;
 	const { saved, previousName, changedAt } = await db.transaction(
 		async (tx) => {
 			const query = tx
@@ -198,6 +206,7 @@ export async function updateUserProfileData(input: {
 				.set({
 					displayName:
 						normalizedName === normalizedOauthName ? null : normalizedName,
+					avatarColor: input.avatarColor,
 					useGoogleAvatar: input.useGoogleAvatar,
 				})
 				.where(eq(user.id, input.userId))
@@ -209,6 +218,7 @@ export async function updateUserProfileData(input: {
 	const image = resolveAvatarImage(saved);
 	const profile = {
 		displayName: saved.displayName,
+		avatarColor: saved.avatarColor,
 		useGoogleAvatar: saved.useGoogleAvatar,
 		name,
 		image,
@@ -228,6 +238,7 @@ export async function updateUserProfileData(input: {
 			dateKey: getTodayDateKey(),
 			participantId,
 			name: leaderboardDisplayName(name),
+			avatarColor: saved.avatarColor,
 			image,
 		});
 	} catch (error) {

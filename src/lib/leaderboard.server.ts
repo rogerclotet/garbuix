@@ -1,4 +1,5 @@
 import { captureException } from "@sentry/tanstackstart-react";
+import { type AvatarColor, avatarColorSchema } from "@/lib/avatar-color";
 import {
 	carryGuestLeaderboardModeration,
 	getLeaderboardModeration,
@@ -149,6 +150,7 @@ type RecordProgressInput = {
 	participantId: string;
 	kind: LeaderboardParticipantKind;
 	name: string;
+	avatarColor?: AvatarColor | null;
 	image: string | null;
 	wordsFound: number;
 	totalWords: number;
@@ -194,6 +196,7 @@ export async function recordProgress(
 		participantId: input.participantId,
 		kind: input.kind,
 		name: input.name,
+		avatarColor: input.avatarColor,
 		image: input.image,
 		wordsFound: input.wordsFound,
 		totalWords: input.totalWords,
@@ -210,6 +213,7 @@ export async function recordProgress(
 	pipeline.hset(meta, {
 		kind: entry.kind,
 		name: entry.name,
+		avatarColor: entry.avatarColor ?? "",
 		image: entry.image ?? "",
 		wordsFound: String(entry.wordsFound),
 		totalWords: String(entry.totalWords),
@@ -249,6 +253,7 @@ export async function updateLeaderboardProfile(input: {
 	dateKey: string;
 	participantId: string;
 	name: string;
+	avatarColor?: AvatarColor | null;
 	image: string | null;
 }): Promise<boolean> {
 	if (!isRedisConfigured()) {
@@ -280,6 +285,7 @@ export async function updateLeaderboardProfile(input: {
 	const updatedEntry: LeaderboardEntry = {
 		...entry,
 		name: input.name,
+		avatarColor: input.avatarColor,
 		image: input.image,
 		updatedAt: new Date().toISOString(),
 	};
@@ -328,6 +334,9 @@ function parseMeta(
 		participantId,
 		kind,
 		name,
+		avatarColor: hash.avatarColor
+			? avatarColorSchema.safeParse(hash.avatarColor).data
+			: null,
 		image: hash.image && hash.image.length > 0 ? hash.image : null,
 		wordsFound: Number.isFinite(wordsFound) ? wordsFound : 0,
 		totalWords: Number.isFinite(totalWords) ? totalWords : 0,
@@ -494,6 +503,7 @@ function writeLeaderboardEntry(
 	pipeline.hset(meta, {
 		kind: entry.kind,
 		name: entry.name,
+		avatarColor: entry.avatarColor ?? "",
 		image: entry.image ?? "",
 		wordsFound: String(entry.wordsFound),
 		totalWords: String(entry.totalWords),
@@ -512,6 +522,7 @@ export async function mergeAnonLeaderboardEntry(options: {
 	deviceId: string;
 	userId: string;
 	name: string;
+	avatarColor?: AvatarColor | null;
 	image: string | null;
 }): Promise<void> {
 	if (!isRedisConfigured()) {
@@ -564,6 +575,7 @@ export async function mergeAnonLeaderboardEntry(options: {
 					participantId: toId,
 					kind: "user",
 					name: displayName,
+					avatarColor: options.avatarColor,
 					image: options.image,
 					updatedAt,
 				}
@@ -572,6 +584,7 @@ export async function mergeAnonLeaderboardEntry(options: {
 					participantId: toId,
 					kind: "user",
 					name: displayName,
+					avatarColor: options.avatarColor,
 					image: options.image,
 					updatedAt,
 				};
@@ -600,6 +613,7 @@ export async function mergeAnonLeaderboardForUser(options: {
 	deviceId: string;
 	userId: string;
 	name: string;
+	avatarColor?: AvatarColor | null;
 	image: string | null;
 	dateKeys: string[];
 }): Promise<void> {
@@ -609,6 +623,7 @@ export async function mergeAnonLeaderboardForUser(options: {
 			deviceId: options.deviceId,
 			userId: options.userId,
 			name: options.name,
+			avatarColor: options.avatarColor,
 			image: options.image,
 		});
 	}

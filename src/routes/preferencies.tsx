@@ -7,8 +7,10 @@ import { useServerFn } from "@tanstack/react-start";
 import { LogOut } from "lucide-react";
 import { useTheme } from "next-themes";
 import { type ReactNode, useEffect, useId, useState } from "react";
+import { AvatarInitial } from "@/components/avatar-initial";
+import { type AvatarChoice, AvatarPicker } from "@/components/avatar-picker";
 import { pageHead } from "@/components/meta";
-import { Avatar, AvatarFallback, AvatarImage } from "@/components/ui/avatar";
+import { Avatar, AvatarImage } from "@/components/ui/avatar";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import {
@@ -26,12 +28,13 @@ import {
 	getSkipSharePreview,
 	isVibrationEnabled,
 	type LetterLayout,
-	saveAnonDisplayName,
+	saveAnonProfile,
 	setLetterLayout,
 	setSkipSharePreview,
 	setVibrationPreference,
 } from "@/lib/anon-identity";
 import { supportsVibration } from "@/lib/haptics";
+import { userParticipantId } from "@/lib/leaderboard-types";
 import { getSessionUser, updateUserProfile } from "@/lib/puzzle-server-fns";
 import { useActiveSessionUser } from "@/lib/use-active-session-user";
 import {
@@ -41,7 +44,6 @@ import {
 import { useSignOut } from "@/lib/use-sign-out";
 import {
 	DISPLAY_NAME_MAX_LENGTH,
-	initialsFromName,
 	normalizeDisplayNameInput,
 } from "@/lib/user-profile";
 import { cn } from "@/lib/utils";
@@ -49,7 +51,6 @@ import { cn } from "@/lib/utils";
 const rootRoute = getRouteApi("__root__");
 
 type ThemePreference = "system" | "light" | "dark";
-type AvatarPreference = "google" | "initials";
 
 const THEME_OPTIONS: { value: ThemePreference; label: string }[] = [
 	{ value: "system", label: "Sistema" },
@@ -127,32 +128,6 @@ function LetterLayoutPreview({ layout }: { layout: LetterLayout }) {
 	);
 }
 
-function AvatarPreferencePreview({
-	preference,
-	displayName,
-	googleImage,
-}: {
-	preference: AvatarPreference;
-	displayName: string;
-	googleImage?: string | null;
-}) {
-	return (
-		<Avatar className="size-12 border border-border">
-			{preference === "google" && googleImage ? (
-				<AvatarImage
-					src={googleImage}
-					alt={displayName}
-					referrerPolicy="no-referrer"
-				/>
-			) : (
-				<AvatarFallback className="bg-muted text-muted-foreground text-sm">
-					{initialsFromName(displayName)}
-				</AvatarFallback>
-			)}
-		</Avatar>
-	);
-}
-
 export const Route = createFileRoute("/preferencies")({
 	validateSearch: validatePreferencesSearch,
 	head: () =>
@@ -212,7 +187,7 @@ function PreferencesPage() {
 	const letterLayoutGroupId = useId();
 	const themeSelectId = useId();
 	const displayNameInputId = useId();
-	const avatarPreferenceGroupId = useId();
+
 	const { theme, setTheme } = useTheme();
 	const [showSharePreview, setShowSharePreview] = useState(true);
 	const [vibrationEnabled, setVibrationEnabled] = useState(true);
@@ -220,8 +195,18 @@ function PreferencesPage() {
 		DEFAULT_LETTER_LAYOUT,
 	);
 	const [displayName, setDisplayName] = useState("");
-	const [avatarPreference, setAvatarPreferenceState] =
-		useState<AvatarPreference>("initials");
+	const [avatarChoice, setAvatarChoice] = useState<AvatarChoice>(null);
+	const googleImage = activeUser?.googleImage;
+	const useGoogleAvatar =
+		avatarChoice === "google" ||
+		(!googleImage &&
+			avatarChoice === null &&
+			activeUser?.useGoogleAvatar !== false);
+	const avatarColor =
+		avatarChoice === "google"
+			? (activeUser?.avatarColor ?? null)
+			: avatarChoice;
+	const [seed, setSeed] = useState("");
 	const [profileSaving, setProfileSaving] = useState(false);
 	const { signingOut, handleSignOut } = useSignOut(session);
 	const [profileError, setProfileError] = useState<string | null>(null);
@@ -241,12 +226,17 @@ function PreferencesPage() {
 		}
 		if (activeUser) {
 			setDisplayName(activeUser.name);
-			setAvatarPreferenceState(
-				activeUser.useGoogleAvatar === false ? "initials" : "google",
+			setSeed(userParticipantId(activeUser.id));
+			setAvatarChoice(
+				activeUser.googleImage && activeUser.useGoogleAvatar !== false
+					? "google"
+					: (activeUser.avatarColor ?? null),
 			);
 		} else {
-			setDisplayName(getOrCreateAnonIdentity().name);
-			setAvatarPreferenceState("initials");
+			const guest = getOrCreateAnonIdentity();
+			setDisplayName(guest.name);
+			setSeed(guest.deviceId);
+			setAvatarChoice(guest.avatarColor ?? null);
 		}
 		setProfileError(null);
 		setProfileSaved(false);
@@ -272,11 +262,6 @@ function PreferencesPage() {
 		setTheme(value);
 	};
 
-	const handleAvatarPreferenceChange = (next: AvatarPreference) => {
-		setAvatarPreferenceState(next);
-		setProfileSaved(false);
-	};
-
 	const handleSaveProfile = async () => {
 		const normalized = normalizeDisplayNameInput(displayName);
 		if (!normalized) {
@@ -300,11 +285,14 @@ function PreferencesPage() {
 			if (!refreshed) {
 				return false;
 			}
-			const avatarMatches =
-				avatarPreference === "google"
-					? refreshed.useGoogleAvatar !== false
-					: refreshed.useGoogleAvatar === false;
-			return refreshed.name === normalized && avatarMatches;
+			const avatarMatches = useGoogleAvatar
+				? refreshed.useGoogleAvatar !== false
+				: refreshed.useGoogleAvatar === false;
+			return (
+				refreshed.name === normalized &&
+				avatarMatches &&
+				(refreshed.avatarColor ?? null) === avatarColor
+			);
 		};
 
 		const markProfileSaved = () => {
@@ -318,7 +306,8 @@ function PreferencesPage() {
 					await saveProfile({
 						data: {
 							displayName: normalized,
-							useGoogleAvatar: avatarPreference === "google",
+							avatarColor,
+							useGoogleAvatar,
 						},
 					});
 				} catch (error) {
@@ -330,7 +319,7 @@ function PreferencesPage() {
 					}
 				}
 				await refreshAuthenticatedProfile();
-			} else if (!(await saveAnonDisplayName(normalized))) {
+			} else if (!(await saveAnonProfile(normalized, avatarColor))) {
 				setProfileError(
 					`Introdueix un nom d'entre 1 i ${DISPLAY_NAME_MAX_LENGTH} caràcters.`,
 				);
@@ -348,7 +337,7 @@ function PreferencesPage() {
 	const themeValue: ThemePreference = mounted
 		? ((theme as ThemePreference | undefined) ?? "system")
 		: "system";
-	const canChooseGoogleAvatar = Boolean(activeUser?.googleImage);
+
 	const previewName = displayName.trim() || "Convidat";
 
 	return (
@@ -402,7 +391,7 @@ function PreferencesPage() {
 										className={cn(
 											// Positioned so the visually hidden radio lands inside
 											// this label rather than against the document.
-											"relative flex flex-1 flex-col items-center gap-2 rounded-lg border p-3 transition-colors cursor-pointer",
+											"relative focus-within:ring-2 focus-within:ring-ring flex flex-1 flex-col items-center gap-2 rounded-lg border p-3 transition-colors cursor-pointer",
 											selected
 												? "border-primary ring-2 ring-primary bg-background"
 												: "border-border bg-background hover:border-primary/50",
@@ -482,7 +471,25 @@ function PreferencesPage() {
 								pistes.
 							</p>
 						</div>
-						<div className="flex flex-col gap-3 sm:flex-row sm:items-start">
+						<div className="flex items-center gap-3">
+							{googleImage && (
+								<Avatar className="size-12 border border-border">
+									{useGoogleAvatar ? (
+										<AvatarImage
+											src={googleImage}
+											alt={previewName}
+											referrerPolicy="no-referrer"
+										/>
+									) : (
+										<AvatarInitial
+											name={previewName}
+											seed={seed}
+											color={avatarColor}
+											large
+										/>
+									)}
+								</Avatar>
+							)}
 							<Input
 								id={displayNameInputId}
 								value={displayName}
@@ -494,78 +501,33 @@ function PreferencesPage() {
 								}}
 								className="sm:max-w-xs"
 							/>
-							<Button
-								type="button"
-								onClick={handleSaveProfile}
-								disabled={profileSaving || signingOut}
-								className="shrink-0"
-							>
-								{profileSaving ? "Desant..." : "Desa el perfil"}
-							</Button>
 						</div>
+						{mounted && (
+							<AvatarPicker
+								name={previewName}
+								seed={seed}
+								googleImage={googleImage}
+								value={avatarChoice}
+								disabled={profileSaving}
+								onChange={(choice) => {
+									setAvatarChoice(choice);
+									setProfileSaved(false);
+								}}
+							/>
+						)}
+						<Button
+							type="button"
+							onClick={handleSaveProfile}
+							disabled={profileSaving || signingOut}
+							className="self-start"
+						>
+							{profileSaving ? "Desant..." : "Desa el perfil"}
+						</Button>
 						{profileError ? (
 							<p className="text-destructive text-sm">{profileError}</p>
 						) : null}
 						{profileSaved ? (
 							<p className="text-muted-foreground text-sm">Perfil desat.</p>
-						) : null}
-						{canChooseGoogleAvatar ? (
-							<div className="flex flex-col gap-3 pt-1">
-								<div className="space-y-1">
-									<div id={avatarPreferenceGroupId} className="font-medium">
-										Avatar
-									</div>
-									<p className="text-sm text-muted-foreground font-ui">
-										Tria si vols mostrar la foto de Google o l'avatar de
-										convidat amb les inicials.
-									</p>
-								</div>
-								<fieldset
-									aria-labelledby={avatarPreferenceGroupId}
-									className="flex gap-3 border-0 p-0 m-0"
-								>
-									{(
-										[
-											{ value: "google", label: "Google" },
-											{ value: "initials", label: "Convidat" },
-										] as const
-									).map((option) => {
-										const selected = avatarPreference === option.value;
-										return (
-											<label
-												key={option.value}
-												className={cn(
-													// Positioned so the visually hidden radio lands inside
-													// this label rather than against the document.
-													"relative flex flex-1 flex-col items-center gap-2 rounded-lg border p-3 transition-colors cursor-pointer",
-													selected
-														? "border-primary ring-2 ring-primary bg-background"
-														: "border-border bg-background hover:border-primary/50",
-												)}
-											>
-												<input
-													type="radio"
-													name="avatar-preference"
-													value={option.value}
-													checked={selected}
-													onChange={() =>
-														handleAvatarPreferenceChange(option.value)
-													}
-													className="sr-only"
-												/>
-												<AvatarPreferencePreview
-													preference={option.value}
-													displayName={previewName}
-													googleImage={activeUser?.googleImage}
-												/>
-												<span className="text-sm font-medium font-ui">
-													{option.label}
-												</span>
-											</label>
-										);
-									})}
-								</fieldset>
-							</div>
 						) : null}
 					</div>
 

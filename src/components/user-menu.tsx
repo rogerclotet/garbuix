@@ -14,10 +14,11 @@ import {
 } from "lucide-react";
 import { useTheme } from "next-themes";
 import { useEffect, useState } from "react";
+import { AvatarInitial } from "@/components/avatar-initial";
 import { openHowToPlay } from "@/components/daily/how-to-play-store";
 import { GameMenuItems } from "@/components/game-switcher";
 import { openSignIn } from "@/components/sign-in/sign-in-store";
-import { Avatar, AvatarFallback, AvatarImage } from "@/components/ui/avatar";
+import { Avatar, AvatarImage } from "@/components/ui/avatar";
 import { Button } from "@/components/ui/button";
 import {
 	DropdownMenu,
@@ -28,6 +29,7 @@ import {
 	DropdownMenuTrigger,
 } from "@/components/ui/dropdown-menu";
 import { Switch } from "@/components/ui/switch";
+import { userParticipantId } from "@/lib/leaderboard-types";
 import { useActiveSessionUser } from "@/lib/use-active-session-user";
 import {
 	GAME_PATHS,
@@ -36,7 +38,6 @@ import {
 	validatePreferencesSearch,
 } from "@/lib/use-rendered-route";
 import { useSignOut } from "@/lib/use-sign-out";
-import { initialsFromName } from "@/lib/user-profile";
 
 const REDDIT_COMMUNITY_URL = "https://www.reddit.com/r/garbuix";
 
@@ -101,7 +102,6 @@ export function UserMenu({
 		: "Obrir el menú";
 	const imageSrc = activeUser?.image ?? null;
 	const showUserImage = Boolean(imageSrc) && failedImageSrc !== imageSrc;
-	const avatarInitials = activeUser ? initialsFromName(activeUser.name) : "";
 
 	return (
 		<DropdownMenu open={open} onOpenChange={setOpen}>
@@ -139,9 +139,11 @@ export function UserMenu({
 												}}
 											/>
 										) : (
-											<AvatarFallback className="bg-muted text-muted-foreground text-xs">
-												{avatarInitials}
-											</AvatarFallback>
+											<AvatarInitial
+												name={activeUser.name}
+												seed={userParticipantId(activeUser.id)}
+												color={activeUser.avatarColor}
+											/>
 										)}
 									</Avatar>
 									<span className="min-w-0 truncate text-foreground text-sm">

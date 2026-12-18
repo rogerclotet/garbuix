@@ -1,7 +1,7 @@
 import { describe, expect, it } from "vitest";
 import {
 	capitalizeDisplayName,
-	initialsFromName,
+	initialFromName,
 	normalizeDisplayNameInput,
 	resolveAvatarImage,
 	resolveDisplayName,
@@ -55,8 +55,10 @@ describe("user-profile", () => {
 		).toBe("https://example.com/photo.jpg");
 	});
 
-	it("builds initials from the visible name", () => {
-		expect(initialsFromName("Ada Lovelace")).toBe("AL");
+	it("takes one initial from the visible name", () => {
+		expect(initialFromName("Ada Lovelace")).toBe("A");
+		expect(initialFromName("  èric")).toBe("È");
+		expect(initialFromName(" ")).toBe("?");
 	});
 
 	it("rejects empty or overlong display names", () => {

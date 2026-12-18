@@ -1,3 +1,4 @@
+import type { AvatarColor } from "@/lib/avatar-color";
 export type PuzzleDirection = "horizontal" | "vertical";
 
 export type SessionUser = {
@@ -6,6 +7,7 @@ export type SessionUser = {
 	displayName?: string | null;
 	email: string;
 	image?: string | null;
+	avatarColor?: AvatarColor | null;
 	googleImage?: string | null;
 	useGoogleAvatar?: boolean;
 } | null;

@@ -81,3 +81,15 @@ it("signs out when the server rejects the session", () => {
 	const { result } = renderHook(() => useActiveSessionUser(renderedUser));
 	expect(result.current.activeUser).toBeNull();
 });
+
+it("reflects color-only profile changes after a session refresh", () => {
+	session = { data: { user: renderedUser }, error: null, isPending: false };
+	const { result, rerender } = renderHook(
+		(user: SessionUser) => useActiveSessionUser(user),
+		{ initialProps: renderedUser },
+	);
+	rerender({ ...renderedUser, avatarColor: "teal" });
+	expect(result.current.activeUser?.avatarColor).toBe("teal");
+	rerender({ ...renderedUser, avatarColor: null });
+	expect(result.current.activeUser?.avatarColor).toBeNull();
+});

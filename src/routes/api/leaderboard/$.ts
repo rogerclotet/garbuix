@@ -7,6 +7,7 @@ import {
 	withAnonCookie,
 } from "@/lib/anon-session.server";
 import { auth } from "@/lib/auth";
+import { avatarColorSchema } from "@/lib/avatar-color";
 import { getClueInbox } from "@/lib/clue-request.server";
 import { recordDisplayNameChange } from "@/lib/display-name-history.server";
 import {
@@ -134,6 +135,7 @@ async function handleGet(request: Request) {
 // No deviceId: the participant is whoever holds the signed guest cookie, not
 // whoever names an id in the body.
 const anonSchema = z.object({
+	avatarColor: avatarColorSchema.nullable().optional(),
 	name: z.string().min(1).max(48),
 	wordsFound: z.number().int().min(0).max(200),
 	// Free clues only; friend clues are counted from the guest's inbox below.
@@ -145,6 +147,7 @@ const anonSchema = z.object({
 });
 
 const anonProfileSchema = z.object({
+	avatarColor: avatarColorSchema.nullable().optional(),
 	name: z.string().min(1).max(DISPLAY_NAME_MAX_LENGTH),
 	// Generated guest names can contain the Catalan middle dot.
 	previousName: z
@@ -233,6 +236,7 @@ async function handlePost(request: Request) {
 		participantId,
 		kind: "anon",
 		name: normalizedName,
+		avatarColor: payload.avatarColor,
 		image: null,
 		wordsFound,
 		totalWords,
@@ -346,6 +350,7 @@ async function handleAnonProfilePost(request: Request, dateKey: string) {
 			dateKey,
 			participantId,
 			name: normalizedName,
+			avatarColor: payload.avatarColor,
 			image: null,
 		}),
 		previousName &&

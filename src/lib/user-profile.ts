@@ -23,12 +23,12 @@ export function resolveAvatarImage(profile: UserProfileFields): string | null {
 	return profile.image ?? null;
 }
 
-export function initialsFromName(name: string): string {
-	const parts = name.trim().split(/\s+/);
-	if (parts.length === 0) return "?";
-	const first = parts[0]?.[0] ?? "";
-	const last = parts.length > 1 ? (parts[parts.length - 1]?.[0] ?? "") : "";
-	return `${first}${last}`.toUpperCase() || "?";
+export function initialFromName(name: string): string {
+	return (
+		Array.from(
+			name.trim().normalize("NFC").toLocaleUpperCase(DISPLAY_NAME_LOCALE),
+		)[0] ?? "?"
+	);
 }
 
 function sanitizeDisplayNameRaw(value: string): string {
