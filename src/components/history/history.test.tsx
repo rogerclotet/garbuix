@@ -67,7 +67,7 @@ it.each([false, true])(
 		const container = document.createElement("div");
 		container.innerHTML = renderToString(<ServerHistory {...props} />);
 		const serverText = container.textContent;
-		expect(serverText?.includes("M’agrada rebuts: 3")).toBe(!mini);
+		expect(serverText?.includes("Pistes agraïdes: 3")).toBe(!mini);
 		expect(serverText).toContain("3 d’octubre del 2026");
 
 		vi.resetModules();

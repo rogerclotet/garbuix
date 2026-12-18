@@ -285,13 +285,13 @@ export function HistoryView({
 					{stats.clueLikesReceived !== undefined && (
 						<span
 							className="inline-flex items-center gap-1 text-sm text-muted-foreground"
-							title="M’agrada rebuts"
+							title="Pistes agraïdes"
 						>
 							<Heart
 								aria-hidden
 								className="size-4 fill-current text-rose-500"
 							/>
-							<span className="sr-only">M’agrada rebuts: </span>
+							<span className="sr-only">Pistes agraïdes: </span>
 							{stats.clueLikesReceived}
 						</span>
 					)}
