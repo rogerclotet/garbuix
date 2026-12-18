@@ -15,6 +15,7 @@ import {
 import { useTheme } from "next-themes";
 import { useEffect, useState } from "react";
 import { openHowToPlay } from "@/components/daily/how-to-play-store";
+import { GameMenuItems } from "@/components/game-switcher";
 import { openSignIn } from "@/components/sign-in/sign-in-store";
 import { Avatar, AvatarFallback, AvatarImage } from "@/components/ui/avatar";
 import { Button } from "@/components/ui/button";
@@ -27,7 +28,6 @@ import {
 	DropdownMenuTrigger,
 } from "@/components/ui/dropdown-menu";
 import { Switch } from "@/components/ui/switch";
-import { consumeSwitcherNotice } from "@/lib/puzzle-local";
 import { useActiveSessionUser } from "@/lib/use-active-session-user";
 import {
 	GAME_PATHS,
@@ -79,8 +79,12 @@ function ThemeMenuToggle() {
 	);
 }
 
-export function UserMenu({ showGameHint }: { showGameHint: boolean }) {
-	const [showNotice, setShowNotice] = useState(false);
+export function UserMenu({
+	onReturnToGarbuix,
+}: {
+	onReturnToGarbuix: () => void;
+}) {
+	const [open, setOpen] = useState(false);
 	const game = useRenderedGame();
 	const preferencesSearch = validatePreferencesSearch({
 		joc: GAME_PATHS[game].slice(1),
@@ -100,11 +104,7 @@ export function UserMenu({ showGameHint }: { showGameHint: boolean }) {
 	const avatarInitials = activeUser ? initialsFromName(activeUser.name) : "";
 
 	return (
-		<DropdownMenu
-			onOpenChange={(open) => {
-				if (open) setShowNotice(showGameHint && consumeSwitcherNotice());
-			}}
-		>
+		<DropdownMenu open={open} onOpenChange={setOpen}>
 			<DropdownMenuTrigger asChild>
 				<Button
 					variant="ghost"
@@ -212,21 +212,13 @@ export function UserMenu({ showGameHint }: { showGameHint: boolean }) {
 					</Link>
 				</DropdownMenuItem>
 				<ThemeMenuToggle />
-				{showNotice && (
-					<DropdownMenuLabel
-						role="note"
-						className="m-1 flex items-start gap-2 rounded-xl bg-primary/10 px-2.5 py-2.5 text-sm text-foreground sm:px-2.5 sm:py-2.5 sm:text-sm"
-					>
-						<Info aria-hidden className="mt-0.5 size-4 shrink-0 text-primary" />
-						<span>
-							Per canviar de joc, toca el{" "}
-							<strong className="text-primary">
-								títol de dalt a l’esquerra
-							</strong>
-							.
-						</span>
-					</DropdownMenuLabel>
-				)}
+				<DropdownMenuSeparator />
+				<DropdownMenuLabel>Altres jocs</DropdownMenuLabel>
+				<GameMenuItems
+					game={game}
+					onReturnToGarbuix={onReturnToGarbuix}
+					onClose={() => setOpen(false)}
+				/>
 				{activeUser && !isRegular && (
 					<>
 						<DropdownMenuSeparator />
