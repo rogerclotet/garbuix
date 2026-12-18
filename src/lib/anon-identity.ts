@@ -1,4 +1,9 @@
 import { pickAnonName } from "@/lib/anon-name";
+import {
+	type AvatarColor,
+	automaticAvatarColor,
+	avatarColorSchema,
+} from "@/lib/avatar-color";
 import { getTodayDateKey } from "@/lib/puzzle-dates";
 import { getDeviceId } from "@/lib/puzzle-local";
 import { normalizeDisplayNameInput } from "@/lib/user-profile";
@@ -30,13 +35,12 @@ type StoredReportedProgress = {
 };
 
 export type AnonIdentity = {
+	avatarColor?: AvatarColor | null;
 	deviceId: string;
 	name: string;
 };
 
-type StoredIdentity = {
-	deviceId: string;
-	name: string;
+type StoredIdentity = AnonIdentity & {
 	version: 2;
 };
 
@@ -50,7 +54,13 @@ export function getOrCreateAnonIdentity(): AnonIdentity {
 		try {
 			const parsed = JSON.parse(raw) as StoredIdentity;
 			if (parsed.deviceId === deviceId && parsed.name) {
-				return { deviceId, name: parsed.name };
+				return {
+					deviceId,
+					avatarColor: parsed.avatarColor
+						? avatarColorSchema.safeParse(parsed.avatarColor).data
+						: undefined,
+					name: parsed.name,
+				};
 			}
 		} catch {
 			// fall through to regeneration
@@ -69,7 +79,10 @@ export function getOrCreateAnonIdentity(): AnonIdentity {
 	return { deviceId: identity.deviceId, name: identity.name };
 }
 
-export async function saveAnonDisplayName(name: string): Promise<boolean> {
+export async function saveAnonProfile(
+	name: string,
+	avatarColor: AvatarColor | null,
+): Promise<boolean> {
 	const normalized = normalizeDisplayNameInput(name);
 	if (!normalized) {
 		return false;
@@ -78,11 +91,16 @@ export async function saveAnonDisplayName(name: string): Promise<boolean> {
 		return false;
 	}
 	const identity = getOrCreateAnonIdentity();
-	if (identity.name === normalized) return true;
+	if (
+		identity.name === normalized &&
+		(identity.avatarColor ?? null) === avatarColor
+	)
+		return true;
 
 	const payload: StoredIdentity = {
 		version: 2,
 		deviceId: identity.deviceId,
+		avatarColor,
 		name: normalized,
 	};
 	window.localStorage.setItem(ANON_IDENTITY_KEY, JSON.stringify(payload));
@@ -90,7 +108,11 @@ export async function saveAnonDisplayName(name: string): Promise<boolean> {
 		await fetch(`/api/leaderboard/${getTodayDateKey()}/anon/profile`, {
 			method: "POST",
 			headers: { "Content-Type": "application/json" },
-			body: JSON.stringify({ name: normalized, previousName: identity.name }),
+			body: JSON.stringify({
+				name: normalized,
+				previousName: identity.name,
+				avatarColor: avatarColor ?? automaticAvatarColor(identity.deviceId),
+			}),
 		});
 	} catch {
 		// Guest preferences still work offline.

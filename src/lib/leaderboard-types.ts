@@ -1,4 +1,5 @@
 import { z } from "zod";
+import { avatarColorSchema } from "@/lib/avatar-color";
 
 export type LeaderboardParticipantKind = "user" | "anon";
 
@@ -7,6 +8,7 @@ const leaderboardEntrySchema = z.object({
 	kind: z.enum(["user", "anon"]),
 	name: z.string(),
 	image: z.string().nullable(),
+	avatarColor: avatarColorSchema.nullable().optional(),
 	wordsFound: z.number(),
 	totalWords: z.number(),
 	// Clues used while solving: the 3 free clues plus any a friend gave. Fewer

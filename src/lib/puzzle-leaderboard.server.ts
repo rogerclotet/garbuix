@@ -28,6 +28,7 @@ export async function publishLeaderboardForUser(input: {
 				name: user.name,
 				displayName: user.displayName,
 				image: user.image,
+				avatarColor: user.avatarColor,
 				useGoogleAvatar: user.useGoogleAvatar,
 			})
 			.from(user)
@@ -57,6 +58,7 @@ export async function publishLeaderboardForUser(input: {
 			kind: "user",
 			name: displayName,
 			image: avatarImage,
+			avatarColor: profile.avatarColor,
 			wordsFound: input.wordsFound,
 			totalWords: input.totalWords,
 			clueCount: input.freeCluesUsed + friendClues,

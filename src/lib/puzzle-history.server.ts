@@ -402,6 +402,7 @@ export async function importAnonymousProgressForUser(options: {
 				name: user.name,
 				displayName: user.displayName,
 				image: user.image,
+				avatarColor: user.avatarColor,
 				useGoogleAvatar: user.useGoogleAvatar,
 			})
 			.from(user)
@@ -425,6 +426,7 @@ export async function importAnonymousProgressForUser(options: {
 				userId,
 				name,
 				image: resolveAvatarImage(profile),
+				avatarColor: profile.avatarColor,
 				dateKeys: dateKeysForLeaderboardMerge,
 			});
 		}

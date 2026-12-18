@@ -16,6 +16,7 @@ import {
 } from "@/lib/anon-identity";
 import { rememberAnonParticipantId } from "@/lib/anon-participant-store";
 import { useBeforeAppReload } from "@/lib/app-reload";
+import { automaticAvatarColor } from "@/lib/avatar-color";
 import { isLikelyNetworkError } from "@/lib/network-error";
 import { buildHistoryEntry } from "@/lib/puzzle-helpers";
 import {
@@ -718,6 +719,8 @@ export function useDailyProgress({
 			headers: { "Content-Type": "application/json" },
 			body: JSON.stringify({
 				name: identity.name,
+				avatarColor:
+					identity.avatarColor ?? automaticAvatarColor(identity.deviceId),
 				wordsFound,
 				clueCount: freeClueCount,
 				tryCount,

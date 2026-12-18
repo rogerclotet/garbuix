@@ -5,6 +5,7 @@ import {
 } from "@tanstack/react-start/server";
 import { z } from "zod";
 import { readAnonDeviceId } from "@/lib/anon-session.server";
+import { avatarColorSchema } from "@/lib/avatar-color";
 import { getInitialPuzzleFrame } from "@/lib/initial-puzzle-frame.server";
 import { getMiniProgress } from "@/lib/mini.server";
 import { getTodayDateKey, isPlayableDateKey } from "@/lib/puzzle-dates";
@@ -299,6 +300,7 @@ export const updateUserProfile = createServerFn({ method: "POST" })
 	.validator(
 		z.object({
 			displayName: z.string().optional(),
+			avatarColor: avatarColorSchema.nullable().optional(),
 			useGoogleAvatar: z.boolean().optional(),
 		}),
 	)
@@ -311,6 +313,7 @@ export const updateUserProfile = createServerFn({ method: "POST" })
 		return updateUserProfileData({
 			userId: session.user.id,
 			displayName: data.displayName,
+			avatarColor: data.avatarColor,
 			useGoogleAvatar: data.useGoogleAvatar,
 		});
 	});

@@ -1,5 +1,6 @@
 import { type ReactNode, useState } from "react";
-import { Avatar, AvatarFallback, AvatarImage } from "@/components/ui/avatar";
+import { AvatarInitial } from "@/components/avatar-initial";
+import { Avatar, AvatarImage } from "@/components/ui/avatar";
 import { Badge } from "@/components/ui/badge";
 import {
 	Tooltip,
@@ -11,7 +12,6 @@ import type {
 	LeaderboardHiddenReason,
 } from "@/lib/leaderboard-types";
 import { formatMadridTime } from "@/lib/puzzle-dates";
-import { initialsFromName } from "@/lib/user-profile";
 import { cn } from "@/lib/utils";
 
 type LeaderboardRowProps = {
@@ -39,9 +39,11 @@ export function LeaderboardRow({
 					referrerPolicy="no-referrer"
 				/>
 			) : (
-				<AvatarFallback className="bg-muted text-muted-foreground text-xs">
-					{initialsFromName(entry.name)}
-				</AvatarFallback>
+				<AvatarInitial
+					name={entry.name}
+					seed={entry.participantId}
+					color={entry.avatarColor}
+				/>
 			)}
 		</Avatar>
 	);
