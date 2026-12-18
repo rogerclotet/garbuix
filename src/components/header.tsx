@@ -130,7 +130,7 @@ export default function Header() {
 					</span>
 				</Button>
 			) : null}
-			<UserMenu showGameHint={!innerTitle} />
+			<UserMenu onReturnToGarbuix={() => returnToGame("/")} />
 		</div>
 	);
 

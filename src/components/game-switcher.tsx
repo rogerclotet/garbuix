@@ -8,7 +8,6 @@ import {
 	DropdownMenuItem,
 	DropdownMenuTrigger,
 } from "@/components/ui/dropdown-menu";
-import { consumeSwitcherNotice } from "@/lib/puzzle-local";
 import { GAME_PATHS, type GameMode } from "@/lib/use-rendered-route";
 
 const games = {
@@ -28,13 +27,7 @@ export function GameSwitcher({
 	const [open, setOpen] = useState(false);
 	const current = games[game];
 	return (
-		<DropdownMenu
-			open={open}
-			onOpenChange={(next) => {
-				if (next) consumeSwitcherNotice();
-				setOpen(next);
-			}}
-		>
+		<DropdownMenu open={open} onOpenChange={setOpen}>
 			<h1 className="min-w-0 text-2xl font-bold text-primary max-[350px]:text-xl">
 				<DropdownMenuTrigger
 					className="group flex h-11 max-w-full cursor-pointer items-center gap-1.5 rounded-md outline-none hover:opacity-80 focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2 focus-visible:ring-offset-background sm:h-9"
@@ -63,63 +56,87 @@ export function GameSwitcher({
 				collisionPadding={8}
 				className="w-60 p-1.5 sm:p-1.5"
 			>
-				{(Object.keys(games) as GameMode[]).map((mode) => {
-					const selected = game === mode;
-					const { name } = games[mode];
-					const Icon = mode === "quadrat" ? QuadratLogo : Logo;
-					const color = `var(--game-${mode})`;
-					return (
-						<DropdownMenuItem
-							key={mode}
-							asChild
-							className="min-h-12 cursor-pointer gap-3 px-3 text-base font-bold aria-[current=page]:bg-primary/10 sm:min-h-11 sm:gap-3 sm:px-3 sm:text-base"
-						>
-							<Link
-								to={GAME_PATHS[mode]}
-								activeOptions={{ exact: true }}
-								aria-current={selected ? "page" : undefined}
-								onClick={(event) => {
-									if (
-										event.button !== 0 ||
-										event.ctrlKey ||
-										event.metaKey ||
-										event.altKey ||
-										event.shiftKey
-									)
-										return;
-									setOpen(false);
-									if (selected || mode === "regular") {
-										event.preventDefault();
-										if (!selected) onReturnToGarbuix();
-									}
-								}}
-							>
-								<Icon
-									aria-hidden
-									className={mode === "quadrat" ? "size-6 p-0.5" : "size-6"}
-									style={{ color }}
-								/>
-								<span>
-									{name ? (
-										<>
-											Garbuix <span style={{ color }}>{name}</span>
-										</>
-									) : (
-										"Garbuix!"
-									)}
-								</span>
-								{selected && (
-									<Check
-										aria-hidden
-										className="ml-auto size-4 text-primary"
-										strokeWidth={2.5}
-									/>
-								)}
-							</Link>
-						</DropdownMenuItem>
-					);
-				})}
+				<GameMenuItems
+					game={game}
+					includeCurrent
+					onReturnToGarbuix={onReturnToGarbuix}
+					onClose={() => setOpen(false)}
+				/>
 			</DropdownMenuContent>
 		</DropdownMenu>
 	);
+}
+
+export function GameMenuItems({
+	game,
+	includeCurrent = false,
+	onReturnToGarbuix,
+	onClose,
+}: {
+	game: GameMode;
+	includeCurrent?: boolean;
+	onReturnToGarbuix: () => void;
+	onClose: () => void;
+}) {
+	return (Object.keys(games) as GameMode[]).map((mode) => {
+		const selected = game === mode;
+		if (selected && !includeCurrent) return null;
+		const { name } = games[mode];
+		const Icon = mode === "quadrat" ? QuadratLogo : Logo;
+		const color = `var(--game-${mode})`;
+		return (
+			<DropdownMenuItem
+				key={mode}
+				asChild
+				className={
+					includeCurrent
+						? "min-h-12 cursor-pointer gap-3 px-3 text-base font-bold aria-[current=page]:bg-primary/10 sm:min-h-11 sm:gap-3 sm:px-3 sm:text-base"
+						: "cursor-pointer font-bold"
+				}
+			>
+				<Link
+					to={GAME_PATHS[mode]}
+					activeOptions={{ exact: true }}
+					aria-current={selected ? "page" : undefined}
+					onClick={(event) => {
+						if (
+							event.button !== 0 ||
+							event.ctrlKey ||
+							event.metaKey ||
+							event.altKey ||
+							event.shiftKey
+						)
+							return;
+						onClose();
+						if (selected || mode === "regular") {
+							event.preventDefault();
+							if (!selected) onReturnToGarbuix();
+						}
+					}}
+				>
+					<Icon
+						aria-hidden
+						className={mode === "quadrat" ? "size-6 p-0.5" : "size-6"}
+						style={{ color }}
+					/>
+					<span>
+						{name ? (
+							<>
+								Garbuix <span style={{ color }}>{name}</span>
+							</>
+						) : (
+							"Garbuix!"
+						)}
+					</span>
+					{selected && (
+						<Check
+							aria-hidden
+							className="ml-auto size-4 text-primary"
+							strokeWidth={2.5}
+						/>
+					)}
+				</Link>
+			</DropdownMenuItem>
+		);
+	});
 }

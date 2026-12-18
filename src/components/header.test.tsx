@@ -17,7 +17,6 @@ import {
 import { afterEach, beforeEach, expect, it, vi } from "vitest";
 import { usePublishGameShare } from "@/components/puzzle/game-share-store";
 import { withGameHistory } from "@/lib/game-history";
-import { initializeSwitcherNotice } from "@/lib/puzzle-local";
 import Header from "./header";
 
 vi.mock("@/lib/use-active-session-user", () => ({
@@ -176,45 +175,39 @@ function openMenu() {
 	});
 }
 
-it("shows the switcher note once, only where the title is available", async () => {
-	localStorage.setItem("garbuix-mini-v1:guest", "{}");
-	initializeSwitcherNotice();
-	const router = await setup("/preferencies");
-	openMenu();
-	const history = await screen.findByRole("menuitem", { name: "Historial" });
-	expect(screen.queryByRole("note")).toBeNull();
-	fireEvent.keyDown(history, { key: "Escape" });
-	await act(async () => router.navigate({ to: "/mini" }));
-	openMenu();
-	const note = await screen.findByRole("note");
-	expect(note.textContent).toContain("títol");
-	fireEvent.keyDown(note, { key: "Escape" });
-	cleanup();
-	initializeSwitcherNotice();
-	await setup("/quadrat");
-	openMenu();
-	await screen.findByRole("menu");
-	expect(screen.queryByRole("note")).toBeNull();
-});
+it.each([
+	["/", "/"],
+	["/mini", "/mini"],
+	["/quadrat", "/quadrat"],
+	["/sillabes", "/sillabes"],
+	["/mini/dies-anteriors", "/mini"],
+])(
+	"links to the three other games in the user menu on %s",
+	async (path, current) => {
+		await setup(path);
+		openMenu();
+		await screen.findByText("Altres jocs");
+		const links = screen.getAllByRole("menuitem", { name: /^Garbuix/ });
+		expect(links.map((link) => link.getAttribute("href"))).toEqual(
+			["/", "/quadrat", "/mini", "/sillabes"].filter(
+				(route) => route !== current,
+			),
+		);
+	},
+);
 
-it("does not turn first-time players into returning players on reload", async () => {
-	initializeSwitcherNotice();
-	localStorage.setItem("paraules-device-id-v1", "device");
-	initializeSwitcherNotice();
-	await setup();
+it("returns to the original Garbuix entry through the user menu", async () => {
+	const router = await setup();
 	openMenu();
-	await screen.findByRole("menu");
-	expect(screen.queryByRole("note")).toBeNull();
-});
-
-it("skips the note if the player already found the switcher", async () => {
-	localStorage.setItem("paraules-device-id-v1", "device");
-	initializeSwitcherNotice();
-	await setup();
-	await switchGame("Garbuix mini");
+	fireEvent.click(
+		await screen.findByRole("menuitem", { name: "Garbuix mini" }),
+	);
+	await waitFor(() => expect(router.state.location.pathname).toBe("/mini"));
 	openMenu();
-	await screen.findByRole("menu");
-	expect(screen.queryByRole("note")).toBeNull();
+	fireEvent.click(await screen.findByRole("menuitem", { name: "Garbuix!" }));
+	await waitFor(() => expect(router.state.location.pathname).toBe("/"));
+	expect(router.history.location.state.__TSR_index).toBe(0);
+	expect(screen.queryByRole("menu")).toBeNull();
 });
 
 it("links to the Reddit community above the other navigation items", async () => {
@@ -223,7 +216,6 @@ it("links to the Reddit community above the other navigation items", async () =>
 	const labels = (await screen.findAllByRole("menuitem")).map(
 		(item) => item.textContent,
 	);
-	expect(labels.some((label) => label?.startsWith("Garbuix"))).toBe(false);
 	expect(labels.indexOf("Comunitat de Reddit")).toBe(
 		labels.indexOf("Historial") - 1,
 	);
