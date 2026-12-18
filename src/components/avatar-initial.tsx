@@ -22,13 +22,12 @@ export function AvatarInitial({
 	return (
 		<AvatarFallback
 			className={cn(
-				"font-sans font-bold leading-none",
-				large ? "text-3xl" : "text-xl",
+				"font-ui font-bold",
+				large ? "text-[1.75rem]/none" : "text-lg/none",
 				className,
 			)}
 		>
-			{/* Center Nunito’s capitals within the circle at both sizes. */}
-			<span className="translate-y-[0.05em]">{initialFromName(name)}</span>
+			{initialFromName(name)}
 		</AvatarFallback>
 	);
 }
