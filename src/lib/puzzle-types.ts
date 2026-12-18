@@ -198,6 +198,7 @@ export type HistoryStats = {
 	// so calculateHistoryStats always reports 0 there; the server-backed account
 	// stats fill in the real count separately (see getHistoryStatsForUser).
 	cluesGiven: number;
+	clueLikesReceived?: number;
 };
 
 export type HistoryEntriesPage = {

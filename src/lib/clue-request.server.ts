@@ -1,3 +1,4 @@
+import { clueLikes } from "@/db/schema";
 import {
 	type ClueHelpGiven,
 	type ClueRequest,
@@ -13,12 +14,13 @@ import {
 	clueSeenMember,
 	pendingRequestsKey,
 } from "@/lib/clue-request-types";
+import { db } from "@/lib/db";
 import { getRedis, isRedisConfigured } from "@/lib/redis.server";
 
-// Peer clue requests live entirely in Redis: a pending-requests hash per puzzle
+// Peer clue requests live in Redis: a pending-requests hash per puzzle
 // (seeds the SSE snapshot) plus pub/sub channels for live delivery. Mirrors the
 // leaderboard's Redis usage; every function degrades to a no-op when Redis is
-// not configured.
+// not configured. Only lifetime like credits persist in Postgres.
 
 // How long a request is advertised to responders (shown as an "Ajuda" button and
 // in the snapshot). Pruned lazily on read since Redis hashes have no per-field
@@ -267,7 +269,9 @@ export async function publishClueResponse(options: {
 		return;
 	}
 
+	const deliveryId = crypto.randomUUID();
 	const response: ClueResponse = {
+		deliveryId,
 		requestId: options.request.id,
 		wordId: options.request.wordId,
 		text: options.text.trim(),
@@ -299,6 +303,20 @@ export async function publishClueResponse(options: {
 		// Persist first so the clue survives even if the live event is missed (SSE
 		// reconnect); the asker's snapshot replays the inbox on connect.
 		const pipeline = redis.pipeline();
+		// Keep the sender identity server-side, bound to this recipient and delivery.
+		const deliveries = deliveryKey(
+			options.request.requesterId,
+			options.request.dateKey,
+		);
+		pipeline.hset(
+			deliveries,
+			deliveryId,
+			JSON.stringify({
+				responderId: options.responderId,
+				wordId: response.wordId,
+			}),
+		);
+		pipeline.expire(deliveries, INBOX_TTL_SECONDS);
 		pipeline.hset(inboxKey, String(response.wordId), JSON.stringify(response));
 		pipeline.expire(inboxKey, INBOX_TTL_SECONDS);
 		pipeline.hset(helpKey, helpField, JSON.stringify(helpRecord));
@@ -350,6 +368,9 @@ export async function getClueInbox(
 			.filter((response): response is ClueResponse => response !== null)
 			.map((response) => ({
 				...response,
+				...(response.deliveryId && seen.has(`liked:${response.deliveryId}`)
+					? { liked: true }
+					: {}),
 				seen: seen.has(clueSeenMember(response.wordId, response.at)),
 			}));
 	} catch (error) {
@@ -466,4 +487,49 @@ export async function resolveOwnClueRequestsForWord(options: {
 	await Promise.all(
 		matches.map((request) => resolveClueRequest(options.dateKey, request)),
 	);
+}
+
+function deliveryKey(requesterId: string, dateKey: string) {
+	return `clreq:user:${requesterId}:${dateKey}:deliveries`;
+}
+
+export async function likeClue(
+	requesterId: string,
+	dateKey: string,
+	deliveryId: string,
+) {
+	const redis = getRedis();
+	if (!redis) return false;
+	const raw = await redis.hget(deliveryKey(requesterId, dateKey), deliveryId);
+	if (!raw) return false;
+	const { responderId, wordId } = JSON.parse(raw) as {
+		responderId: string;
+		wordId: number;
+	};
+	const key = clueHelpGivenKey(responderId, dateKey);
+	const field = clueHelpGivenField(requesterId, wordId);
+	const saved = await redis.hget(key, field);
+	if (!saved || responderId === requesterId) return false;
+	const record = JSON.parse(saved) as ClueHelpGiven;
+	if (record.liked) return true;
+	if (!responderId.startsWith("anon:")) {
+		await db
+			.insert(clueLikes)
+			.values({ deliveryId, responderId })
+			.onConflictDoNothing();
+	}
+	const seenKey = clueSeenKey(requesterId, dateKey);
+	record.liked = true;
+	const pipeline = redis.pipeline();
+	pipeline.sadd(seenKey, `liked:${deliveryId}`);
+	pipeline.expire(seenKey, INBOX_TTL_SECONDS);
+	pipeline.hset(key, field, JSON.stringify(record));
+	pipeline.expire(key, INBOX_TTL_SECONDS);
+	await pipeline.exec();
+	const event: ClueRequestStreamEvent = { type: "liked", record };
+	await redis.publish(
+		clueResponsesChannel(responderId, dateKey),
+		JSON.stringify(event),
+	);
+	return true;
 }

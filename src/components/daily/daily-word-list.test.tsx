@@ -88,6 +88,35 @@ describe("DailyWordList peer clues", () => {
 		cleanup();
 	});
 
+	it("keeps Agraeix on solved words and confirms the thank-you once", () => {
+		const clue = {
+			requestId: "req",
+			deliveryId: "delivery",
+			wordId: 0,
+			text: "Una pista",
+			responderName: "Anna",
+			at: "2026-04-11T10:00:00.000Z",
+		};
+		const view = (liked: boolean) => (
+			<DailyWordList
+				puzzle={puzzle}
+				guessedWordIds={[0]}
+				revealedAnswers={{ 0: "cosa" }}
+				cellLetters={new Map()}
+				peerCluesByWordId={{ 0: { ...clue, liked } }}
+			/>
+		);
+		const { rerender } = render(view(false));
+		const heart = screen.getByRole("button", {
+			name: "Agraeix · Pista de Anna",
+		});
+		expect(heart.textContent).toBe("Agraeix");
+		expect(heart.hasAttribute("disabled")).toBe(false);
+		rerender(view(true));
+		expect(heart.textContent).toBe("Agraïda");
+		expect(heart.hasAttribute("disabled")).toBe(true);
+	});
+
 	it("shows a received peer clue alongside the sender's name", () => {
 		const response: ClueResponse = {
 			requestId: "req-1",
@@ -127,6 +156,34 @@ describe("DailyWordList helping other players", () => {
 		at: "2026-04-11T09:00:00.000Z",
 		text: "Una qualsevol",
 	};
+
+	it("replaces only the liked confirmation’s leading check with a heart", () => {
+		render(
+			<DailyWordList
+				puzzle={puzzle}
+				guessedWordIds={[0]}
+				revealedAnswers={{ 0: "cosa" }}
+				cellLetters={new Map()}
+				helpGivenRecords={[
+					helpedAnna,
+					{
+						...helpedAnna,
+						requesterId: "marta",
+						requesterName: "Marta",
+						liked: true,
+					},
+				]}
+			/>,
+		);
+		const liked = screen.getByText("Has ajudat Marta");
+		expect(liked.firstChild).toBe(
+			screen.getByRole("img", { name: "Ha agraït la pista" }),
+		);
+		expect(liked.querySelectorAll("svg")).toHaveLength(1);
+		expect(
+			screen.getByText("Has ajudat Anna").querySelector("svg.lucide-check"),
+		).toBeTruthy();
+	});
 
 	it("offers the word's clue and the hints already sent for it", () => {
 		const onRespondToClue = vi.fn(async () => ({ ok: true as const }));

@@ -1,6 +1,7 @@
 import { desc, eq } from "drizzle-orm";
 import { user } from "@/db/auth-schema";
 import {
+	clueLikes,
 	dailyPuzzles,
 	legacyImportedResults,
 	userPuzzleProgress,
@@ -190,7 +191,10 @@ export async function getHistoryStatsForUser(
 	userId: string,
 ): Promise<HistoryStats> {
 	const cluesGivenRows = await db
-		.select({ cluesGivenCount: user.cluesGivenCount })
+		.select({
+			cluesGivenCount: user.cluesGivenCount,
+			likes: db.$count(clueLikes, eq(clueLikes.responderId, userId)),
+		})
 		.from(user)
 		.where(eq(user.id, userId))
 		.limit(1);
@@ -245,6 +249,7 @@ export async function getHistoryStatsForUser(
 	return {
 		...calculateHistoryStats(dedupeHistoryEntriesByDate(entries)),
 		cluesGiven,
+		clueLikesReceived: cluesGivenRows[0]?.likes ?? 0,
 	};
 }
 

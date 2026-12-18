@@ -12,6 +12,7 @@ import {
 	getPendingClueRequests,
 	hasActiveClueRequest,
 	hasHelpedRequesterForWord,
+	likeClue,
 	markCluesSeen,
 	publishClueResponse,
 	resolveOwnClueRequestsForWord,
@@ -56,6 +57,7 @@ type ParsedPath =
 	| { kind: "request"; dateKey: string }
 	| { kind: "respond"; dateKey: string }
 	| { kind: "resolve"; dateKey: string }
+	| { kind: "like"; dateKey: string }
 	| { kind: "seen"; dateKey: string }
 	| { kind: "unknown" };
 
@@ -75,6 +77,7 @@ function parsePath(pathname: string): ParsedPath {
 	if (rest[1] === "request") return { kind: "request", dateKey };
 	if (rest[1] === "respond") return { kind: "respond", dateKey };
 	if (rest[1] === "resolve") return { kind: "resolve", dateKey };
+	if (rest[1] === "like") return { kind: "like", dateKey };
 	if (rest[1] === "seen") return { kind: "seen", dateKey };
 	return { kind: "unknown" };
 }
@@ -162,13 +165,14 @@ const seenSchema = z.object({
 	...anonAuthFields,
 });
 
-type PostKind = "request" | "respond" | "resolve" | "seen";
+type PostKind = "request" | "respond" | "resolve" | "seen" | "like";
 
 function isPostKind(kind: ParsedPath["kind"]): kind is PostKind {
 	return (
 		kind === "request" ||
 		kind === "respond" ||
 		kind === "resolve" ||
+		kind === "like" ||
 		kind === "seen"
 	);
 }
@@ -230,6 +234,8 @@ function dispatchPost(
 			return handleRespond(dateKey, participant, raw);
 		case "resolve":
 			return handleResolve(dateKey, participant, raw);
+		case "like":
+			return handleLike(dateKey, participant, raw);
 		case "seen":
 			return handleSeen(dateKey, participant, raw);
 	}
@@ -242,6 +248,7 @@ const CLUE_RATE_LIMITS: Record<
 	request: { limit: 30, windowSeconds: 60 * 60 },
 	respond: { limit: 40, windowSeconds: 60 * 60 },
 	resolve: { limit: 200, windowSeconds: 60 * 60 },
+	like: { limit: 60, windowSeconds: 60 * 60 },
 	// One call per batch of clues shown, per device.
 	seen: { limit: 200, windowSeconds: 60 * 60 },
 };
@@ -496,6 +503,17 @@ async function handleSeen(
 	}
 	await markCluesSeen(participant.id, dateKey, result.data.clues);
 	return Response.json({ ok: true });
+}
+
+async function handleLike(
+	dateKey: string,
+	participant: ClueRequestParticipant,
+	raw: unknown,
+) {
+	const result = z.object({ deliveryId: z.string().uuid() }).safeParse(raw);
+	if (!result.success) return new Response("Invalid body", { status: 400 });
+	const ok = await likeClue(participant.id, dateKey, result.data.deliveryId);
+	return Response.json({ ok }, { status: ok ? 200 : 404 });
 }
 
 function openSseStream(dateKey: string, userId: string): Response {

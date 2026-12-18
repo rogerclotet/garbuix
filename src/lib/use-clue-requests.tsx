@@ -1,3 +1,4 @@
+import { Heart } from "lucide-react";
 import {
 	createContext,
 	type PropsWithChildren,
@@ -8,6 +9,7 @@ import {
 	useRef,
 	useState,
 } from "react";
+import { toast } from "sonner";
 import { getOrCreateAnonIdentity } from "@/lib/anon-identity";
 import { rememberAnonParticipantId } from "@/lib/anon-participant-store";
 import type {
@@ -51,6 +53,7 @@ type ClueRequestsContextValue = {
 	// unlocked the word's AI clue, so copying it back to them adds nothing.
 	requestClue(wordId: number, hasAiClue?: boolean): Promise<boolean>;
 	respondToClue(requestId: string, text: string): Promise<RespondResult>;
+	likeClue(response: ClueResponse): Promise<void>;
 	resolveClue(wordId: number): Promise<void>;
 	// The puzzle page publishes which words this user has solved. Requests for
 	// unsolved words are filtered out of incomingRequests everywhere (badge +
@@ -71,6 +74,7 @@ const defaultValue: ClueRequestsContextValue = {
 	subscribe: () => noop,
 	requestClue: async () => false,
 	respondToClue: async () => ({ ok: false, reason: null }),
+	likeClue: async () => {},
 	resolveClue: async () => {},
 	publishSolvedWordIds: noop,
 };
@@ -126,6 +130,9 @@ export function ClueRequestsProvider({
 	// any device has shown it, so a clue notifies once per player, not per device.
 	const notifiedClueKeysRef = useRef<Set<string>>(new Set());
 
+	// Only live likes notify. Snapshots and polls restore the heart silently.
+	const notifiedLikes = useRef(new Set<string>());
+
 	// Guests supply a name with each write; signed-in players don't.
 	const isAnon = anonCredentials != null;
 
@@ -174,7 +181,13 @@ export function ClueRequestsProvider({
 				const next = { ...current };
 				for (const response of responses) {
 					const existing = next[response.wordId];
-					if (existing?.at === response.at) {
+					if (
+						existing &&
+						(existing.at > response.at ||
+							(existing.at === response.at &&
+								existing.deliveryId === response.deliveryId &&
+								(existing.liked || !response.liked)))
+					) {
 						continue;
 					}
 					next[response.wordId] = response;
@@ -218,21 +231,21 @@ export function ClueRequestsProvider({
 		// updater twice (StrictMode does in development), and a ref filled by the
 		// first run made the second drop every record, so a reload lost them.
 		setHelpGivenRecords((current) => {
-			const known = new Set(
-				current.map((record) =>
+			const next = new Map(
+				current.map((record) => [
 					clueHelpGivenField(record.requesterId, record.wordId),
-				),
+					record,
+				]),
 			);
-			const fresh: ClueHelpGiven[] = [];
+			let changed = false;
 			for (const record of records) {
 				const key = clueHelpGivenField(record.requesterId, record.wordId);
-				if (known.has(key)) {
-					continue;
-				}
-				known.add(key);
-				fresh.push(record);
+				const previous = next.get(key);
+				if (previous && (previous.liked || !record.liked)) continue;
+				next.set(key, record);
+				changed = true;
 			}
-			return fresh.length > 0 ? [...current, ...fresh] : current;
+			return changed ? [...next.values()] : current;
 		});
 	}, []);
 
@@ -299,6 +312,24 @@ export function ClueRequestsProvider({
 					setIncomingRequests((current) =>
 						current.filter((r) => r.id !== payload.requestId),
 					);
+				} else if (payload.type === "liked") {
+					const { record } = payload;
+					ingestHelpGiven([record]);
+					const key = clueHelpGivenField(record.requesterId, record.wordId);
+					if (notifiedLikes.current.has(key)) return;
+					notifiedLikes.current.add(key);
+					if (isPageVisible()) {
+						toast(`${record.requesterName} t’ha agraït la pista!`, {
+							icon: (
+								<Heart
+									aria-hidden="true"
+									className="size-4 fill-current text-rose-500"
+								/>
+							),
+							duration: 4000,
+						});
+					}
+					return;
 				} else if (payload.type === "response") {
 					// ingestResponses handles state + deduped listener notification.
 					ingestResponses([payload.response]);
@@ -576,6 +607,25 @@ export function ClueRequestsProvider({
 		);
 	}, [incomingRequests, helpGivenRecords, solvedWordIds]);
 
+	const likeClue = useCallback(
+		async ({ deliveryId, wordId }: ClueResponse) => {
+			if (!deliveryId) return;
+			const result = await fetch(`/api/clue-requests/${dateKey}/like`, {
+				method: "POST",
+				headers: { "Content-Type": "application/json" },
+				body: JSON.stringify({ deliveryId }),
+			});
+			if (!result.ok) throw new Error("Clue like failed");
+			setReceivedClues((current) => {
+				const clue = current[wordId];
+				return clue?.deliveryId === deliveryId
+					? { ...current, [wordId]: { ...clue, liked: true } }
+					: current;
+			});
+		},
+		[dateKey],
+	);
+
 	const value = useMemo<ClueRequestsContextValue>(
 		() => ({
 			dateKey,
@@ -588,6 +638,7 @@ export function ClueRequestsProvider({
 			subscribe,
 			requestClue,
 			respondToClue,
+			likeClue,
 			resolveClue,
 			publishSolvedWordIds,
 		}),
@@ -602,6 +653,7 @@ export function ClueRequestsProvider({
 			subscribe,
 			requestClue,
 			respondToClue,
+			likeClue,
 			resolveClue,
 			publishSolvedWordIds,
 		],
