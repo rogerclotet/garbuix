@@ -102,7 +102,10 @@ export function PuzzleGuessDisplay({
 						inputMode="none"
 						autoComplete="off"
 						spellCheck={false}
-						className="h-full w-full bg-transparent text-center uppercase outline-none focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-primary/60"
+						className={cn(
+							"h-full w-full bg-transparent text-center uppercase outline-none focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-primary/60",
+							!mini && !quadrat && "pointer-fine:caret-transparent",
+						)}
 					/>
 				) : (
 					<span className="truncate" data-slot="current-guess">

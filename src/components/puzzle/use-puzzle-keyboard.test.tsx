@@ -180,6 +180,33 @@ describe("shared puzzle keyboard", () => {
 		},
 	);
 
+	it.each(["a", "Backspace"])(
+		"returns focus to the guess after %s so Enter and Space submit",
+		(key) => {
+			const { result, options } = setup({ focusOnKeyboardEdit: true });
+			const { getByRole } = render(
+				<>
+					<input {...result.current} />
+					<button type="button">Shuffle</button>
+				</>,
+			);
+			const button = getByRole("button");
+			button.focus();
+			expect(press("Enter", {}, button).defaultPrevented).toBe(false);
+			expect(press(" ", {}, button).defaultPrevented).toBe(false);
+			press("z", {}, button);
+			expect(document.activeElement).toBe(button);
+			expect(options.onSubmit).not.toHaveBeenCalled();
+
+			expect(press(key, {}, button).defaultPrevented).toBe(true);
+			const input = getByRole("textbox");
+			expect(document.activeElement).toBe(input);
+			press("Enter", {}, input);
+			press(" ", {}, input);
+			expect(options.onSubmit).toHaveBeenCalledTimes(2);
+		},
+	);
+
 	it("stops input when disabled or busy, and cleans up on unmount", () => {
 		let busy = false;
 		const { options, rerender, unmount } = setup({ isBusy: () => busy });
