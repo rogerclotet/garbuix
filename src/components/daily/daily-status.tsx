@@ -1,7 +1,9 @@
+import { useLayoutEffect, useRef } from "react";
 import {
 	type PuzzleProgressState,
 	WORDS_PER_BONUS_CLUE,
 } from "@/lib/puzzle-types";
+import { animateExtraWord } from "./animate-extra-word";
 
 export function DailyStatus({
 	progress,
@@ -32,6 +34,15 @@ export function ExtraWordsMeter({
 	bonusCount: number;
 	reward: "una lletra" | "una pista";
 }) {
+	const fillRef = useRef<HTMLDivElement>(null);
+	const previousCount = useRef(bonusCount);
+	useLayoutEffect(() => {
+		const previous = previousCount.current;
+		previousCount.current = bonusCount;
+		if (fillRef.current && bonusCount === previous + 1) {
+			return animateExtraWord(fillRef.current, bonusCount);
+		}
+	}, [bonusCount]);
 	const bonusInCycle = bonusCount % WORDS_PER_BONUS_CLUE;
 	const bonusPercent = (bonusInCycle / WORDS_PER_BONUS_CLUE) * 100;
 	const wordsToNextClue = WORDS_PER_BONUS_CLUE - bonusInCycle;
@@ -45,7 +56,8 @@ export function ExtraWordsMeter({
 			aria-label="Paraules vàlides de fora del joc"
 		>
 			<div
-				className="absolute inset-y-0 left-0 bg-blue-500/25 transition-[width] duration-500 ease-out"
+				ref={fillRef}
+				className="absolute inset-y-0 left-0 bg-blue-500/25"
 				style={{ width: `${bonusPercent}%` }}
 			/>
 			<div className="relative flex h-full items-center justify-between gap-2 px-2.5 text-xs font-semibold font-ui">
