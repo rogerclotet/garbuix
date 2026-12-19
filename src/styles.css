@@ -493,25 +493,7 @@ code {
 	}
 }
 
-@keyframes guess-rise {
-	from {
-		transform: translateY(0);
-	}
-	75% {
-		transform: translateY(-0.75rem);
-	}
-	to {
-		transform: translateY(-1.25rem);
-	}
-}
-
-.guess-verdict {
-	animation: guess-rise ease-out both;
-	animation-duration: inherit;
-}
-
-.daily-submit-feedback-reduced-motion,
-.daily-submit-feedback-reduced-motion .guess-verdict {
+.daily-submit-feedback-reduced-motion {
 	animation: none;
 }
 
@@ -699,8 +681,7 @@ code {
 		animation: none;
 	}
 
-	.held-found-word,
-	.guess-verdict {
+	.held-found-word {
 		animation: none;
 	}
 

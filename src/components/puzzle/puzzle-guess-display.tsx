@@ -1,4 +1,4 @@
-import { Check, CircleAlert, Plus, RotateCcw } from "lucide-react";
+import { Check } from "lucide-react";
 import { type ComponentPropsWithRef, useEffect, useState } from "react";
 import { cn } from "@/lib/utils";
 import {
@@ -59,27 +59,22 @@ export function PuzzleGuessDisplay({
 		submitFeedback &&
 		{
 			new_word: {
-				icon: Check,
 				label: "Paraula trobada",
 				tone: "text-success",
 			},
 			already_found: {
-				icon: RotateCcw,
 				label: "Ja l’has trobada",
-				tone: "text-foreground",
+				tone: "text-neutral-600 dark:text-neutral-400",
 			},
 			valid_but_not_in_puzzle: {
-				icon: mini ? CircleAlert : Plus,
 				label: mini ? "Fora del joc" : "Paraula extra",
 				tone: "text-bonus",
 			},
 			not_in_dictionary: {
-				icon: CircleAlert,
 				label: "No és al diccionari",
 				tone: "text-destructive",
 			},
 			invalid_input: {
-				icon: CircleAlert,
 				label: "Entrada no vàlida",
 				tone: "text-destructive",
 			},
@@ -133,25 +128,14 @@ export function PuzzleGuessDisplay({
 							<span data-slot="submitted-word" className="truncate">
 								{submitFeedback.word}
 							</span>
-							{submitFeedback.kind === "new_word" ? (
-								<>
-									<Check
-										className="guess-check ml-1 size-4 shrink-0"
-										strokeWidth={3}
-										aria-hidden
-									/>
-									<span className="sr-only"> · {verdict.label}</span>
-								</>
-							) : (
-								<span className="guess-verdict absolute bottom-full mb-1 flex items-center gap-1.5 whitespace-nowrap rounded-full border border-border bg-popover px-3 py-1 font-ui text-sm font-semibold tracking-normal normal-case shadow-sm">
-									<verdict.icon
-										className="size-4 shrink-0"
-										strokeWidth={2.5}
-										aria-hidden
-									/>
-									{verdict.label}
-								</span>
+							{submitFeedback.kind === "new_word" && (
+								<Check
+									className="guess-check ml-1 size-4 shrink-0"
+									strokeWidth={3}
+									aria-hidden
+								/>
 							)}
+							<span className="sr-only">{verdict.label}</span>
 						</span>
 					)}
 				</span>

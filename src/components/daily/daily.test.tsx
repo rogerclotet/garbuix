@@ -699,9 +699,10 @@ describe("Daily submit feedback", () => {
 
 			expect(feedback.getAttribute("data-feedback-kind")).toBe(kind);
 			expect(feedback.textContent).toContain(expectedLabel);
-			expect(feedback.querySelector(".guess-verdict")?.textContent).toBe(
-				kind === "new_word" ? undefined : expectedLabel,
+			expect(feedback.querySelector(".sr-only")?.textContent).toContain(
+				expectedLabel,
 			);
+			expect(Boolean(feedback.querySelector("svg"))).toBe(kind === "new_word");
 			expect(feedback.textContent).toContain("Cosa");
 			expect(
 				screen.getByRole<HTMLInputElement>("textbox", { name: "Paraula" })
