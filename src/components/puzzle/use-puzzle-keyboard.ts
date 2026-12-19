@@ -33,6 +33,7 @@ export function usePuzzleKeyboard({
 	guess,
 	minimumGuessLength,
 	maximumGuessLength,
+	focusOnKeyboardEdit = false,
 	isBusy,
 	onGuessChange,
 	onLetter,
@@ -44,6 +45,7 @@ export function usePuzzleKeyboard({
 	guess: string;
 	minimumGuessLength: number;
 	maximumGuessLength?: number;
+	focusOnKeyboardEdit?: boolean;
 	isBusy?: () => boolean;
 	onGuessChange: (guess: string) => void;
 	onLetter: (letter: string) => void;
@@ -121,6 +123,14 @@ export function usePuzzleKeyboard({
 			if (action.type === "backspace" && guess.length === 0) return;
 			event.preventDefault();
 			if (isBusy?.()) return;
+			// Once typing resumes, Enter and Space should follow the guess.
+			if (
+				focusOnKeyboardEdit &&
+				action.type !== "submit" &&
+				!window.matchMedia?.("(pointer: coarse)").matches
+			) {
+				inputRef.current?.focus({ preventScroll: true });
+			}
 			switch (action.type) {
 				case "append_letter":
 					onLetter(action.letter);
@@ -140,6 +150,7 @@ export function usePuzzleKeyboard({
 		letters,
 		guess,
 		minimumGuessLength,
+		focusOnKeyboardEdit,
 		isBusy,
 		onLetter,
 		onBackspace,

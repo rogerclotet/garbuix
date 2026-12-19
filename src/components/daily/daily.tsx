@@ -244,6 +244,7 @@ function DailyGame({
 		markCompleting,
 	});
 	const guessInput = usePuzzleKeyboard({
+		focusOnKeyboardEdit: true,
 		enabled:
 			canPlay && !isComplete && !tutorialOpen && !wordRulesAnnouncementOpen,
 		letters: derivedProgress.shuffledLetters,
