@@ -286,6 +286,43 @@ it("shows a playable empty board for a new player", async () => {
 	).toBeNull();
 });
 
+it.each([
+	{ pointer: "fine", position: 2 },
+	{ pointer: "coarse", position: 0 },
+])(
+	"positions Mini edits for a $pointer pointer",
+	async ({ pointer, position }) => {
+		vi.stubGlobal("matchMedia", (query: string) => ({
+			matches: query === `(pointer: ${pointer})`,
+			addEventListener: vi.fn(),
+			removeEventListener: vi.fn(),
+		}));
+		const { data } = await fixture();
+		render(<Mini initialData={data} />);
+		await screen.findByRole("group", { name: "Forma una paraula" });
+		const input = screen.getByRole<HTMLInputElement>("textbox", {
+			name: "Paraula",
+		});
+		expect(input.classList.contains("pointer-fine:caret-transparent")).toBe(
+			true,
+		);
+		fireEvent.input(input, {
+			target: { value: data.puzzle.letters.slice(0, 2).join("") },
+		});
+		input.setSelectionRange(0, 0);
+		fireEvent(
+			input,
+			new InputEvent("beforeinput", {
+				bubbles: true,
+				inputType: "insertText",
+				data: data.puzzle.letters[2],
+			}),
+		);
+		expect(input.selectionStart).toBe(position);
+		expect(input.selectionEnd).toBe(position);
+	},
+);
+
 it("disables one- and two-letter submissions and caps typing and tapping at five letters", async () => {
 	const { data } = await fixture();
 	render(<Mini initialData={data} />);

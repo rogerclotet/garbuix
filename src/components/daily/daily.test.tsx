@@ -159,11 +159,14 @@ vi.mock("@/components/puzzle/puzzle-confetti", () => ({
 	PuzzleConfetti: vi.fn(() => null),
 }));
 
-function installMatchMediaMock(matches = false) {
+function installMatchMediaMock(matches = false, finePointer = false) {
 	Object.defineProperty(window, "matchMedia", {
 		writable: true,
 		value: vi.fn().mockImplementation((query: string) => ({
-			matches: query === "(prefers-reduced-motion: reduce)" ? matches : false,
+			matches:
+				query === "(prefers-reduced-motion: reduce)"
+					? matches
+					: query === "(pointer: fine)" && finePointer,
 			media: query,
 			addEventListener: vi.fn(),
 			removeEventListener: vi.fn(),
@@ -787,6 +790,39 @@ describe("Daily submit feedback", () => {
 		expect(openHowToPlayMock).toHaveBeenCalledOnce();
 		expect(markHowToPlaySeenMock).not.toHaveBeenCalled();
 	});
+
+	it.each([
+		{ finePointer: true, expected: "COSA" },
+		{ finePointer: false, expected: "CAOS" },
+	])(
+		"edits the guess with fine pointer = $finePointer",
+		async ({ finePointer, expected }) => {
+			installMatchMediaMock(false, finePointer);
+			renderDaily();
+			const guess = await screen.findByRole<HTMLInputElement>("textbox", {
+				name: "Paraula",
+			});
+			fireEvent.input(guess, { target: { value: "COS" } });
+			guess.setSelectionRange(1, 1);
+			fireEvent(
+				guess,
+				new InputEvent("beforeinput", {
+					bubbles: true,
+					inputType: "insertText",
+					data: "A",
+				}),
+			);
+			// jsdom needs the browser's default insertion simulated explicitly.
+			guess.setRangeText(
+				"A",
+				guess.selectionStart ?? 0,
+				guess.selectionEnd ?? 0,
+				"end",
+			);
+			fireEvent.input(guess);
+			expect(guess.value).toBe(expected);
+		},
+	);
 
 	it("accepts a composed cedilla and filters letters outside today's puzzle", async () => {
 		progressState.shuffledLetters = ["c", "o", "s", "a", "ç"];

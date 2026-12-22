@@ -1,5 +1,6 @@
 import {
 	type ComponentPropsWithRef,
+	useCallback,
 	useEffect,
 	useLayoutEffect,
 	useRef,
@@ -55,6 +56,32 @@ export function usePuzzleKeyboard({
 	const inputRef = useRef<HTMLInputElement>(null);
 	const composing = useRef(false);
 	const displayGuess = guess.toUpperCase();
+
+	// A hidden caret can still move on clicks or arrow keys. Use native
+	// beforeinput so paste and Backspace follow the same rule as typing.
+	const attachInput = useCallback((input: HTMLInputElement | null) => {
+		inputRef.current = input;
+		if (!input) return;
+
+		function moveToEnd() {
+			if (
+				!input ||
+				composing.current ||
+				!window.matchMedia?.("(pointer: fine)").matches
+			)
+				return;
+			const end = input.value.length;
+			if (input.selectionStart !== end) input.setSelectionRange(end, end);
+		}
+
+		input.addEventListener("beforeinput", moveToEnd);
+		input.addEventListener("compositionstart", moveToEnd);
+		return () => {
+			input.removeEventListener("beforeinput", moveToEnd);
+			input.removeEventListener("compositionstart", moveToEnd);
+			inputRef.current = null;
+		};
+	}, []);
 
 	// Let the browser keep its intermediate text while an IME or dead key is active.
 	useLayoutEffect(() => {
@@ -183,7 +210,7 @@ export function usePuzzleKeyboard({
 	}
 
 	return {
-		ref: inputRef,
+		ref: attachInput,
 		disabled: !enabled,
 		defaultValue: displayGuess,
 		onInput: (event) => {

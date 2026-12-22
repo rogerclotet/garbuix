@@ -99,7 +99,7 @@ export function PuzzleGuessDisplay({
 						spellCheck={false}
 						className={cn(
 							"h-full w-full bg-transparent text-center uppercase outline-none focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-primary/60",
-							!mini && !quadrat && "pointer-fine:caret-transparent",
+							!quadrat && "pointer-fine:caret-transparent",
 						)}
 					/>
 				) : (
