@@ -81,6 +81,7 @@ function response(
 			output_tokens_details: null,
 			server_tool_use: null,
 			service_tier: "standard",
+			speed: null,
 			...usage,
 		},
 	};
