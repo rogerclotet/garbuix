@@ -246,17 +246,22 @@ it.each(["/mini", "/quadrat", "/sillabes"])(
 	},
 );
 
+function QuadratSharePublisher({
+	onShare,
+}: {
+	onShare: (trigger: HTMLElement | null) => void;
+}) {
+	usePublishGameShare("quadrat", onShare);
+	return null;
+}
+
 it("keeps Quadrat sharing in the header of its puzzle while a completed board publishes it", async () => {
 	const router = await setup("/quadrat");
 	const onShare = vi.fn();
-	function Publisher() {
-		usePublishGameShare("quadrat", onShare);
-		return null;
-	}
 	const share = () =>
 		screen.queryByRole("button", { name: "Compartir resultat" });
 	expect(share()).toBeNull();
-	const board = render(<Publisher />);
+	const board = render(<QuadratSharePublisher onShare={onShare} />);
 	const button = screen.getByRole("button", { name: "Compartir resultat" });
 	fireEvent.click(button);
 	expect(onShare).toHaveBeenCalledWith(button);

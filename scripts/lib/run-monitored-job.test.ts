@@ -46,6 +46,8 @@ it("delivers job and cleanup failures before returning a failing exit code", asy
 		Sentry.setExtra("session", undefined);
 		log.mockRestore();
 		await client?.close();
+		Sentry.getCurrentScope().setClient(undefined);
+		Sentry.getGlobalScope().setClient(undefined);
 	}
 });
 
@@ -76,5 +78,7 @@ it("cleans up and flushes internally caught errors even when the job succeeds", 
 		expect(envelopes).toHaveLength(1);
 	} finally {
 		await client?.close();
+		Sentry.getCurrentScope().setClient(undefined);
+		Sentry.getGlobalScope().setClient(undefined);
 	}
 });

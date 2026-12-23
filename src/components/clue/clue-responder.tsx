@@ -83,10 +83,7 @@ function reasonMessage(reason: string | null): string {
 }
 
 type Choice =
-	| { kind: "copy" }
-	| { kind: "given"; text: string }
-	| { kind: "own" }
-	| null;
+	{ kind: "copy" } | { kind: "given"; text: string } | { kind: "own" } | null;
 
 function ChoiceChip({
 	icon: Icon,
