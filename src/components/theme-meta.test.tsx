@@ -40,6 +40,17 @@ const systemMetadata = [
 	},
 ];
 
+function TestDocument() {
+	return (
+		<html lang="ca">
+			<head />
+			<body>
+				<ThemeMeta />
+			</body>
+		</html>
+	);
+}
+
 describe("ThemeMeta", () => {
 	it("can unmount alongside theme metadata owned by another component", () => {
 		const view = render(
@@ -75,23 +86,14 @@ describe("ThemeMeta", () => {
 	});
 
 	it("hydrates server metadata before applying the saved browser theme", async () => {
-		function Document() {
-			return (
-				<html lang="ca">
-					<head />
-					<body>
-						<ThemeMeta />
-					</body>
-				</html>
-			);
-		}
-
-		const html = renderToString(<Document />);
+		const html = renderToString(<TestDocument />);
 		document.documentElement.innerHTML = html;
 		expect(themeMetadata()).toEqual(systemMetadata);
 		themeState.theme = "dark";
 		const onRecoverableError = vi.fn();
-		const root = hydrateRoot(document, <Document />, { onRecoverableError });
+		const root = hydrateRoot(document, <TestDocument />, {
+			onRecoverableError,
+		});
 		try {
 			await act(async () => {});
 			expect(onRecoverableError).not.toHaveBeenCalled();

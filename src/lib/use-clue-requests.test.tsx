@@ -107,6 +107,29 @@ function lastEventSource(): MockEventSource {
 	return source;
 }
 
+function HelpConfirmations() {
+	const { helpGivenRecords } = useClueRequests();
+	return (
+		<DailyWordList
+			puzzle={{
+				wordSlots: [
+					{
+						id: 3,
+						startRow: 0,
+						startCol: 0,
+						direction: "horizontal",
+						length: 4,
+					},
+				],
+			}}
+			guessedWordIds={[3]}
+			revealedAnswers={{ 3: "cosa" }}
+			cellLetters={new Map()}
+			helpGivenRecords={helpGivenRecords}
+		/>
+	);
+}
+
 describe("ClueRequestsProvider snapshot replay", () => {
 	beforeEach(() => {
 		MockEventSource.instances = [];
@@ -201,28 +224,6 @@ describe("ClueRequestsProvider snapshot replay", () => {
 			text: "El que tens al teu voltant",
 			at: "2026-06-11T08:00:00.000Z",
 		};
-		function HelpConfirmations() {
-			const { helpGivenRecords } = useClueRequests();
-			return (
-				<DailyWordList
-					puzzle={{
-						wordSlots: [
-							{
-								id: 3,
-								startRow: 0,
-								startCol: 0,
-								direction: "horizontal",
-								length: 4,
-							},
-						],
-					}}
-					guessedWordIds={[3]}
-					revealedAnswers={{ 3: "cosa" }}
-					cellLetters={new Map()}
-					helpGivenRecords={helpGivenRecords}
-				/>
-			);
-		}
 		const view = (
 			<ClueRequestsProvider
 				dateKey={DATE_KEY}

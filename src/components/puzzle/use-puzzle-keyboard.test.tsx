@@ -46,6 +46,22 @@ function press(
 	return event;
 }
 
+const noop = () => {};
+
+function InitialFocusGuessField() {
+	const input = usePuzzleKeyboard({
+		enabled: true,
+		letters: ["a"],
+		guess: "",
+		minimumGuessLength: 4,
+		onGuessChange: noop,
+		onLetter: noop,
+		onBackspace: noop,
+		onSubmit: noop,
+	});
+	return <input {...input} />;
+}
+
 describe("shared puzzle keyboard", () => {
 	it.each([
 		{ device: "touch", coarsePointer: true },
@@ -56,23 +72,8 @@ describe("shared puzzle keyboard", () => {
 			vi.stubGlobal("matchMedia", (query: string) => ({
 				matches: coarsePointer && query === "(pointer: coarse)",
 			}));
-			const noop = () => {};
 
-			function GuessField() {
-				const input = usePuzzleKeyboard({
-					enabled: true,
-					letters: ["a"],
-					guess: "",
-					minimumGuessLength: 4,
-					onGuessChange: noop,
-					onLetter: noop,
-					onBackspace: noop,
-					onSubmit: noop,
-				});
-				return <input {...input} />;
-			}
-
-			const { getByRole } = render(<GuessField />);
+			const { getByRole } = render(<InitialFocusGuessField />);
 			expect(document.activeElement).toBe(
 				coarsePointer ? document.body : getByRole("textbox"),
 			);

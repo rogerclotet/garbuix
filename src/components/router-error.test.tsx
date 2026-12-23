@@ -99,6 +99,8 @@ it("reports a caught route error to Sentry while keeping the recovery UI", async
 		expect(reload).not.toHaveBeenCalled();
 	} finally {
 		await client?.close();
+		Sentry.getCurrentScope().setClient(undefined);
+		Sentry.getGlobalScope().setClient(undefined);
 	}
 });
 
@@ -128,6 +130,8 @@ it("retries silently and reports only a bundle that still fails after reload", a
 		expect(reload).toHaveBeenCalledTimes(1);
 	} finally {
 		await client?.close();
+		Sentry.getCurrentScope().setClient(undefined);
+		Sentry.getGlobalScope().setClient(undefined);
 	}
 });
 

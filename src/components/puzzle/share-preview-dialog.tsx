@@ -25,9 +25,7 @@ type SharePreviewDialogProps = {
 };
 
 type Preview =
-	| { kind: "loading" }
-	| { kind: "ready"; url: string }
-	| { kind: "error" };
+	{ kind: "loading" } | { kind: "ready"; url: string } | { kind: "error" };
 
 export function SharePreviewDialog({
 	open,

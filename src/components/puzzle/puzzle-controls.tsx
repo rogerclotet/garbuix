@@ -41,9 +41,7 @@ function getCircleKeyScale(letterCount: number): number {
 const GRID_SUBMIT_BESIDE_MAX_LETTERS = 6;
 
 export type TutorialControlTarget =
-	| { kind: "letter"; letter: string }
-	| { kind: "submit" }
-	| { kind: "hint" };
+	{ kind: "letter"; letter: string } | { kind: "submit" } | { kind: "hint" };
 
 type PuzzleControlsProps = {
 	canSubmit?: boolean;
