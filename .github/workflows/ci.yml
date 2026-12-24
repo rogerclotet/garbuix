@@ -48,7 +48,28 @@ jobs:
       - run: pnpm install
       - run: pnpm lint
       - run: pnpm check
-      - run: pnpm download-dict
+      - name: Cache generated Catalan dictionaries
+        uses: actions/cache@v5
+        with:
+          path: |
+            src/data/catalan-words.json
+            src/data/catalan-guess-words.json
+            src/data/catalan-syllable-words.json
+            src/data/catalan-syllables.json
+            src/data/catalan-lexicon-version.txt
+          # Only restore exact matches so changed rules and curated words are revalidated.
+          key: >-
+            catalan-dictionaries-v1-${{ hashFiles(
+              'scripts/download-catalan-dictionary.ts',
+              'scripts/lib/catalan-lexicon.ts',
+              'scripts/build-syllable-dictionary.ts',
+              'scripts/syllable-patterns.ts',
+              'src/lib/puzzle-text.ts',
+              'src/data/catalan-definitions.json',
+              'src/data/mini-words.ts',
+              'src/data/syllable-words.ts'
+            ) }}
+      - run: pnpm ensure-dict
       - run: pnpm typecheck
       - name: Run test suite
         run: pnpm test
