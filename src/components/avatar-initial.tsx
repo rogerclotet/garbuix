@@ -22,8 +22,8 @@ export function AvatarInitial({
 	return (
 		<AvatarFallback
 			className={cn(
-				"font-ui font-bold",
-				large ? "text-[1.75rem]/none" : "text-lg/none",
+				"font-ui font-semibold pt-px",
+				large ? "text-2xl/none" : "text-base/none",
 				className,
 			)}
 		>
