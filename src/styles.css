@@ -1,3 +1,4 @@
+@import "./components/header-snow.css";
 @import "./components/puzzle/keypad.css";
 @import "tailwindcss";
 @import "tw-animate-css";

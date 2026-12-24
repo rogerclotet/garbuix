@@ -161,7 +161,7 @@ export default function Header() {
 	);
 
 	return (
-		<header className="bg-background">
+		<header className="game-header bg-background">
 			<div className="puzzle-shell pb-1 sm:pb-1.5 pt-[calc(env(safe-area-inset-top)+0.75rem)] sm:pt-[calc(env(safe-area-inset-top)+1rem)]">
 				<div className="flex items-center justify-between gap-2">
 					{innerTitle ? (
