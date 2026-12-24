@@ -12,7 +12,7 @@
 	inset: 0;
 	z-index: -1;
 	pointer-events: none;
-	color: #759ec4;
+	color: #4077a9;
 	mask-image: linear-gradient(black calc(100% - 3rem), transparent 95%);
 	background-image:
 		radial-gradient(circle at 4% 13px, currentColor 1px, transparent 2px),
@@ -22,8 +22,16 @@
 		radial-gradient(circle at 75% 19px, currentColor 1.6px, transparent 2.6px),
 		radial-gradient(circle at 88% 52px, currentColor 1px, transparent 2px);
 	background-size: 218px 60px;
-	opacity: 0.6;
+	opacity: 0.85;
 	animation: header-snow 6s linear infinite;
+}
+
+.game-header::after {
+	background-size: 151px 60px;
+	background-position: 73px 0;
+	opacity: 0.55;
+	--drift: 65px;
+	animation: header-snow 9s -3.6s linear infinite;
 }
 
 :where(.dark) .game-header::before,
@@ -31,12 +39,12 @@
 	color: #e2f4ff;
 }
 
-.game-header::after {
-	background-size: 151px 60px;
-	background-position: 73px 0;
+.dark .game-header::before {
+	opacity: 0.6;
+}
+
+.dark .game-header::after {
 	opacity: 0.35;
-	--drift: 65px;
-	animation: header-snow 9s -3.6s linear infinite;
 }
 
 @keyframes header-snow {
