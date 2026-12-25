@@ -475,7 +475,11 @@ describe("Daily submit feedback", () => {
 		await waitFor(() => expect(document.activeElement).toBe(stats));
 	});
 
-	it("keeps the previous chart visible and animates new counts when stats refresh", async () => {
+	it("keeps the previous chart visible and animates new counts when stats refresh", async ({
+		onTestFinished,
+	}) => {
+		const focus = vi.spyOn(document, "hasFocus").mockReturnValue(true);
+		onTestFinished(() => focus.mockRestore());
 		const streams: EventTarget[] = [];
 		vi.stubGlobal(
 			"EventSource",

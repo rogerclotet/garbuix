@@ -2,6 +2,7 @@ import { PartyPopper } from "lucide-react";
 import { Fragment, useEffect } from "react";
 import { toast } from "sonner";
 import { useLeaderboard } from "@/lib/use-leaderboard";
+import { isPageActive, whilePageActive } from "@/lib/while-page-active";
 
 const COALESCE_WINDOW_MS = 5_000;
 const MAX_NAMED_PLAYERS = 3;
@@ -74,57 +75,66 @@ function ActivitySummary({ players }: { players: PlayerActivity[] }) {
 export function LeaderboardToasts() {
 	const { subscribe, localParticipantId } = useLeaderboard();
 
-	useEffect(() => {
-		const pending = new Map<string, PlayerActivity>();
-		let timer: number | undefined;
-		const clearPending = () => {
-			window.clearTimeout(timer);
-			timer = undefined;
-			pending.clear();
-		};
-		const flush = () => {
-			const players = Array.from(pending.values());
-			clearPending();
-			if (document.visibilityState === "visible") {
-				toast(<ActivitySummary players={players} />, { duration: 6_000 });
-			}
-		};
+	useEffect(
+		() =>
+			whilePageActive(() => {
+				const displayed = new Set<string | number>();
+				const pending = new Map<string, PlayerActivity>();
+				let timer: number | undefined;
+				const clearPending = () => {
+					window.clearTimeout(timer);
+					timer = undefined;
+					pending.clear();
+				};
+				const flush = () => {
+					const players = Array.from(pending.values());
+					clearPending();
+					if (isPageActive()) {
+						const id = toast(<ActivitySummary players={players} />, {
+							duration: 6_000,
+							onDismiss: () => displayed.delete(id),
+							onAutoClose: () => displayed.delete(id),
+						});
+						displayed.add(id);
+					}
+				};
 
-		const unsubscribe = subscribe((event) => {
-			if (event.type === "refresh") {
-				clearPending();
-				return;
-			}
-			const { entry, delta } = event;
-			if (
-				entry.participantId === localParticipantId ||
-				document.visibilityState !== "visible" ||
-				(!delta.justCompleted && delta.wordsAdded <= 0)
-			)
-				return;
+				const unsubscribe = subscribe((event) => {
+					if (event.type === "refresh") {
+						clearPending();
+						return;
+					}
+					const { entry, delta } = event;
+					if (
+						entry.participantId === localParticipantId ||
+						!isPageActive() ||
+						(!delta.justCompleted && delta.wordsAdded <= 0)
+					)
+						return;
 
-			const previous = pending.get(entry.participantId);
-			pending.set(entry.participantId, {
-				participantId: entry.participantId,
-				name: entry.name,
-				wordsAdded: (previous?.wordsAdded ?? 0) + delta.wordsAdded,
-				wordsFound: entry.wordsFound,
-				totalWords: entry.totalWords,
-				completed:
-					delta.justCompleted ||
-					entry.completedAt !== null ||
-					previous?.completed === true,
-			});
-			timer ??= window.setTimeout(flush, COALESCE_WINDOW_MS);
-		});
+					const previous = pending.get(entry.participantId);
+					pending.set(entry.participantId, {
+						participantId: entry.participantId,
+						name: entry.name,
+						wordsAdded: (previous?.wordsAdded ?? 0) + delta.wordsAdded,
+						wordsFound: entry.wordsFound,
+						totalWords: entry.totalWords,
+						completed:
+							delta.justCompleted ||
+							entry.completedAt !== null ||
+							previous?.completed === true,
+					});
+					timer ??= window.setTimeout(flush, COALESCE_WINDOW_MS);
+				});
 
-		document.addEventListener("visibilitychange", clearPending);
-		return () => {
-			document.removeEventListener("visibilitychange", clearPending);
-			unsubscribe();
-			clearPending();
-		};
-	}, [subscribe, localParticipantId]);
+				return () => {
+					for (const id of displayed) toast.dismiss(id);
+					unsubscribe();
+					clearPending();
+				};
+			}),
+		[subscribe, localParticipantId],
+	);
 
 	return null;
 }

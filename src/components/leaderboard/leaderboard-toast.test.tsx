@@ -1,42 +1,63 @@
 // @vitest-environment jsdom
 
-import { cleanup, render } from "@testing-library/react";
+import { act, cleanup, render } from "@testing-library/react";
 import { toast } from "sonner";
 import { afterEach, beforeEach, expect, it, vi } from "vitest";
 import type { LeaderboardStreamMessage } from "@/lib/leaderboard-types";
+import { LeaderboardProvider } from "@/lib/use-leaderboard";
 import { LeaderboardToasts } from "./leaderboard-toast";
 
-let emit: (event: LeaderboardStreamMessage) => void;
-
-vi.mock("sonner", () => ({ toast: vi.fn() }));
-vi.mock("@/lib/use-leaderboard", () => ({
-	useLeaderboard: () => ({
-		localParticipantId: "Me",
-		subscribe(listener: typeof emit) {
-			emit = listener;
-			return () => {};
-		},
-	}),
+vi.mock("sonner", () => ({
+	toast: Object.assign(
+		vi.fn(() => 42),
+		{ dismiss: vi.fn() },
+	),
 }));
 
-function update(name: string, wordsFound: number, wordsAdded = 1) {
-	emit({
-		type: "update",
-		dateKey: "2026-12-25",
-		entry: {
-			participantId: name,
-			name,
-			kind: "user",
-			image: null,
-			wordsFound,
-			totalWords: 10,
-			clueCount: 0,
-			tryCount: wordsFound,
-			completedAt: wordsFound === 10 ? "now" : null,
-			updatedAt: "now",
-		},
-		delta: { wordsAdded, justCompleted: wordsFound === 10 },
+const streams: MockStream[] = [];
+class MockStream extends EventTarget {
+	close = vi.fn();
+	constructor() {
+		super();
+		streams.push(this);
+	}
+}
+
+function emit(event: LeaderboardStreamMessage, stream = streams.at(-1)) {
+	if (!stream) throw new Error("Missing leaderboard stream");
+	act(() => {
+		stream.dispatchEvent(
+			new MessageEvent("update", { data: JSON.stringify(event) }),
+		);
 	});
+}
+
+function update(
+	name: string,
+	wordsFound: number,
+	wordsAdded = 1,
+	stream = streams.at(-1),
+) {
+	emit(
+		{
+			type: "update",
+			dateKey: "2026-12-25",
+			entry: {
+				participantId: name,
+				name,
+				kind: "user",
+				image: null,
+				wordsFound,
+				totalWords: 10,
+				clueCount: 0,
+				tryCount: wordsFound,
+				completedAt: wordsFound === 10 ? "now" : null,
+				updatedAt: "now",
+			},
+			delta: { wordsAdded, justCompleted: wordsFound === 10 },
+		},
+		stream,
+	);
 }
 
 function notification() {
@@ -48,13 +69,21 @@ function notification() {
 
 beforeEach(() => {
 	vi.useFakeTimers();
-	render(<LeaderboardToasts />);
+	streams.length = 0;
+	vi.stubGlobal("EventSource", MockStream);
+	vi.spyOn(document, "hasFocus").mockReturnValue(true);
+	render(
+		<LeaderboardProvider dateKey="2026-12-25" localParticipantId="Me">
+			<LeaderboardToasts />
+		</LeaderboardProvider>,
+	);
 });
 
 afterEach(() => {
 	cleanup();
 	vi.useRealTimers();
 	vi.restoreAllMocks();
+	vi.unstubAllGlobals();
 	vi.clearAllMocks();
 });
 
@@ -115,11 +144,61 @@ it("drops stale batches and ignores hidden, local and non-scoring updates", () =
 	const visibility = vi
 		.spyOn(document, "visibilityState", "get")
 		.mockReturnValue("hidden");
-	document.dispatchEvent(new Event("visibilitychange"));
+	act(() => {
+		document.dispatchEvent(new Event("visibilitychange"));
+	});
 	update("Anna", 10);
 	visibility.mockReturnValue("visible");
+	act(() => {
+		document.dispatchEvent(new Event("visibilitychange"));
+	});
 	update("Me", 10);
 	update("Marta", 2, 0);
 	vi.advanceTimersByTime(5000);
 	expect(toast).not.toHaveBeenCalled();
+});
+
+it.each([
+	["blur", "focus"],
+	["pagehide", "pageshow"],
+])("discards visible, pending and buffered activity on %s", (leave, resume) => {
+	const old = streams[0];
+	update("Marta", 1);
+	vi.advanceTimersByTime(5000);
+	update("Jordi", 2);
+	act(() => {
+		window.dispatchEvent(new Event(leave));
+	});
+	expect(old.close).toHaveBeenCalledOnce();
+	expect(toast.dismiss).toHaveBeenCalledWith(42);
+	act(() => {
+		window.dispatchEvent(new Event(resume));
+		window.dispatchEvent(new Event("focus"));
+	});
+	expect(streams).toHaveLength(2);
+	update("Anna", 10, 1, old);
+	vi.advanceTimersByTime(5000);
+	expect(toast).toHaveBeenCalledTimes(1);
+	update("Pau", 4);
+	vi.advanceTimersByTime(5000);
+	expect(toast).toHaveBeenCalledTimes(2);
+	expect(notification().textContent).toBe(
+		"Pau ha trobat una paraula més (4/10)",
+	);
+});
+
+it("waits for focus when the app becomes visible first", () => {
+	const focus = vi.mocked(document.hasFocus).mockReturnValue(false);
+	act(() => {
+		window.dispatchEvent(new Event("blur"));
+		document.dispatchEvent(new Event("visibilitychange"));
+		window.dispatchEvent(new Event("pageshow"));
+	});
+	expect(streams).toHaveLength(1);
+	expect(streams[0].close).toHaveBeenCalledOnce();
+	focus.mockReturnValue(true);
+	act(() => {
+		window.dispatchEvent(new Event("focus"));
+	});
+	expect(streams).toHaveLength(2);
 });
