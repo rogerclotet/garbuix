@@ -1,132 +1,126 @@
-import { useEffect, useRef } from "react";
+import { PartyPopper } from "lucide-react";
+import { Fragment, useEffect } from "react";
 import { toast } from "sonner";
-import type {
-	LeaderboardEvent,
-	LeaderboardStreamMessage,
-} from "@/lib/leaderboard-types";
 import { useLeaderboard } from "@/lib/use-leaderboard";
 
 const COALESCE_WINDOW_MS = 5_000;
-const GLOBAL_TOAST_GAP_MS = 1_500;
+const MAX_NAMED_PLAYERS = 3;
 
-type PendingBatch = {
+type PlayerActivity = {
 	participantId: string;
 	name: string;
-	kind: LeaderboardEvent["entry"]["kind"];
 	wordsAdded: number;
 	wordsFound: number;
 	totalWords: number;
-	completedAt: string | null;
-	scheduledFor: number;
-	timer: ReturnType<typeof setTimeout> | null;
+	completed: boolean;
 };
+
+function progressMessage({
+	wordsAdded,
+	wordsFound,
+	totalWords,
+}: PlayerActivity) {
+	const progress = totalWords > 0 ? ` (${wordsFound}/${totalWords})` : "";
+	if (wordsFound === 1) return `ha trobat la primera paraula${progress}`;
+	if (wordsAdded === 1) return `ha trobat una paraula més${progress}`;
+	return `ha trobat ${wordsAdded} paraules més${progress}`;
+}
+
+function Completions({ players }: { players: PlayerActivity[] }) {
+	return (
+		<div className="flex items-start gap-1.5">
+			<PartyPopper
+				aria-hidden="true"
+				className="mt-0.5 size-4 shrink-0 text-primary"
+			/>
+			<span>
+				{players.length > MAX_NAMED_PLAYERS
+					? `${players.length} jugadors`
+					: players.map((player, index) => (
+							<Fragment key={player.participantId}>
+								{index > 0 && (index === players.length - 1 ? " i " : ", ")}
+								<strong>{player.name}</strong>
+							</Fragment>
+						))}
+				{players.length === 1 ? " ha" : " han"} trobat totes les paraules!
+			</span>
+		</div>
+	);
+}
+
+function ActivitySummary({ players }: { players: PlayerActivity[] }) {
+	const completed = players.filter((player) => player.completed);
+	const ongoing = players.filter((player) => !player.completed);
+	return (
+		<div className="grid gap-1 wrap-anywhere">
+			{completed.length > 0 && <Completions players={completed} />}
+			{players.length > MAX_NAMED_PLAYERS && ongoing.length > 0 ? (
+				<div>
+					{ongoing.length === 1
+						? `Un altre jugador ${progressMessage(ongoing[0])}`
+						: `${ongoing.length} jugadors${completed.length > 0 ? " més" : ""} han trobat paraules.`}
+				</div>
+			) : (
+				ongoing.map((player) => (
+					<div key={player.participantId}>
+						<strong>{player.name}</strong> {progressMessage(player)}
+					</div>
+				))
+			)}
+		</div>
+	);
+}
 
 export function LeaderboardToasts() {
 	const { subscribe, localParticipantId } = useLeaderboard();
-	const pendingRef = useRef<Map<string, PendingBatch>>(new Map());
-	const nextEmitAtRef = useRef<number>(0);
 
 	useEffect(() => {
-		const pendingEmits = new Set<number>();
+		const pending = new Map<string, PlayerActivity>();
+		let timer: number | undefined;
 		const clearPending = () => {
-			for (const batch of pendingRef.current.values()) {
-				if (batch.timer) clearTimeout(batch.timer);
+			window.clearTimeout(timer);
+			timer = undefined;
+			pending.clear();
+		};
+		const flush = () => {
+			const players = Array.from(pending.values());
+			clearPending();
+			if (document.visibilityState === "visible") {
+				toast(<ActivitySummary players={players} />, { duration: 6_000 });
 			}
-			pendingRef.current.clear();
-			for (const timer of pendingEmits) clearTimeout(timer);
-			pendingEmits.clear();
-			nextEmitAtRef.current = 0;
-		};
-		const flushBatch = (participantId: string) => {
-			const batch = pendingRef.current.get(participantId);
-			if (!batch) return;
-			pendingRef.current.delete(participantId);
-
-			const now = Date.now();
-			const wait = Math.max(0, nextEmitAtRef.current - now);
-			nextEmitAtRef.current = now + wait + GLOBAL_TOAST_GAP_MS;
-
-			const timer = window.setTimeout(() => {
-				pendingEmits.delete(timer);
-				if (document.visibilityState !== "visible") return;
-				const progress =
-					batch.totalWords > 0
-						? ` (${batch.wordsFound}/${batch.totalWords})`
-						: "";
-				let message: string;
-				if (batch.completedAt) {
-					message = `${batch.name} ha trobat totes les paraules!`;
-				} else if (batch.wordsAdded === 1) {
-					message = `${batch.name} ha trobat una paraula nova${progress}`;
-				} else {
-					message = `${batch.name} ha trobat ${batch.wordsAdded} paraules${progress}`;
-				}
-
-				toast(message, {
-					duration: 8_000,
-					onAutoClose: () => {},
-				});
-			}, wait);
-			pendingEmits.add(timer);
 		};
 
-		const handleEvent = (event: LeaderboardStreamMessage) => {
+		const unsubscribe = subscribe((event) => {
 			if (event.type === "refresh") {
 				clearPending();
 				return;
 			}
-			if (event.entry.participantId === localParticipantId) {
+			const { entry, delta } = event;
+			if (
+				entry.participantId === localParticipantId ||
+				document.visibilityState !== "visible" ||
+				(!delta.justCompleted && delta.wordsAdded <= 0)
+			)
 				return;
-			}
-			// Live activity only matters as it happens. A toast raised in a hidden
-			// tab stays paused until the player comes back, then replays stale news.
-			if (document.visibilityState !== "visible") {
-				return;
-			}
-			if (!event.delta.justCompleted && event.delta.wordsAdded <= 0) {
-				return;
-			}
 
-			const existing = pendingRef.current.get(event.entry.participantId);
-			const now = Date.now();
-			if (existing) {
-				existing.wordsAdded += event.delta.wordsAdded;
-				existing.wordsFound = event.entry.wordsFound;
-				existing.totalWords = event.entry.totalWords;
-				existing.completedAt = event.entry.completedAt ?? existing.completedAt;
-				if (event.delta.justCompleted && existing.timer) {
-					clearTimeout(existing.timer);
-					existing.timer = null;
-					flushBatch(event.entry.participantId);
-				}
-				return;
-			}
+			const previous = pending.get(entry.participantId);
+			pending.set(entry.participantId, {
+				participantId: entry.participantId,
+				name: entry.name,
+				wordsAdded: (previous?.wordsAdded ?? 0) + delta.wordsAdded,
+				wordsFound: entry.wordsFound,
+				totalWords: entry.totalWords,
+				completed:
+					delta.justCompleted ||
+					entry.completedAt !== null ||
+					previous?.completed === true,
+			});
+			timer ??= window.setTimeout(flush, COALESCE_WINDOW_MS);
+		});
 
-			const batch: PendingBatch = {
-				participantId: event.entry.participantId,
-				name: event.entry.name,
-				kind: event.entry.kind,
-				wordsAdded: event.delta.wordsAdded,
-				wordsFound: event.entry.wordsFound,
-				totalWords: event.entry.totalWords,
-				completedAt: event.entry.completedAt,
-				scheduledFor: now + COALESCE_WINDOW_MS,
-				timer: null,
-			};
-			pendingRef.current.set(event.entry.participantId, batch);
-
-			if (event.delta.justCompleted) {
-				flushBatch(event.entry.participantId);
-				return;
-			}
-
-			batch.timer = setTimeout(() => {
-				flushBatch(event.entry.participantId);
-			}, COALESCE_WINDOW_MS);
-		};
-
-		const unsubscribe = subscribe(handleEvent);
+		document.addEventListener("visibilitychange", clearPending);
 		return () => {
+			document.removeEventListener("visibilitychange", clearPending);
 			unsubscribe();
 			clearPending();
 		};
