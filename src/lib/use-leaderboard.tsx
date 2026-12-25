@@ -17,6 +17,7 @@ import {
 	leaderboardStreamMessageSchema,
 	sortLeaderboardEntries,
 } from "@/lib/leaderboard-types";
+import { whilePageActive } from "@/lib/while-page-active";
 
 type LeaderboardStatus = "idle" | "connecting" | "open" | "error" | "closed";
 
@@ -79,55 +80,58 @@ export function LeaderboardProvider({
 			return;
 		}
 
-		setStatus("connecting");
-		const source = new EventSource(
-			`/api/leaderboard/${dateKey}/stream?${LEADERBOARD_REFRESH_PARAM}=1`,
-		);
+		// Resume from a snapshot instead of replaying buffered activity.
+		return whilePageActive(() => {
+			setStatus("connecting");
+			const source = new EventSource(
+				`/api/leaderboard/${dateKey}/stream?${LEADERBOARD_REFRESH_PARAM}=1`,
+			);
 
-		const handleSnapshot = (event: MessageEvent) => {
-			try {
-				const snapshot = leaderboardSnapshotSchema.parse(
-					JSON.parse(event.data),
-				);
-				setEntries(sortEntries(snapshot.entries));
-				setStatus("open");
-			} catch {
-				// ignore
-			}
-		};
-
-		const handleUpdate = (event: MessageEvent) => {
-			try {
-				const payload = leaderboardStreamMessageSchema.parse(
-					JSON.parse(event.data),
-				);
-				if (payload.type === "refresh") {
-					source.close();
-					setEntries([]);
-					setStatus("connecting");
-					setRevision((current) => current + 1);
-					setRefreshToken((token) => token + 1);
-				} else {
-					setEntries((current) => applyEntry(current, payload.entry));
+			const handleSnapshot = (event: MessageEvent) => {
+				try {
+					const snapshot = leaderboardSnapshotSchema.parse(
+						JSON.parse(event.data),
+					);
+					setEntries(sortEntries(snapshot.entries));
+					setStatus("open");
+				} catch {
+					// ignore
 				}
-				for (const listener of listenersRef.current) {
-					listener(payload);
+			};
+
+			const handleUpdate = (event: MessageEvent) => {
+				try {
+					const payload = leaderboardStreamMessageSchema.parse(
+						JSON.parse(event.data),
+					);
+					if (payload.type === "refresh") {
+						source.close();
+						setEntries([]);
+						setStatus("connecting");
+						setRevision((current) => current + 1);
+						setRefreshToken((token) => token + 1);
+					} else {
+						setEntries((current) => applyEntry(current, payload.entry));
+					}
+					for (const listener of listenersRef.current) {
+						listener(payload);
+					}
+				} catch {
+					// ignore
 				}
-			} catch {
-				// ignore
-			}
-		};
+			};
 
-		source.addEventListener("snapshot", handleSnapshot);
-		source.addEventListener("update", handleUpdate);
-		source.onerror = () => setStatus("error");
+			source.addEventListener("snapshot", handleSnapshot);
+			source.addEventListener("update", handleUpdate);
+			source.onerror = () => setStatus("error");
 
-		return () => {
-			source.removeEventListener("snapshot", handleSnapshot);
-			source.removeEventListener("update", handleUpdate);
-			source.close();
-			setStatus("closed");
-		};
+			return () => {
+				source.removeEventListener("snapshot", handleSnapshot);
+				source.removeEventListener("update", handleUpdate);
+				source.close();
+				setStatus("closed");
+			};
+		});
 	}, [dateKey, enabled, refreshToken]);
 
 	const subscribe = useCallback(
