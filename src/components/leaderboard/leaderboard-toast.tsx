@@ -23,8 +23,8 @@ function progressMessage({
 }: PlayerActivity) {
 	const progress = totalWords > 0 ? ` (${wordsFound}/${totalWords})` : "";
 	if (wordsFound === 1) return `ha trobat la primera paraula${progress}`;
-	if (wordsAdded === 1) return `ha trobat una paraula més${progress}`;
-	return `ha trobat ${wordsAdded} paraules més${progress}`;
+	if (wordsAdded === 1) return `ha trobat una paraula${progress}`;
+	return `ha trobat ${wordsAdded} paraules${progress}`;
 }
 
 function Completions({ players }: { players: PlayerActivity[] }) {

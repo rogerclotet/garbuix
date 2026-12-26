@@ -1,4 +1,11 @@
-import { type SetStateAction, useCallback, useRef, useState } from "react";
+import { Star } from "lucide-react";
+import {
+	createElement,
+	type SetStateAction,
+	useCallback,
+	useRef,
+	useState,
+} from "react";
 import { toast } from "sonner";
 import type { usePuzzleAnimations } from "@/components/puzzle/use-puzzle-animations";
 import { triggerHaptic } from "@/lib/haptics";
@@ -162,6 +169,10 @@ export function useDailyActions({
 
 			if (isPangramWord) {
 				toast.success("Pangrama!", {
+					icon: createElement(Star, {
+						"aria-hidden": true,
+						className: "size-4 fill-current text-pangram-foreground",
+					}),
 					description: "Fa servir totes les lletres d'avui.",
 				});
 			}
