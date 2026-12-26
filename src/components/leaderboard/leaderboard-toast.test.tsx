@@ -98,16 +98,14 @@ it("shares a fixed window and shows each player's latest progress", () => {
 	expect(toast).toHaveBeenCalledTimes(1);
 	const content = notification();
 	expect(content.textContent).toBe(
-		"Marta ha trobat 3 paraules més (6/10)Jordi ha trobat la primera paraula (1/10)Anna ha trobat una paraula més (4/10)",
+		"Marta ha trobat 3 paraules (6/10)Jordi ha trobat la primera paraula (1/10)Anna ha trobat una paraula (4/10)",
 	);
 	expect(content.querySelector("svg")).toBeNull();
 
 	update("Marta", 7);
 	vi.advanceTimersByTime(5000);
 	expect(toast).toHaveBeenCalledTimes(2);
-	expect(notification().textContent).toBe(
-		"Marta ha trobat una paraula més (7/10)",
-	);
+	expect(notification().textContent).toBe("Marta ha trobat una paraula (7/10)");
 });
 
 it("groups finishers first and replaces earlier progress with their completion", () => {
@@ -119,7 +117,7 @@ it("groups finishers first and replaces earlier progress with their completion",
 	vi.advanceTimersByTime(5000);
 	const content = notification();
 	expect(content.textContent).toBe(
-		"Marta i Anna han trobat totes les paraules!Jordi ha trobat 2 paraules més (5/10)",
+		"Marta i Anna han trobat totes les paraules!Jordi ha trobat 2 paraules (5/10)",
 	);
 	expect(content.querySelector("svg.text-primary.size-4")).toBeTruthy();
 });
@@ -182,9 +180,7 @@ it.each([
 	update("Pau", 4);
 	vi.advanceTimersByTime(5000);
 	expect(toast).toHaveBeenCalledTimes(2);
-	expect(notification().textContent).toBe(
-		"Pau ha trobat una paraula més (4/10)",
-	);
+	expect(notification().textContent).toBe("Pau ha trobat una paraula (4/10)");
 });
 
 it("waits for focus when the app becomes visible first", () => {
