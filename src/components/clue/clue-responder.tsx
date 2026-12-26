@@ -223,8 +223,7 @@ export function ClueResponder({
 		>
 			{request.requesterHasAiClue && clueText ? (
 				<p className="text-xs text-muted-foreground">
-					{request.requesterName} ja ha rebut la pista descriptiva. Escriu-ne
-					una de pròpia.
+					{request.requesterName} ja ha rebut la pista. Escriu-ne una de pròpia.
 				</p>
 			) : null}
 			<div className="flex flex-wrap gap-1.5">

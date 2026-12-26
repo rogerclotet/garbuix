@@ -146,9 +146,7 @@ describe("ClueResponder", () => {
 		}) as HTMLButtonElement;
 		expect(copy.disabled).toBe(true);
 		expect(
-			screen.getByText(
-				"Marta ja ha rebut la pista descriptiva. Escriu-ne una de pròpia.",
-			),
+			screen.getByText("Marta ja ha rebut la pista. Escriu-ne una de pròpia."),
 		).toBeTruthy();
 	});
 
