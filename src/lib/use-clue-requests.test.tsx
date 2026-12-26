@@ -343,6 +343,32 @@ describe("ClueRequestsProvider snapshot replay", () => {
 		]);
 	});
 
+	it("updates only the matching open request when another player copies the clue", () => {
+		renderProvider();
+		const source = lastEventSource();
+		act(() => {
+			context().publishSolvedWordIds([5, 6]);
+			for (const [id, requesterId, wordId] of [
+				["a", "marta", 5],
+				["b", "marta", 6],
+				["c", "joan", 5],
+			]) {
+				source.emit("message", {
+					type: "request",
+					request: { id, requesterId, wordId, requesterHasAiClue: false },
+				});
+			}
+			source.emit("message", {
+				type: "descriptive-clue-received",
+				requesterId: "marta",
+				wordId: 5,
+			});
+		});
+		expect(context().incomingRequests.map((r) => r.requesterHasAiClue)).toEqual(
+			[true, false, false],
+		);
+	});
+
 	it("restores own pending help requests from the snapshot", () => {
 		renderProvider();
 

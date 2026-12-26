@@ -147,7 +147,7 @@ describe("ClueResponder", () => {
 		expect(copy.disabled).toBe(true);
 		expect(
 			screen.getByText(
-				"Marta ja té la pista, prova de donar-ne una de diferent.",
+				"Marta ja ha rebut la pista descriptiva. Escriu-ne una de pròpia.",
 			),
 		).toBeTruthy();
 	});

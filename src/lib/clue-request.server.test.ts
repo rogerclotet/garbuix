@@ -94,6 +94,7 @@ import {
 	getClueInbox,
 	getClueRequest,
 	getHelpGivenRecords,
+	getPendingClueRequests,
 	hasHelpedRequesterForWord,
 	likeClue,
 	markCluesSeen,
@@ -125,6 +126,36 @@ function dropPendingEntry(requestId: string) {
 describe("clue request store-and-forward", () => {
 	beforeEach(() => {
 		redisRef.current = new FakeRedis();
+	});
+
+	it("remembers a copied clue across later replies and repeat requests", async () => {
+		const request = await createClueRequest(createInput());
+		if (!request) throw new Error("Missing request");
+		const reply = { request, descriptiveClue: "Plou.", responderName: "Joan" };
+		await publishClueResponse({ ...reply, text: "Núvols", responderId: "a" });
+		expect((await getPendingClueRequests(DATE_KEY))[0].requesterHasAiClue).toBe(
+			false,
+		);
+		await publishClueResponse({ ...reply, text: "Plou.", responderId: "b" });
+		expect(
+			JSON.parse(redisRef.current?.published.at(-1)?.message ?? "{}"),
+		).toEqual({
+			type: "descriptive-clue-received",
+			requesterId: request.requesterId,
+			wordId: request.wordId,
+		});
+		await publishClueResponse({ ...reply, text: "Aigua", responderId: "c" });
+		expect((await getPendingClueRequests(DATE_KEY))[0].requesterHasAiClue).toBe(
+			true,
+		);
+		dropPendingEntry(request.id);
+		expect((await createClueRequest(createInput()))?.requesterHasAiClue).toBe(
+			true,
+		);
+		expect(
+			(await createClueRequest({ ...createInput(), requesterId: "other" }))
+				?.requesterHasAiClue,
+		).toBe(false);
 	});
 
 	it.each(["responder-1", "anon:guest"])(

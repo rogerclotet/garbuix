@@ -39,6 +39,11 @@ const HASH_TTL_SECONDS = REQUEST_TTL_MS / 1000;
 const INBOX_TTL_SECONDS = 24 * 60 * 60;
 const RECORD_TTL_SECONDS = INBOX_TTL_SECONDS;
 
+// The inbox only retains the latest reply, so remember copies independently.
+function copiedCluesKey(dateKey: string) {
+	return `clreq:${dateKey}:copied`;
+}
+
 type StoredRequest = {
 	request: ClueRequest;
 	expiresAt: number;
@@ -65,6 +70,12 @@ export async function createClueRequest(
 		return null;
 	}
 
+	const copied = await redis
+		.hget(
+			copiedCluesKey(input.dateKey),
+			clueHelpGivenField(input.requesterId, input.wordId),
+		)
+		.catch(() => null);
 	const now = Date.now();
 	const request: ClueRequest = {
 		id: crypto.randomUUID(),
@@ -75,7 +86,7 @@ export async function createClueRequest(
 		requesterId: input.requesterId,
 		requesterName: input.requesterName,
 		createdAt: new Date(now).toISOString(),
-		requesterHasAiClue: input.requesterHasAiClue,
+		requesterHasAiClue: input.requesterHasAiClue || copied === "1",
 	};
 
 	const stored: StoredRequest = { request, expiresAt: now + REQUEST_TTL_MS };
@@ -175,6 +186,9 @@ export async function getPendingClueRequests(
 	}
 
 	const now = Date.now();
+	const copied: Record<string, string> = await redis
+		.hgetall(copiedCluesKey(dateKey))
+		.catch(() => ({}));
 	const expiredIds: string[] = [];
 	const requests: ClueRequest[] = [];
 
@@ -185,7 +199,12 @@ export async function getPendingClueRequests(
 				expiredIds.push(id);
 				continue;
 			}
-			requests.push(stored.request);
+			const request = stored.request;
+			if (
+				copied[clueHelpGivenField(request.requesterId, request.wordId)] === "1"
+			)
+				request.requesterHasAiClue = true;
+			requests.push(request);
 		} catch {
 			expiredIds.push(id);
 		}
@@ -257,6 +276,7 @@ export async function getHelpGivenRecords(
 
 export async function publishClueResponse(options: {
 	request: ClueRequest;
+	descriptiveClue?: string;
 	text: string;
 	responderName: string;
 	responderId: string;
@@ -321,6 +341,12 @@ export async function publishClueResponse(options: {
 		pipeline.expire(inboxKey, INBOX_TTL_SECONDS);
 		pipeline.hset(helpKey, helpField, JSON.stringify(helpRecord));
 		pipeline.expire(helpKey, INBOX_TTL_SECONDS);
+		const copied = response.text === options.descriptiveClue?.trim();
+		const { dateKey, requesterId, wordId } = options.request;
+		if (copied) {
+			pipeline.hset(copiedCluesKey(dateKey), helpField, "1");
+			pipeline.expire(copiedCluesKey(dateKey), INBOX_TTL_SECONDS);
+		}
 		await pipeline.exec();
 
 		await redis.publish(
@@ -330,6 +356,14 @@ export async function publishClueResponse(options: {
 			),
 			JSON.stringify(event),
 		);
+		if (copied) {
+			const update: ClueRequestStreamEvent = {
+				type: "descriptive-clue-received",
+				requesterId,
+				wordId,
+			};
+			await redis.publish(clueRequestsChannel(dateKey), JSON.stringify(update));
+		}
 	} catch (error) {
 		console.warn("[clue-request] failed to publish response", error);
 	}

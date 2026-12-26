@@ -1,7 +1,7 @@
 import { createFileRoute } from "@tanstack/react-router";
 import { and, eq } from "drizzle-orm";
 import { z } from "zod";
-import { dailyPuzzles, userPuzzleProgress } from "@/db/schema";
+import { dailyPuzzles, puzzleWordClues, userPuzzleProgress } from "@/db/schema";
 import { withAnonCookie } from "@/lib/anon-session.server";
 import { validateClueText } from "@/lib/clue-fairness";
 import {
@@ -370,6 +370,12 @@ async function handleRespond(
 
 	const puzzle = await db.query.dailyPuzzles.findFirst({
 		where: eq(dailyPuzzles.id, clueRequest.puzzleId),
+		with: {
+			wordClues: {
+				columns: { sonnetClue: true },
+				where: eq(puzzleWordClues.wordId, clueRequest.wordId),
+			},
+		},
 	});
 	if (!puzzle) {
 		return new Response("Not Found", { status: 404 });
@@ -392,6 +398,7 @@ async function handleRespond(
 
 	await publishClueResponse({
 		request: clueRequest,
+		descriptiveClue: puzzle.wordClues[0]?.sonnetClue,
 		text,
 		responderName: participant.name,
 		responderId: participant.id,
