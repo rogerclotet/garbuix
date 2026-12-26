@@ -13,9 +13,7 @@ export type ClueRequest = {
 	requesterId: string;
 	requesterName: string;
 	createdAt: string;
-	// Whether the asker had already unlocked the word's AI clue (self-serve hint)
-	// at request time. Shown to responders so they know copying that same AI clue
-	// into their reply wouldn't tell the asker anything new.
+	// The asker unlocked the descriptive clue or received it from another player.
 	requesterHasAiClue: boolean;
 };
 
@@ -48,6 +46,7 @@ export type ClueHelpGiven = {
 
 export type ClueRequestStreamEvent =
 	| { type: "request"; request: ClueRequest }
+	| { type: "descriptive-clue-received"; requesterId: string; wordId: number }
 	| { type: "liked"; record: ClueHelpGiven }
 	| { type: "response"; response: ClueResponse }
 	// A request no longer needs answering — it was helped, or the asker found the

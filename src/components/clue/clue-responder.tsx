@@ -186,11 +186,11 @@ export function ClueResponder({
 		choice?.kind === "given"
 			? (givenHints.find((given) => given.text === choice.text) ?? null)
 			: null;
-	// Copying back the clue the asker already unlocked would tell them nothing.
+	// Copying back the clue the asker already has would tell them nothing.
 	const canCopyClue = clueText != null && !request.requesterHasAiClue;
 
 	const textToSend = (() => {
-		if (choice?.kind === "copy") return clueText ?? "";
+		if (choice?.kind === "copy") return canCopyClue ? clueText : "";
 		if (choice?.kind === "given") return selectedHint?.text ?? "";
 		if (choice?.kind === "own") return ownText.trim();
 		return "";
@@ -223,8 +223,7 @@ export function ClueResponder({
 		>
 			{request.requesterHasAiClue && clueText ? (
 				<p className="text-xs text-muted-foreground">
-					{request.requesterName} ja té la pista, prova de donar-ne una de
-					diferent.
+					{request.requesterName} ja ha rebut la pista. Escriu-ne una de pròpia.
 				</p>
 			) : null}
 			<div className="flex flex-wrap gap-1.5">
@@ -237,7 +236,7 @@ export function ClueResponder({
 								? clueText
 								: `${request.requesterName} ja té aquesta pista`
 						}
-						selected={choice?.kind === "copy"}
+						selected={canCopyClue && choice?.kind === "copy"}
 						disabled={!canCopyClue}
 						onSelect={() => select({ kind: "copy" })}
 					/>

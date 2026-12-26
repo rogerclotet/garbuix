@@ -307,6 +307,15 @@ export function ClueRequestsProvider({
 							? current
 							: [...current, payload.request],
 					);
+				} else if (payload.type === "descriptive-clue-received") {
+					setIncomingRequests((current) =>
+						current.map((request) =>
+							request.requesterId === payload.requesterId &&
+							request.wordId === payload.wordId
+								? { ...request, requesterHasAiClue: true }
+								: request,
+						),
+					);
 				} else if (payload.type === "resolved") {
 					// Helped by someone else or no longer needed — drop it everywhere.
 					setIncomingRequests((current) =>
