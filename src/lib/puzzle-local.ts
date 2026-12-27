@@ -1,4 +1,3 @@
-import { getTodayDateKey } from "@/lib/puzzle-dates";
 import type {
 	AccountPuzzleCache,
 	AnonymousImportPayload,
@@ -15,11 +14,6 @@ const ACCOUNT_CACHE_PREFIX = "paraules-account-cache-v1:";
 const IMPORT_MARKER_PREFIX = "paraules-account-import-v1:";
 const DEVICE_ID_KEY = "paraules-device-id-v1";
 const HOW_TO_PLAY_SEEN_KEY = "paraules-how-to-play-seen-v1";
-const WELCOME_SEEN_KEY = "paraules-welcome-seen-v1";
-const WELCOME_POSTPONED_DATE_KEY = "garbuix-welcome-postponed-date-v1";
-const WORD_RULES_ANNOUNCEMENT_SEEN_KEY =
-	"garbuix-word-rules-announcement-seen-v1";
-
 function readJson<T>(key: string): T | null {
 	if (typeof window === "undefined") return null;
 
@@ -180,61 +174,6 @@ export function hasSeenHowToPlay(): boolean {
 export function markHowToPlaySeen() {
 	if (typeof window === "undefined") return;
 	window.localStorage.setItem(HOW_TO_PLAY_SEEN_KEY, "1");
-}
-
-export function hasSeenWelcome(): boolean {
-	if (typeof window === "undefined") return true;
-	// Previous releases stored either "1" or a last-seen timestamp.
-	return Boolean(window.localStorage.getItem(WELCOME_SEEN_KEY));
-}
-
-export function markWelcomeSeen() {
-	if (typeof window === "undefined") return;
-	window.localStorage.setItem(WELCOME_SEEN_KEY, String(Date.now()));
-}
-
-// New players get through the tutorial and their first puzzle before anyone
-// asks them to sign in: the welcome dialog waits for a visit on a later day.
-export function postponeWelcomeForToday() {
-	if (typeof window === "undefined") return;
-	window.localStorage.setItem(WELCOME_POSTPONED_DATE_KEY, getTodayDateKey());
-}
-
-export function isWelcomePostponedToday(): boolean {
-	if (typeof window === "undefined") return false;
-	return (
-		window.localStorage.getItem(WELCOME_POSTPONED_DATE_KEY) ===
-		getTodayDateKey()
-	);
-}
-
-function hasSeenAnnouncement(key: string): boolean {
-	if (typeof window === "undefined") return true;
-	try {
-		return window.localStorage.getItem(key) === "1";
-	} catch (error) {
-		// Skip announcements when we cannot remember that they have been shown.
-		if (error instanceof DOMException) return true;
-		throw error;
-	}
-}
-
-function markAnnouncementSeen(key: string): void {
-	if (typeof window === "undefined") return;
-	try {
-		window.localStorage.setItem(key, "1");
-	} catch (error) {
-		// A blocked storage write must not interrupt the game.
-		if (!(error instanceof DOMException)) throw error;
-	}
-}
-
-export function hasSeenWordRulesAnnouncement(): boolean {
-	return hasSeenAnnouncement(WORD_RULES_ANNOUNCEMENT_SEEN_KEY);
-}
-
-export function markWordRulesAnnouncementSeen(): void {
-	markAnnouncementSeen(WORD_RULES_ANNOUNCEMENT_SEEN_KEY);
 }
 
 export function getDeviceId() {

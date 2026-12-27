@@ -467,8 +467,8 @@ function PreferencesPage() {
 								Nom visible
 							</label>
 							<p className="text-sm text-muted-foreground font-ui">
-								Aquest nom es mostra a la classificació i quan demanes o dones
-								pistes.
+								El nom i l'avatar es mostren a la classificació i quan demanes o
+								dones pistes.
 							</p>
 						</div>
 						<div className="flex items-center gap-3">

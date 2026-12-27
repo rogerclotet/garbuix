@@ -132,7 +132,9 @@ export function SignInDialogBody({
 					Entra a Garbuix
 				</AlertDialogTitle>
 				<AlertDialogDescription>
-					Desa la ratxa i juga des de qualsevol dispositiu.
+					Desa la ratxa i juga des de qualsevol dispositiu. Sense compte, el
+					progrés només es desa en aquest navegador i es pot perdre si
+					n'esborres les dades.
 				</AlertDialogDescription>
 			</AlertDialogHeader>
 

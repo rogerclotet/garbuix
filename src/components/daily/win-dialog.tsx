@@ -1,4 +1,4 @@
-import { LogIn, X } from "lucide-react";
+import { X } from "lucide-react";
 import { type RefObject, useEffect } from "react";
 import { TriesHistogram } from "@/components/leaderboard/tries-histogram";
 import {
@@ -9,10 +9,10 @@ import {
 	AlertDialogHeader,
 	AlertDialogTitle,
 } from "@/components/ui/alert-dialog";
-import { Button } from "@/components/ui/button";
 import { formatMadridTime } from "@/lib/puzzle-dates";
 import { useLeaderboard } from "@/lib/use-leaderboard";
 import { useLeaderboardViewer } from "@/lib/use-leaderboard-viewer";
+import { SaveProgressPrompt } from "./daily-prompts";
 
 type WinDialogProps = {
 	open: boolean;
@@ -21,7 +21,7 @@ type WinDialogProps = {
 	guessCount: number;
 	hintsUsed: number;
 	completedAt: string | null;
-	userId: string | null;
+	showSignIn: boolean;
 	onSignIn: () => void;
 };
 
@@ -49,7 +49,7 @@ export function WinDialog({
 	guessCount,
 	hintsUsed,
 	completedAt,
-	userId,
+	showSignIn,
 	onSignIn,
 }: WinDialogProps) {
 	// Read here rather than in Daily: the leaderboard stream ticks on every
@@ -122,27 +122,7 @@ export function WinDialog({
 					animateUpdates
 				/>
 
-				{userId === null ? (
-					<div className="rounded-lg border border-primary/20 bg-primary/5 p-3">
-						<p className="text-sm font-medium leading-tight">
-							Guarda la teva ratxa
-						</p>
-						<p className="text-muted-foreground mt-1 text-xs leading-snug font-ui">
-							Entra amb un compte per jugar des de qualsevol dispositiu.
-						</p>
-						<Button
-							variant="outline"
-							size="sm"
-							className="mt-2.5 w-full gap-2 bg-background"
-							onClick={() => {
-								onSignIn();
-							}}
-						>
-							<LogIn className="size-4" />
-							Entrar
-						</Button>
-					</div>
-				) : null}
+				{showSignIn && <SaveProgressPrompt onSignIn={onSignIn} />}
 			</AlertDialogContent>
 		</AlertDialog>
 	);
