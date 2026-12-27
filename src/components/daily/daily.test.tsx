@@ -4,10 +4,8 @@ import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import {
 	createMemoryHistory,
 	createRootRoute,
-	createRoute,
 	createRouter,
 	RouterContextProvider,
-	RouterProvider,
 } from "@tanstack/react-router";
 import {
 	act,
@@ -22,10 +20,7 @@ import { renderToString } from "react-dom/server";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import type { LeaderboardEntry } from "@/lib/leaderboard-types";
 import { decodeRevealedAnswers } from "@/lib/puzzle-client";
-import {
-	getSortedAnonymousHistoryEntries,
-	hasSeenWordRulesAnnouncement,
-} from "@/lib/puzzle-local";
+import { getSortedAnonymousHistoryEntries } from "@/lib/puzzle-local";
 import type { HistorySummaryEntry, SessionUser } from "@/lib/puzzle-types";
 import { LeaderboardProvider } from "@/lib/use-leaderboard";
 import { Daily } from "./daily";
@@ -61,7 +56,6 @@ const {
 	applyLocalEventMock,
 	hasSeenHowToPlayMock,
 	markHowToPlaySeenMock,
-	isWelcomePostponedTodayMock,
 	openHowToPlayMock,
 	openSignInMock,
 } = vi.hoisted(() => ({
@@ -70,7 +64,6 @@ const {
 	applyLocalEventMock: vi.fn(),
 	hasSeenHowToPlayMock: vi.fn(() => true),
 	markHowToPlaySeenMock: vi.fn(),
-	isWelcomePostponedTodayMock: vi.fn(() => false),
 	openHowToPlayMock: vi.fn(),
 	openSignInMock: vi.fn(),
 }));
@@ -100,7 +93,6 @@ vi.mock("@/lib/puzzle-local", async () => ({
 	getSortedAnonymousHistoryEntries: vi.fn(() => []),
 	hasSeenHowToPlay: hasSeenHowToPlayMock,
 	markHowToPlaySeen: markHowToPlaySeenMock,
-	isWelcomePostponedToday: isWelcomePostponedTodayMock,
 }));
 
 vi.mock("./how-to-play-store", () => ({
@@ -110,15 +102,6 @@ vi.mock("./how-to-play-store", () => ({
 
 vi.mock("@/components/sign-in/sign-in-store", () => ({
 	openSignIn: openSignInMock,
-}));
-
-vi.mock("@/lib/puzzle-streaks", () => ({
-	calculateHistoryStreaks: vi.fn(() => ({
-		currentStreak: 0,
-		longestStreak: 0,
-		totalCompleted: 0,
-	})),
-	upsertHistoryEntry: vi.fn((entries) => entries),
 }));
 
 vi.mock("@/lib/use-active-session-user", () => ({
@@ -159,14 +142,20 @@ vi.mock("@/components/puzzle/puzzle-confetti", () => ({
 	PuzzleConfetti: vi.fn(() => null),
 }));
 
-function installMatchMediaMock(matches = false, finePointer = false) {
+function installMatchMediaMock(
+	matches = false,
+	finePointer = false,
+	standalone = false,
+) {
 	Object.defineProperty(window, "matchMedia", {
 		writable: true,
 		value: vi.fn().mockImplementation((query: string) => ({
 			matches:
-				query === "(prefers-reduced-motion: reduce)"
-					? matches
-					: query === "(pointer: fine)" && finePointer,
+				query === "(display-mode: standalone)"
+					? standalone
+					: query === "(prefers-reduced-motion: reduce)"
+						? matches
+						: query === "(pointer: fine)" && finePointer,
 			media: query,
 			addEventListener: vi.fn(),
 			removeEventListener: vi.fn(),
@@ -313,20 +302,6 @@ function renderDaily(view = dailyView()) {
 	});
 }
 
-function renderAnnouncementVisit() {
-	const root = createRootRoute();
-	const home = createRoute({
-		getParentRoute: () => root,
-		path: "/",
-		component: dailyView,
-	});
-	const router = createRouter({
-		routeTree: root.addChildren([home]),
-		history: createMemoryHistory({ initialEntries: ["/"] }),
-	});
-	return render(<RouterProvider router={router} />);
-}
-
 async function submitCurrentGuess() {
 	for (const letter of ["C", "O", "S", "A"]) {
 		fireEvent.pointerDown(screen.getByRole("button", { name: letter }), {
@@ -373,8 +348,6 @@ describe("Daily submit feedback", () => {
 		hasSeenHowToPlayMock.mockReset();
 		hasSeenHowToPlayMock.mockReturnValue(true);
 		markHowToPlaySeenMock.mockReset();
-		isWelcomePostponedTodayMock.mockReset();
-		isWelcomePostponedTodayMock.mockReturnValue(false);
 		openHowToPlayMock.mockReset();
 		openSignInMock.mockReset();
 		installMatchMediaMock(false);
@@ -385,6 +358,7 @@ describe("Daily submit feedback", () => {
 		cleanup();
 		vi.useRealTimers();
 		vi.unstubAllGlobals();
+		vi.restoreAllMocks();
 		queryClient.clear();
 		vi.mocked(decodeRevealedAnswers).mockResolvedValue({});
 	});
@@ -879,122 +853,143 @@ describe("Daily submit feedback", () => {
 		expect(markHowToPlaySeenMock).not.toHaveBeenCalled();
 	});
 
-	it("holds the welcome dialog back on the day of the tutorial", async () => {
+	it("keeps a returning guest's puzzle unobstructed", async () => {
 		installLocalStorageMock({});
-		isWelcomePostponedTodayMock.mockReturnValue(true);
+		vi.mocked(getSortedAnonymousHistoryEntries).mockReturnValue([
+			playedEntry("2026-04-10"),
+		]);
 		renderDaily();
 		await screen.findByTestId("daily-grid");
-		expect(
-			screen.queryByRole("alertdialog", { name: "Desa el teu progrés" }),
-		).toBeNull();
+		expect(screen.queryByRole("alertdialog")).toBeNull();
+		expect(screen.queryByText("No perdis la teva ratxa")).toBeNull();
 	});
 
-	it.each(["used the tutorial", "played a previous day"])(
-		"shows the welcome dialog once to a guest who %s",
-		async (experience) => {
+	it.each(["Ara no", "Entrar"])(
+		"offers to save the first win once and handles %s",
+		async (action) => {
 			installLocalStorageMock({});
-			if (experience === "played a previous day") {
-				hasSeenHowToPlayMock.mockReturnValue(false);
-				vi.mocked(getSortedAnonymousHistoryEntries).mockReturnValue([
-					playedEntry("2026-04-10"),
-				]);
-			}
+			progressState.guessedWordIds = [0];
+			vi.mocked(decodeRevealedAnswers).mockResolvedValue({ 0: "cosa" });
 			const first = renderDaily();
-			const welcome = await screen.findByRole("alertdialog", {
-				name: "Desa el teu progrés",
-			});
-			expect(within(welcome).getByText(/pots canviar el nom/)).toBeTruthy();
-			fireEvent.click(within(welcome).getByRole("button", { name: "Ara no" }));
-			await waitFor(() => expect(screen.queryByRole("alertdialog")).toBeNull());
-			first.unmount();
-
-			renderDaily();
-			await screen.findByTestId("daily-grid");
+			await screen.findByText("No perdis la teva ratxa");
 			expect(screen.queryByRole("alertdialog")).toBeNull();
-		},
-	);
-
-	it.each(["1", String(Date.UTC(2026, 0, 1))])(
-		"honors an existing welcome marker (%s)",
-		async (marker) => {
-			installLocalStorageMock({ "paraules-welcome-seen-v1": marker });
-			renderDaily();
-			await screen.findByTestId("daily-grid");
-			expect(screen.queryByRole("alertdialog")).toBeNull();
-		},
-	);
-
-	it("opens sign-in when the player chooses Entrar", async () => {
-		installLocalStorageMock({});
-		renderDaily();
-		const welcome = await screen.findByRole("alertdialog", {
-			name: "Desa el teu progrés",
-		});
-		fireEvent.click(within(welcome).getByRole("button", { name: "Entrar" }));
-		await waitFor(() => expect(screen.queryByRole("alertdialog")).toBeNull());
-		expect(openSignInMock).toHaveBeenCalledOnce();
-		expect(openHowToPlayMock).not.toHaveBeenCalled();
-	});
-
-	it.each(["local", "google"])(
-		"explains the new word rules once to a returning %s player",
-		async (kind) => {
-			installLocalStorageMock();
-			dailyDataState.dateKey = "2026-10-27";
-			if (kind === "local")
-				vi.mocked(getSortedAnonymousHistoryEntries).mockReturnValue([
-					playedEntry("2026-10-26"),
-				]);
-			else {
-				sessionState.activeUser = {
-					id: "parent",
-					name: "Parent",
-					email: "parent@example.com",
-				};
-				dailyDataState.historyEntries = [playedEntry("2026-10-20")];
-			}
-			const first = renderAnnouncementVisit();
-			await screen.findByRole("alertdialog", { name: "Més paraules vàlides" });
-			expect(hasSeenWordRulesAnnouncement()).toBe(true);
-			for (const key of "cosa") fireEvent.keyDown(window, { key });
-			fireEvent.keyDown(window, { key: "Enter" });
-			expect(resolveGuessMock).not.toHaveBeenCalled();
-			fireEvent.click(screen.getByRole("button", { name: "Entesos" }));
-			await waitFor(() => expect(screen.queryByRole("alertdialog")).toBeNull());
+			fireEvent.click(screen.getByRole("button", { name: action }));
+			expect(openSignInMock).toHaveBeenCalledTimes(action === "Entrar" ? 1 : 0);
+			expect(screen.queryByText("No perdis la teva ratxa")).toBeNull();
+			fireEvent.click(
+				screen.getByRole("button", { name: "Veure estadístiques" }),
+			);
+			const dialog = await screen.findByRole("alertdialog");
+			expect(within(dialog).queryByText("Entrar")).toBeNull();
 			first.unmount();
-			renderAnnouncementVisit();
-			await screen.findByTestId("daily-grid");
-			expect(screen.queryByText("Més paraules vàlides")).toBeNull();
+			renderDaily();
+			await screen.findByText("Joc completat!");
+			expect(screen.queryByText("No perdis la teva ratxa")).toBeNull();
+			fireEvent.click(
+				screen.getByRole("button", { name: "Veure estadístiques" }),
+			);
+			expect(await screen.findByText("Guarda la teva ratxa")).toBeTruthy();
 		},
 	);
 
-	it("explains the new word rules before the welcome dialog", async () => {
+	it("skips the first-win offer for a guest who completed an earlier puzzle", async () => {
 		installLocalStorageMock({});
-		dailyDataState.dateKey = "2026-11-09";
 		vi.mocked(getSortedAnonymousHistoryEntries).mockReturnValue([
-			playedEntry("2026-10-26"),
+			{ ...playedEntry("2026-04-10"), completed: true },
 		]);
-		renderAnnouncementVisit();
-		await screen.findByRole("alertdialog", { name: "Més paraules vàlides" });
-		expect(screen.queryByText("Desa el teu progrés")).toBeNull();
+		progressState.guessedWordIds = [0];
+		vi.mocked(decodeRevealedAnswers).mockResolvedValue({ 0: "cosa" });
+		renderDaily();
+		await screen.findByText("Joc completat!");
+		expect(screen.queryByText("No perdis la teva ratxa")).toBeNull();
 	});
 
-	it.each([
-		["on a puzzle before the change", "2026-10-26", "2026-10-25"],
-		["once the announcement has expired", "2026-11-10", "2026-10-26"],
-		["to a player who started after the change", "2026-10-28", "2026-10-27"],
-	])(
-		"does not explain the new word rules %s",
-		async (_, dateKey, playedDateKey) => {
-			installLocalStorageMock();
-			dailyDataState.dateKey = dateKey;
+	it.each(["iPhone", "Android"])(
+		"offers installation once on the third played day on %s",
+		async (device) => {
+			vi.spyOn(navigator, "userAgent", "get").mockReturnValue(device);
 			vi.mocked(getSortedAnonymousHistoryEntries).mockReturnValue([
-				playedEntry(playedDateKey),
+				playedEntry("2026-04-08"),
+				playedEntry("2026-04-10"),
 			]);
+			const before = renderDaily();
+			await screen.findByTestId("daily-grid");
+			expect(screen.queryByText("Com fer-ho")).toBeNull();
+			before.unmount();
+			progressState.guessCount = 1;
+			const first = renderDaily();
+			const instructions = device === "iPhone" ? /Al Safari/ : /Al Chrome/;
+			const toggle = await screen.findByRole("button", { name: "Com fer-ho" });
+			expect(screen.queryByText(instructions)).toBeNull();
+			fireEvent.click(toggle);
+			expect(screen.getByText(instructions)).toBeTruthy();
+			fireEvent.click(screen.getByRole("button", { name: "Entesos" }));
+			expect(screen.queryByText("Com fer-ho")).toBeNull();
+			first.unmount();
 			renderDaily();
 			await screen.findByTestId("daily-grid");
-			expect(screen.queryByRole("alertdialog")).toBeNull();
-			expect(hasSeenWordRulesAnnouncement()).toBe(false);
+			expect(screen.queryByText("Com fer-ho")).toBeNull();
+		},
+	);
+
+	it("only counts the installation suggestion as seen once it scrolls into view", async () => {
+		vi.spyOn(navigator, "userAgent", "get").mockReturnValue("iPhone");
+		vi.mocked(getSortedAnonymousHistoryEntries).mockReturnValue([
+			playedEntry("2026-04-08"),
+			playedEntry("2026-04-10"),
+		]);
+		progressState.guessCount = 1;
+		let reportVisibility = (_ratio: number): void => {
+			throw new Error("Missing observer");
+		};
+		vi.stubGlobal(
+			"IntersectionObserver",
+			class {
+				constructor(
+					callback: (entries: { intersectionRatio: number }[]) => void,
+				) {
+					reportVisibility = (ratio) =>
+						callback([{ intersectionRatio: ratio }]);
+				}
+				observe() {}
+				disconnect() {}
+			},
+		);
+		const first = renderDaily();
+		await screen.findByText("Com fer-ho");
+		reportVisibility(0);
+		first.unmount();
+		const second = renderDaily();
+		await screen.findByText("Com fer-ho");
+		reportVisibility(1);
+		second.unmount();
+		renderDaily();
+		await screen.findByTestId("daily-grid");
+		expect(screen.queryByText("Com fer-ho")).toBeNull();
+	});
+
+	it.each([true, false])(
+		"uses signed-in history and respects standalone mode (%s)",
+		async (standalone) => {
+			vi.spyOn(navigator, "userAgent", "get").mockReturnValue("Android");
+			installMatchMediaMock(false, false, standalone);
+			sessionState.activeUser = {
+				id: "parent",
+				name: "Parent",
+				email: "parent@example.com",
+			};
+			dailyDataState.historyEntries = [
+				playedEntry("2026-04-08"),
+				playedEntry("2026-04-10"),
+			];
+			progressState.guessedWordIds = [0];
+			vi.mocked(decodeRevealedAnswers).mockResolvedValue({ 0: "cosa" });
+			installLocalStorageMock({});
+			renderDaily();
+			await screen.findByText("Joc completat!");
+			expect(screen.queryByText("No perdis la teva ratxa")).toBeNull();
+			if (standalone) expect(screen.queryByText("Com fer-ho")).toBeNull();
+			else expect(await screen.findByText("Com fer-ho")).toBeTruthy();
 		},
 	);
 

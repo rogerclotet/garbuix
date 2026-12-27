@@ -48,7 +48,7 @@ export function useDailyCompletion({
 		setAnonymousHistoryEntries(getSortedAnonymousHistoryEntries());
 	}, [activeUser, initialData.historyEntries]);
 
-	const streakStats = useMemo(() => {
+	const { streakStats, playedDays, hasPreviousWin } = useMemo(() => {
 		const baseEntries = activeUser
 			? (initialData.historyEntries ?? [])
 			: anonymousHistoryEntries;
@@ -57,9 +57,26 @@ export function useDailyCompletion({
 			buildHistoryEntry(puzzle, derivedProgress),
 		);
 
-		return calculateHistoryStreaks(streakEntries, {
-			referenceDateKey: puzzle.dateKey,
-		});
+		return {
+			playedDays: new Set(
+				streakEntries
+					.filter(
+						(entry) =>
+							entry.completed ||
+							entry.legacy ||
+							entry.guessCount > 0 ||
+							entry.guessedWords > 0 ||
+							entry.hintsUsed > 0,
+					)
+					.map((entry) => entry.dateKey),
+			).size,
+			hasPreviousWin: streakEntries.some(
+				(entry) => entry.dateKey < puzzle.dateKey && entry.completed,
+			),
+			streakStats: calculateHistoryStreaks(streakEntries, {
+				referenceDateKey: puzzle.dateKey,
+			}),
+		};
 	}, [
 		activeUser,
 		anonymousHistoryEntries,
@@ -145,6 +162,8 @@ export function useDailyCompletion({
 		shouldFireConfetti,
 		winDialogOpen,
 		setWinDialogOpen,
+		playedDays,
+		hasPreviousWin,
 		streakStats,
 		cluesUsed,
 		shareStats,

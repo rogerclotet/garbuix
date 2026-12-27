@@ -18,9 +18,9 @@ type ScreenOrientationWithLock = ScreenOrientation & {
 	lock?: (orientation: LockableOrientation) => Promise<void>;
 };
 
-function isStandaloneDisplayMode() {
+export function isStandaloneDisplayMode() {
 	return (
-		window.matchMedia("(display-mode: standalone)").matches ||
+		window.matchMedia?.("(display-mode: standalone)").matches ||
 		Boolean((navigator as NavigatorWithStandalone).standalone)
 	);
 }

@@ -28,19 +28,18 @@ import { getDeviceId, hasSeenHowToPlay } from "@/lib/puzzle-local";
 import { createEmptyProgressState } from "@/lib/puzzle-progress";
 import { useActiveSessionUser } from "@/lib/use-active-session-user";
 import { CompletionWordList, useCompletionWords } from "./completion-word-list";
+import { InstallPrompt, SaveProgressPrompt } from "./daily-prompts";
 import { DailyStatus } from "./daily-status";
 import type { DailyData, DailySessionUser } from "./daily-types";
 import { DailyWordList } from "./daily-word-list";
-import { openHowToPlay } from "./how-to-play-store";
+import { openHowToPlay, useHowToPlayOpen } from "./how-to-play-store";
 import { useDailyActions } from "./use-daily-actions";
 import { useDailyClues } from "./use-daily-clues";
 import { useDailyCompletion } from "./use-daily-completion";
 import { useDailyOnboarding } from "./use-daily-onboarding";
 import { useDailyProgress } from "./use-daily-progress";
 import { useDailyShare } from "./use-daily-share";
-import { WelcomeDialog } from "./welcome-dialog";
 import { WinDialog } from "./win-dialog";
-import { WordRulesAnnouncementDialog } from "./word-rules-announcement-dialog";
 
 type DailyProps = {
 	initialData: DailyData;
@@ -162,6 +161,8 @@ function DailyGame({
 		shouldFireConfetti,
 		winDialogOpen,
 		setWinDialogOpen,
+		playedDays,
+		hasPreviousWin,
 		streakStats,
 		cluesUsed,
 		shareStats,
@@ -186,19 +187,16 @@ function DailyGame({
 		stats: shareStats,
 		isPresentable,
 	});
+	const tutorialOpen = useHowToPlayOpen();
 	const {
-		welcomeOpen,
-		wordRulesAnnouncementOpen,
-		setWordRulesAnnouncementOpen,
-		tutorialOpen,
-		setWelcomeOpen,
+		savePrompt,
+		dismissSave,
+		installPlatform,
+		installRef,
+		dismissInstall,
 	} = useDailyOnboarding({
-		activeUser,
-		puzzleDateKey: puzzle.dateKey,
-		accountHistoryEntries: initialData.historyEntries,
-		isPresentable,
-		sharePreviewOpen,
-		winDialogOpen,
+		firstWin: !activeUser && displayComplete && !hasPreviousWin,
+		playedDays: isPresentable ? playedDays : 0,
 	});
 	const {
 		clueGridCells,
@@ -245,8 +243,7 @@ function DailyGame({
 	});
 	const guessInput = usePuzzleKeyboard({
 		focusOnKeyboardEdit: true,
-		enabled:
-			canPlay && !isComplete && !tutorialOpen && !wordRulesAnnouncementOpen,
+		enabled: canPlay && !isComplete && !tutorialOpen,
 		letters: derivedProgress.shuffledLetters,
 		guess: currentGuess,
 		minimumGuessLength: 4,
@@ -304,6 +301,15 @@ function DailyGame({
 									>
 										Veure estadístiques
 									</Button>
+									{savePrompt === "visible" && (
+										<SaveProgressPrompt
+											onDismiss={dismissSave}
+											onSignIn={() => {
+												dismissSave();
+												openSignIn();
+											}}
+										/>
+									)}
 								</PuzzleCompletion>
 							) : (
 								<div className="relative">
@@ -395,6 +401,13 @@ function DailyGame({
 									: "pb-[calc(var(--daily-keypad-h)_+_1rem)]"
 							}`}
 						>
+							{installPlatform && savePrompt === "unseen" && (
+								<InstallPrompt
+									ref={installRef}
+									platform={installPlatform}
+									onDismiss={dismissInstall}
+								/>
+							)}
 							<DailyWordList
 								puzzle={puzzle}
 								guessedWordIds={derivedProgress.guessedWordIds}
@@ -420,11 +433,6 @@ function DailyGame({
 					</div>
 				</div>
 			</PuzzleLayout>
-			<WelcomeDialog open={welcomeOpen} onOpenChange={setWelcomeOpen} />
-			<WordRulesAnnouncementDialog
-				open={wordRulesAnnouncementOpen}
-				onOpenChange={setWordRulesAnnouncementOpen}
-			/>
 			<SharePreviewDialog
 				open={sharePreviewOpen}
 				onOpenChange={setSharePreviewOpen}
@@ -444,7 +452,7 @@ function DailyGame({
 				guessCount={derivedProgress.guessCount}
 				hintsUsed={cluesUsed}
 				completedAt={derivedProgress.completedAt}
-				userId={activeUser?.id ?? null}
+				showSignIn={!activeUser && savePrompt === "unseen"}
 				onSignIn={() => {
 					setWinDialogOpen(false);
 					openSignIn();

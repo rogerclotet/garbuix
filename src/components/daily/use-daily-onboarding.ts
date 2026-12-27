@@ -1,85 +1,97 @@
 import { useEffect, useRef, useState } from "react";
-import {
-	getSortedAnonymousHistoryEntries,
-	hasSeenHowToPlay,
-	hasSeenWelcome,
-	hasSeenWordRulesAnnouncement,
-	isWelcomePostponedToday,
-	markWelcomeSeen,
-	markWordRulesAnnouncementSeen,
-} from "@/lib/puzzle-local";
-import type { HistorySummaryEntry } from "@/lib/puzzle-types";
-import { shouldAnnounceWordRules } from "@/lib/word-rules-announcement";
-import type { DailySessionUser } from "./daily-types";
-import { useHowToPlayOpen } from "./how-to-play-store";
+import { isStandaloneDisplayMode } from "@/components/orientation-lock";
+
+// Respect dismissals of the former welcome dialog, including timestamp values.
+const SAVE_KEY = "paraules-welcome-seen-v1";
+const INSTALL_KEY = "garbuix-install-prompt-v1";
+
+function canOffer(key: string) {
+	try {
+		return !window.localStorage.getItem(key);
+	} catch {
+		return false;
+	}
+}
+
+function rememberPrompt(key: string) {
+	try {
+		window.localStorage.setItem(key, "1");
+	} catch {
+		// Dismissal still works for the current visit.
+	}
+}
 
 export function useDailyOnboarding({
-	activeUser,
-	puzzleDateKey,
-	accountHistoryEntries,
-	isPresentable,
-	sharePreviewOpen,
-	winDialogOpen,
+	firstWin,
+	playedDays,
 }: {
-	activeUser: DailySessionUser;
-	puzzleDateKey: string;
-	accountHistoryEntries: HistorySummaryEntry[] | null;
-	isPresentable: boolean;
-	sharePreviewOpen: boolean;
-	winDialogOpen: boolean;
+	firstWin: boolean;
+	playedDays: number;
 }) {
-	const [welcomeOpen, setWelcomeOpen] = useState(false);
-	const [wordRulesAnnouncementOpen, setWordRulesAnnouncementOpen] =
-		useState(false);
-	const tutorialOpen = useHowToPlayOpen();
-	const firstVisitChecked = useRef(false);
+	const [savePrompt, setSavePrompt] = useState<
+		"unseen" | "visible" | "dismissed"
+	>("unseen");
+	const [installPlatform, setInstallPlatform] = useState<
+		"ios" | "android" | null
+	>(null);
 
 	useEffect(() => {
-		if (!isPresentable || tutorialOpen || firstVisitChecked.current) return;
-		firstVisitChecked.current = true;
+		if (firstWin && canOffer(SAVE_KEY)) {
+			rememberPrompt(SAVE_KEY);
+			setSavePrompt("visible");
+		}
+	}, [firstWin]);
 
-		const anonymousHistory = getSortedAnonymousHistoryEntries();
-		// Give the time-limited announcement priority over the welcome dialog.
-		if (
-			!sharePreviewOpen &&
-			!winDialogOpen &&
-			!hasSeenWordRulesAnnouncement() &&
-			shouldAnnounceWordRules(puzzleDateKey, [
-				...(accountHistoryEntries ?? []),
-				...anonymousHistory,
-			])
-		) {
-			markWordRulesAnnouncementSeen();
-			setWordRulesAnnouncementOpen(true);
+	useEffect(() => {
+		if (playedDays < 3 || firstWin || isStandaloneDisplayMode()) return;
+		const ua = navigator.userAgent;
+		const ios =
+			/iPad|iPhone|iPod/i.test(ua) ||
+			(navigator.platform === "MacIntel" && navigator.maxTouchPoints > 1);
+		if (!ios && !/Android/i.test(ua)) return;
+		if (!canOffer(INSTALL_KEY)) return;
+		setInstallPlatform(ios ? "ios" : "android");
+	}, [playedDays, firstWin]);
+
+	useEffect(() => {
+		if (!installPlatform) return;
+		function installed() {
+			rememberPrompt(INSTALL_KEY);
+			setInstallPlatform(null);
+		}
+		window.addEventListener("appinstalled", installed);
+		return () => window.removeEventListener("appinstalled", installed);
+	}, [installPlatform]);
+
+	// The word list can start below the mobile viewport.
+	const installRef = useRef<HTMLElement>(null);
+	useEffect(() => {
+		const card = installRef.current;
+		if (!installPlatform || !card) return;
+		if (typeof IntersectionObserver === "undefined") {
+			rememberPrompt(INSTALL_KEY);
 			return;
 		}
-
-		// Give new players time to play before offering to save their progress.
-		if (
-			!activeUser &&
-			!hasSeenWelcome() &&
-			!isWelcomePostponedToday() &&
-			(hasSeenHowToPlay() ||
-				anonymousHistory.some(({ dateKey }) => dateKey < puzzleDateKey))
-		) {
-			markWelcomeSeen();
-			setWelcomeOpen(true);
-		}
-	}, [
-		activeUser,
-		puzzleDateKey,
-		accountHistoryEntries,
-		isPresentable,
-		tutorialOpen,
-		sharePreviewOpen,
-		winDialogOpen,
-	]);
+		const observer = new IntersectionObserver(
+			([entry]) => {
+				if (entry.intersectionRatio < 0.5) return;
+				rememberPrompt(INSTALL_KEY);
+				observer.disconnect();
+			},
+			{ threshold: 0.5 },
+		);
+		observer.observe(card);
+		return () => observer.disconnect();
+	}, [installPlatform]);
 
 	return {
-		welcomeOpen,
-		setWelcomeOpen,
-		wordRulesAnnouncementOpen,
-		setWordRulesAnnouncementOpen,
-		tutorialOpen,
+		installRef,
+		savePrompt,
+		dismissSave: () => setSavePrompt("dismissed"),
+		installPlatform,
+		dismissInstall: () => {
+			rememberPrompt(INSTALL_KEY);
+			setInstallPlatform(null);
+		},
 	};
 }
