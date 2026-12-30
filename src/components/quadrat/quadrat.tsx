@@ -399,8 +399,8 @@ function QuadratGame({
 					{displayComplete ? (
 						<>
 							<PuzzleCompletion
-								attempts={visibleProgress.guessCount}
-								clues={visibleProgress.hintsUsed}
+								guessCount={visibleProgress.guessCount}
+								hintsUsed={visibleProgress.hintsUsed}
 								streak={currentStreak}
 							/>
 							<QuadratShareDialog

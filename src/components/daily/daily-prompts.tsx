@@ -13,7 +13,7 @@ export function SaveProgressPrompt({
 		<div
 			className={
 				onDismiss
-					? "w-full border-t border-primary/20 pt-2"
+					? "mx-auto w-full max-w-xl pt-2"
 					: "rounded-lg border border-primary/20 bg-primary/5 p-3"
 			}
 		>

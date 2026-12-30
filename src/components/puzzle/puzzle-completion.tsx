@@ -1,28 +1,37 @@
-import { Flame } from "lucide-react";
+import { CircleCheck, Flame } from "lucide-react";
 import type { ReactNode } from "react";
 
-export function PuzzleCompletion({
-	attempts,
-	clues,
-	streak = 0,
-	children,
-}: {
-	attempts: number;
-	clues: number;
+type CompletionProps = {
+	guessCount: number;
+	hintsUsed: number;
 	streak?: number;
 	children?: ReactNode;
-}) {
+};
+
+export function PuzzleCompletion({
+	guessCount,
+	hintsUsed,
+	streak = 0,
+	children,
+}: CompletionProps) {
 	return (
 		<section
-			className="mx-auto flex w-full max-w-lg shrink-0 flex-wrap items-center justify-between gap-x-3 gap-y-1.5 rounded-xl border border-primary/20 bg-primary/5 px-3 py-2.5 sm:px-4"
 			aria-label="Resultat del joc"
+			aria-live="polite"
+			className="mx-auto w-full max-w-xl shrink-0 lg:max-w-none grid grid-cols-[1fr_auto] items-center gap-y-1 border-b pb-3 lg:flex lg:gap-6 lg:pb-2"
 		>
-			<div className="space-y-0.5" aria-live="polite">
-				<h2 className="puzzle-heading">Joc completat!</h2>
+			<h2 className="flex items-center gap-2 text-lg font-extrabold tracking-tight lg:text-xl">
+				<CircleCheck
+					className="size-5 shrink-0 fill-primary text-background"
+					aria-hidden
+				/>
+				Joc completat!
+			</h2>
+			<div className="col-span-2 row-start-2 flex flex-wrap items-center justify-between gap-x-3 max-[360px]:[&>p]:text-xs lg:flex-1 lg:justify-start lg:gap-6 lg:border-l lg:pl-6">
 				<p className="font-ui text-sm tabular-nums text-muted-foreground">
-					{attempts} {attempts === 1 ? "intent" : "intents"}
+					{guessCount} {guessCount === 1 ? "intent" : "intents"}
 					{" · "}
-					{clues} {clues === 1 ? "pista" : "pistes"}
+					{hintsUsed} {hintsUsed === 1 ? "pista" : "pistes"}
 				</p>
 				{streak >= 3 && (
 					<p className="flex items-center gap-1.5 font-ui text-sm text-muted-foreground">

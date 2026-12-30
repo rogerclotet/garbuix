@@ -402,7 +402,33 @@ describe("Daily submit feedback", () => {
 			within(result).getByRole("heading", { name: "Joc completat!" }),
 		).toBeTruthy();
 		expect.soft(within(result).queryByText("Felicitats!")).toBeNull();
-		expect.soft(result.querySelector(".lucide-check")).toBeNull();
+		expect.soft(within(result).queryByText(/Ratxa de/)).toBeNull();
+		expect(screen.queryByRole("alertdialog")).toBeNull();
+	});
+
+	it("shows the streak and attempt counts in the completed game header", async () => {
+		sessionState.activeUser = {
+			id: "parent",
+			name: "Parent",
+			email: "parent@example.com",
+		};
+		dailyDataState.historyEntries = ["2026-04-09", "2026-04-10"].map(
+			(dateKey) => ({
+				...playedEntry(dateKey),
+				completed: true,
+				guessedWords: 8,
+			}),
+		);
+		progressState.guessedWordIds = [0];
+		progressState.guessCount = 1;
+		vi.mocked(decodeRevealedAnswers).mockResolvedValue({ 0: "cosa" });
+		renderDaily();
+		const result = within(
+			await screen.findByRole("region", { name: "Resultat del joc" }),
+		);
+		expect(result.getByText("Ratxa de 3 dies")).toBeTruthy();
+		expect(result.getByText("1 intent · 0 pistes")).toBeTruthy();
+		expect(result.getByRole("button", { name: "Estadístiques" })).toBeTruthy();
 	});
 
 	it("shows found words on the page when reopening a completed game without a dialog", async () => {
@@ -429,7 +455,7 @@ describe("Daily submit feedback", () => {
 		).toBeTruthy();
 		expect(screen.queryByRole("alertdialog")).toBeNull();
 		const stats = within(result).getByRole("button", {
-			name: "Veure estadístiques",
+			name: "Estadístiques",
 		});
 		fireEvent.click(stats);
 		const dialog = await screen.findByRole("alertdialog", {
@@ -519,7 +545,7 @@ describe("Daily submit feedback", () => {
 		);
 		sendSnapshot([finisher]);
 		const stats = await screen.findByRole("button", {
-			name: "Veure estadístiques",
+			name: "Estadístiques",
 		});
 		fireEvent.click(stats);
 		const dialog = within(
@@ -876,18 +902,14 @@ describe("Daily submit feedback", () => {
 			fireEvent.click(screen.getByRole("button", { name: action }));
 			expect(openSignInMock).toHaveBeenCalledTimes(action === "Entrar" ? 1 : 0);
 			expect(screen.queryByText("No perdis la teva ratxa")).toBeNull();
-			fireEvent.click(
-				screen.getByRole("button", { name: "Veure estadístiques" }),
-			);
+			fireEvent.click(screen.getByRole("button", { name: "Estadístiques" }));
 			const dialog = await screen.findByRole("alertdialog");
 			expect(within(dialog).queryByText("Entrar")).toBeNull();
 			first.unmount();
 			renderDaily();
 			await screen.findByText("Joc completat!");
 			expect(screen.queryByText("No perdis la teva ratxa")).toBeNull();
-			fireEvent.click(
-				screen.getByRole("button", { name: "Veure estadístiques" }),
-			);
+			fireEvent.click(screen.getByRole("button", { name: "Estadístiques" }));
 			expect(await screen.findByText("Guarda la teva ratxa")).toBeTruthy();
 		},
 	);

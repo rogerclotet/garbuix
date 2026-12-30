@@ -453,6 +453,7 @@ it("plays Mini through hints, shuffles, completion, and restoring a finished sav
 	);
 	expect(summary.getByText("6 intents · 1 pista")).toBeTruthy();
 	expect(summary.getByRole("img", { name: "Cinc estrelles" })).toBeTruthy();
+	expect(screen.queryByRole("button", { name: "Estadístiques" })).toBeNull();
 	const completedWords = screen.getByRole("region", {
 		name: "Paraules trobades",
 	});

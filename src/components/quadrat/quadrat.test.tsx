@@ -588,6 +588,7 @@ it("lists found words and shares the starting board after completion", async () 
 			screen.getByRole("region", { name: "Resultat del joc" }),
 		).queryByRole("button", { name: "Compartir resultat" }),
 	).toBeNull();
+	expect(screen.queryByRole("button", { name: "Estadístiques" })).toBeNull();
 	const items = await within(list).findAllByRole("listitem");
 	expect(items).toHaveLength(privateSnapshot.words.length + 1);
 	for (const word of privateSnapshot.words) {

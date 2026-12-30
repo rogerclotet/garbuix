@@ -107,9 +107,6 @@ it.each([
 		act(() => vi.advanceTimersByTime(1));
 		expect(result.current.displayComplete).toBe(true);
 		expect(result.current.shouldFireConfetti).toBe(true);
-		expect(result.current.winDialogOpen).toBe(false);
-		act(() => vi.advanceTimersByTime(900));
-		expect(result.current.winDialogOpen).toBe(false);
 	},
 );
 
@@ -118,7 +115,6 @@ it("restores a completed puzzle without replaying the celebration", () => {
 	act(() => vi.runAllTimers());
 	expect(result.current.displayComplete).toBe(true);
 	expect(result.current.shouldFireConfetti).toBe(false);
-	expect(result.current.winDialogOpen).toBe(false);
 	expect(result.current.shareStats).toMatchObject({
 		kind: "complete",
 		guessCount: 1,

@@ -1,5 +1,5 @@
-import { X } from "lucide-react";
-import { type RefObject, useEffect } from "react";
+import { ChartNoAxesColumn, X } from "lucide-react";
+import { useEffect, useState } from "react";
 import { TriesHistogram } from "@/components/leaderboard/tries-histogram";
 import {
 	AlertDialog,
@@ -8,16 +8,15 @@ import {
 	AlertDialogDescription,
 	AlertDialogHeader,
 	AlertDialogTitle,
+	AlertDialogTrigger,
 } from "@/components/ui/alert-dialog";
+import { Button } from "@/components/ui/button";
 import { formatMadridTime } from "@/lib/puzzle-dates";
 import { useLeaderboard } from "@/lib/use-leaderboard";
 import { useLeaderboardViewer } from "@/lib/use-leaderboard-viewer";
 import { SaveProgressPrompt } from "./daily-prompts";
 
 type WinDialogProps = {
-	open: boolean;
-	triggerRef: RefObject<HTMLButtonElement | null>;
-	onOpenChange: (open: boolean) => void;
 	guessCount: number;
 	hintsUsed: number;
 	completedAt: string | null;
@@ -43,15 +42,13 @@ function Stat({ value, label }: { value: string; label: string }) {
 }
 
 export function WinDialog({
-	open,
-	triggerRef,
-	onOpenChange,
 	guessCount,
 	hintsUsed,
 	completedAt,
 	showSignIn,
 	onSignIn,
 }: WinDialogProps) {
+	const [open, setOpen] = useState(false);
 	// Read here rather than in Daily: the leaderboard stream ticks on every
 	// player's progress, and the board above shouldn't re-render for it.
 	const { dateKey, entries, localParticipantId, refresh } = useLeaderboard();
@@ -72,14 +69,18 @@ export function WinDialog({
 			: null;
 
 	return (
-		<AlertDialog open={open} onOpenChange={onOpenChange}>
-			<AlertDialogContent
-				className="gap-3 max-[360px]:gap-1.5 data-[size=default]:max-w-sm data-[size=default]:sm:max-w-md"
-				onCloseAutoFocus={(event) => {
-					event.preventDefault();
-					triggerRef.current?.focus();
-				}}
-			>
+		<AlertDialog open={open} onOpenChange={setOpen}>
+			<AlertDialogTrigger asChild>
+				<Button
+					variant="ghost"
+					className="min-h-11 text-primary font-bold max-[360px]:px-1 max-[360px]:text-xs"
+				>
+					<ChartNoAxesColumn strokeWidth={3} aria-hidden />
+					Estadístiques
+				</Button>
+			</AlertDialogTrigger>
+
+			<AlertDialogContent className="gap-3 max-[360px]:gap-1.5 data-[size=default]:max-w-sm data-[size=default]:sm:max-w-md">
 				<AlertDialogCancel
 					variant="ghost"
 					size="icon"
@@ -122,7 +123,14 @@ export function WinDialog({
 					animateUpdates
 				/>
 
-				{showSignIn && <SaveProgressPrompt onSignIn={onSignIn} />}
+				{showSignIn && (
+					<SaveProgressPrompt
+						onSignIn={() => {
+							setOpen(false);
+							onSignIn();
+						}}
+					/>
+				)}
 			</AlertDialogContent>
 		</AlertDialog>
 	);
