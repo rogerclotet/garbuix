@@ -1,5 +1,5 @@
 import type { CSSProperties, Ref } from "react";
-import { useMemo, useRef, useState } from "react";
+import { useMemo, useState } from "react";
 import { PuzzleCompletion } from "@/components/puzzle/puzzle-completion";
 import { PuzzleConfetti } from "@/components/puzzle/puzzle-confetti";
 import {
@@ -16,7 +16,6 @@ import { useDecodedProgress } from "@/components/puzzle/use-decoded-progress";
 import { usePuzzleAnimations } from "@/components/puzzle/use-puzzle-animations";
 import { usePuzzleKeyboard } from "@/components/puzzle/use-puzzle-keyboard";
 import { openSignIn } from "@/components/sign-in/sign-in-store";
-import { Button } from "@/components/ui/button";
 import { WORD_LIST_SECTION_ID } from "@/lib/clue-request-types";
 import { triggerHaptic } from "@/lib/haptics";
 import {
@@ -29,6 +28,7 @@ import { createEmptyProgressState } from "@/lib/puzzle-progress";
 import { useActiveSessionUser } from "@/lib/use-active-session-user";
 import { CompletionWordList, useCompletionWords } from "./completion-word-list";
 import { InstallPrompt, SaveProgressPrompt } from "./daily-prompts";
+import { DailyStats } from "./daily-stats";
 import { DailyStatus } from "./daily-status";
 import type { DailyData, DailySessionUser } from "./daily-types";
 import { DailyWordList } from "./daily-word-list";
@@ -39,7 +39,6 @@ import { useDailyCompletion } from "./use-daily-completion";
 import { useDailyOnboarding } from "./use-daily-onboarding";
 import { useDailyProgress } from "./use-daily-progress";
 import { useDailyShare } from "./use-daily-share";
-import { WinDialog } from "./win-dialog";
 
 type DailyProps = {
 	initialData: DailyData;
@@ -86,7 +85,6 @@ function DailyGame({
 }) {
 	const puzzle = initialData.puzzle;
 	const totalWords = puzzle.wordSlots.length;
-	const statsButtonRef = useRef<HTMLButtonElement>(null);
 	// Height of the keypad pinned to the bottom of the classic board. Measured
 	// rather than assumed: which arrangement the letters use is a preference, and
 	// each one is a different height.
@@ -159,8 +157,6 @@ function DailyGame({
 		isComplete,
 		displayComplete,
 		shouldFireConfetti,
-		winDialogOpen,
-		setWinDialogOpen,
 		playedDays,
 		hasPreviousWin,
 		streakStats,
@@ -281,26 +277,30 @@ function DailyGame({
 					    board never pushes the word list around and never spills past
 					    the keypad. On a desktop this dissolves into the two-column
 					    grid, where the keypad sits in the flow of the right column. */}
-					<div className="flex h-[calc(100%_-_var(--daily-keypad-h))] flex-col lg:contents">
+					<div
+						className={`lg:contents ${displayComplete ? "grid min-h-full grid-rows-[auto_minmax(min(100vw,22rem),1fr)_auto]" : "flex h-[calc(100%_-_var(--daily-keypad-h))] flex-col"}`}
+					>
 						<div
-							className={`mb-4 shrink-0 sm:mb-6 lg:col-span-2 lg:row-start-1 ${displayComplete ? "pt-2 sm:pt-0" : ""}`}
+							className={`shrink-0 lg:col-span-2 lg:row-start-1 ${displayComplete ? "mb-3 lg:mb-5" : "mb-4 sm:mb-6"}`}
 						>
 							{displayComplete ? (
-								<PuzzleCompletion
-									attempts={derivedProgress.guessCount}
-									clues={cluesUsed}
-									streak={streakStats.currentStreak}
-								>
-									<Button
-										ref={statsButtonRef}
-										size="sm"
-										variant="outline"
-										aria-haspopup="dialog"
-										onClick={() => setWinDialogOpen(true)}
-										className="shrink-0 text-primary font-ui max-sm:min-h-11"
-									>
-										Veure estadístiques
-									</Button>
+								<>
+									<PuzzleCompletion
+										guessCount={derivedProgress.guessCount}
+										hintsUsed={cluesUsed}
+										completedAt={derivedProgress.completedAt}
+										streak={streakStats.currentStreak}
+										renderStats={(result, close) => (
+											<DailyStats
+												{...result}
+												showSignIn={!activeUser && savePrompt === "unseen"}
+												onSignIn={() => {
+													close();
+													openSignIn();
+												}}
+											/>
+										)}
+									/>
 									{savePrompt === "visible" && (
 										<SaveProgressPrompt
 											onDismiss={dismissSave}
@@ -310,7 +310,7 @@ function DailyGame({
 											}}
 										/>
 									)}
-								</PuzzleCompletion>
+								</>
 							) : (
 								<div className="relative">
 									{isPresentable ? (
@@ -443,19 +443,6 @@ function DailyGame({
 				onConfirm={() => {
 					setSharePreviewOpen(false);
 					void handleShare();
-				}}
-			/>
-			<WinDialog
-				open={winDialogOpen}
-				triggerRef={statsButtonRef}
-				onOpenChange={setWinDialogOpen}
-				guessCount={derivedProgress.guessCount}
-				hintsUsed={cluesUsed}
-				completedAt={derivedProgress.completedAt}
-				showSignIn={!activeUser && savePrompt === "unseen"}
-				onSignIn={() => {
-					setWinDialogOpen(false);
-					openSignIn();
 				}}
 			/>
 		</>

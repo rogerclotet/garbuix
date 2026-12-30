@@ -27,7 +27,6 @@ export function useDailyCompletion({
 	const completionTransitionTimerRef = useRef<number | null>(null);
 	const [isCompletionPending, setIsCompletionPending] = useState(false);
 	const [shouldFireConfetti, setShouldFireConfetti] = useState(false);
-	const [winDialogOpen, setWinDialogOpen] = useState(false);
 	const [anonymousHistoryEntries, setAnonymousHistoryEntries] = useState(
 		() => initialData.historyEntries ?? [],
 	);
@@ -96,7 +95,6 @@ export function useDailyCompletion({
 			completionScheduledRef.current = false;
 			setIsCompletionPending(false);
 			setShouldFireConfetti(false);
-			setWinDialogOpen(false);
 			return;
 		}
 		if (completionScheduledRef.current) return;
@@ -160,8 +158,6 @@ export function useDailyCompletion({
 		isComplete,
 		displayComplete,
 		shouldFireConfetti,
-		winDialogOpen,
-		setWinDialogOpen,
 		playedDays,
 		hasPreviousWin,
 		streakStats,

@@ -1,4 +1,3 @@
-import { Star } from "lucide-react";
 import { useCallback, useRef, useState } from "react";
 import { toast } from "sonner";
 import { CompletedPuzzleWordList } from "@/components/daily/completion-word-list";
@@ -8,6 +7,7 @@ import { PuzzleControls } from "@/components/puzzle/puzzle-controls";
 import { PuzzleGrid } from "@/components/puzzle/puzzle-grid";
 import { PuzzleLayout } from "@/components/puzzle/puzzle-layout";
 import { PuzzleProgressPlaceholder } from "@/components/puzzle/puzzle-progress-placeholder";
+import { PuzzleStars } from "@/components/puzzle/puzzle-stars";
 import { SimpleWordList } from "@/components/puzzle/simple-word-list";
 import { useDailyRollover } from "@/components/puzzle/use-daily-rollover";
 import { useDecodedProgress } from "@/components/puzzle/use-decoded-progress";
@@ -185,34 +185,23 @@ function SyllableGame({
 		);
 	};
 
-	const foundCount = visibleProgress?.guessedWordIds.length ?? 0;
 	const wordProgress = (
-		<div
-			className={`flex shrink-0 gap-1 ${displayComplete ? "justify-start" : "justify-center"}`}
-			role="img"
-			aria-label={
-				displayComplete
-					? "Cinc estrelles"
-					: `${foundCount} de 5 paraules trobades`
-			}
-		>
-			{puzzle.wordSlots.map((slot, index) => (
-				<Star
-					key={slot.id}
-					aria-hidden
-					className={`size-5 sm:size-6 ${index < foundCount ? "fill-[var(--syllable-star)] text-[var(--syllable-star)]" : "text-border"}`}
-				/>
-			))}
-		</div>
+		<PuzzleStars
+			game="syllables"
+			slots={puzzle.wordSlots}
+			foundCount={visibleProgress?.guessedWordIds.length ?? 0}
+			complete={displayComplete}
+		/>
 	);
-
 	return (
 		<PuzzleLayout className="flex flex-col gap-2 pb-[env(safe-area-inset-bottom)] lg:gap-6">
 			<PuzzleConfetti fire={celebrate && displayComplete} />
 			{displayComplete ? (
 				<PuzzleCompletion
-					attempts={snapshot.progress.guessCount}
-					clues={snapshot.progress.hintsUsed}
+					completedAt={snapshot.progress.completedAt}
+					totalWords={puzzle.wordSlots.length}
+					guessCount={snapshot.progress.guessCount}
+					hintsUsed={snapshot.progress.hintsUsed}
 				>
 					{wordProgress}
 				</PuzzleCompletion>
