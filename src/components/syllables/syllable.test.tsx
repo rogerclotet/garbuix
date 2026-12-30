@@ -165,17 +165,7 @@ it("plays with syllable buttons, deletes a whole syllable, saves extras, and loc
 	);
 	expect(summary.getByText("6 intents · 1 pista")).toBeTruthy();
 	expect(summary.getByRole("img", { name: "Cinc estrelles" })).toBeTruthy();
-	const statsButton = screen.getByRole("button", { name: "Estadístiques" });
-	expect(screen.queryByRole("alertdialog")).toBeNull();
-	fireEvent.click(statsButton);
-	const stats = within(
-		await screen.findByRole("alertdialog", { name: "Estadístiques" }),
-	);
-	expect(stats.getByText("Acabat a les")).toBeTruthy();
-	expect(stats.getByText("Paraules")).toBeTruthy();
-	expect(stats.queryByText("Classificació del dia")).toBeNull();
-	fireEvent.click(stats.getByRole("button", { name: "Tancar" }));
-	await waitFor(() => expect(document.activeElement).toBe(statsButton));
+	expect(screen.queryByRole("button", { name: "Estadístiques" })).toBeNull();
 	const completedWords = screen.getByRole("region", {
 		name: "Paraules trobades",
 	});

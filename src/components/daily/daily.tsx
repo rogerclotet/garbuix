@@ -28,7 +28,6 @@ import { createEmptyProgressState } from "@/lib/puzzle-progress";
 import { useActiveSessionUser } from "@/lib/use-active-session-user";
 import { CompletionWordList, useCompletionWords } from "./completion-word-list";
 import { InstallPrompt, SaveProgressPrompt } from "./daily-prompts";
-import { DailyStats } from "./daily-stats";
 import { DailyStatus } from "./daily-status";
 import type { DailyData, DailySessionUser } from "./daily-types";
 import { DailyWordList } from "./daily-word-list";
@@ -39,6 +38,7 @@ import { useDailyCompletion } from "./use-daily-completion";
 import { useDailyOnboarding } from "./use-daily-onboarding";
 import { useDailyProgress } from "./use-daily-progress";
 import { useDailyShare } from "./use-daily-share";
+import { WinDialog } from "./win-dialog";
 
 type DailyProps = {
 	initialData: DailyData;
@@ -288,19 +288,16 @@ function DailyGame({
 									<PuzzleCompletion
 										guessCount={derivedProgress.guessCount}
 										hintsUsed={cluesUsed}
-										completedAt={derivedProgress.completedAt}
 										streak={streakStats.currentStreak}
-										renderStats={(result, close) => (
-											<DailyStats
-												{...result}
-												showSignIn={!activeUser && savePrompt === "unseen"}
-												onSignIn={() => {
-													close();
-													openSignIn();
-												}}
-											/>
-										)}
-									/>
+									>
+										<WinDialog
+											guessCount={derivedProgress.guessCount}
+											hintsUsed={cluesUsed}
+											completedAt={derivedProgress.completedAt}
+											showSignIn={!activeUser && savePrompt === "unseen"}
+											onSignIn={openSignIn}
+										/>
+									</PuzzleCompletion>
 									{savePrompt === "visible" && (
 										<SaveProgressPrompt
 											onDismiss={dismissSave}

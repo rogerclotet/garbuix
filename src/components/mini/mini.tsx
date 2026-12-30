@@ -233,8 +233,6 @@ function MiniGame({ data, expired }: { data: MiniPageData; expired: boolean }) {
 			<PuzzleFlyingLetters {...flyingLettersProps} />
 			{displayComplete ? (
 				<PuzzleCompletion
-					completedAt={snapshot.progress.completedAt}
-					totalWords={puzzle.wordSlots.length}
 					guessCount={snapshot.progress.guessCount}
 					hintsUsed={snapshot.progress.hintsUsed}
 				>

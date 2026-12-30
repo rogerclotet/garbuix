@@ -588,17 +588,7 @@ it("lists found words and shares the starting board after completion", async () 
 			screen.getByRole("region", { name: "Resultat del joc" }),
 		).queryByRole("button", { name: "Compartir resultat" }),
 	).toBeNull();
-	const statsButton = screen.getByRole("button", { name: "Estadístiques" });
-	expect(screen.queryByRole("alertdialog")).toBeNull();
-	fireEvent.click(statsButton);
-	const stats = within(
-		await screen.findByRole("alertdialog", { name: "Estadístiques" }),
-	);
-	expect(stats.getByText("Acabat a les")).toBeTruthy();
-	expect(stats.getByText("Paraules")).toBeTruthy();
-	expect(stats.queryByText("Classificació del dia")).toBeNull();
-	fireEvent.click(stats.getByRole("button", { name: "Tancar" }));
-	await waitFor(() => expect(document.activeElement).toBe(statsButton));
+	expect(screen.queryByRole("button", { name: "Estadístiques" })).toBeNull();
 	const items = await within(list).findAllByRole("listitem");
 	expect(items).toHaveLength(privateSnapshot.words.length + 1);
 	for (const word of privateSnapshot.words) {
