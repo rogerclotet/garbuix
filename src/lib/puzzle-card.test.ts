@@ -69,6 +69,6 @@ describe("measurePuzzleCard", () => {
 					{ value: "2", label: "Pistes" },
 				],
 			}),
-		).toEqual({ width: 517, height: 517 });
+		).toEqual({ width: 549, height: 549 });
 	});
 });

@@ -24,6 +24,7 @@ const STATS_TOP_GAP = 18;
 const STATS_HEIGHT = 64;
 const STATS_GAP = 8;
 const STATS_RADIUS = 10;
+const FOOTER_HEIGHT = 32;
 const LOGO_HEIGHT = 24;
 // The logo's SVG viewBox is 64×108.
 const LOGO_SCALE = LOGO_HEIGHT / 108;
@@ -129,7 +130,8 @@ function layoutPuzzleCard(input: PuzzleCardInput): PuzzleCardLayout {
 	const contentWidth = Math.max(MIN_CONTENT_WIDTH, gridWidth, lettersWidth);
 	const lettersHeight = lettersWidth > 0 ? LETTERS_TOP_GAP + LETTER_SIZE : 0;
 	const statsHeight = input.stats.length > 0 ? STATS_TOP_GAP + STATS_HEIGHT : 0;
-	const frameHeight = 2 * PADDING + HEADER_HEIGHT + lettersHeight + statsHeight;
+	const frameHeight =
+		2 * PADDING + HEADER_HEIGHT + lettersHeight + statsHeight + FOOTER_HEIGHT;
 	const naturalSide = Math.max(
 		contentWidth + 2 * PADDING,
 		frameHeight + gridHeight,
@@ -155,7 +157,7 @@ function layoutPuzzleCard(input: PuzzleCardInput): PuzzleCardLayout {
 		lettersLeft: (side - lettersWidth) / 2,
 		lettersTop: gridTop + gridHeight * gridScale + LETTERS_TOP_GAP,
 		statsLeft: (side - statsWidth) / 2,
-		statsTop: side - PADDING - STATS_HEIGHT,
+		statsTop: side - PADDING - FOOTER_HEIGHT - STATS_HEIGHT,
 		statsWidth,
 	};
 }
@@ -538,6 +540,12 @@ export function drawPuzzleCard(
 	if (input.stats.length > 0) {
 		drawStats(ctx, input, layout, colors, fontFamily);
 	}
+
+	ctx.textAlign = "center";
+	ctx.textBaseline = "alphabetic";
+	ctx.font = `bold 16px ${fontFamily}`;
+	ctx.fillStyle = colors.brand;
+	ctx.fillText("garbuix.app", layout.side / 2, layout.side - PADDING);
 }
 
 export function renderPuzzleCardCanvas(
