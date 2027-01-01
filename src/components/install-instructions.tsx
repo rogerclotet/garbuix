@@ -4,6 +4,9 @@ import { isStandaloneDisplayMode } from "@/components/orientation-lock";
 
 export type InstallPlatform = "ios" | "android";
 
+export const installBenefits =
+	"Obre Garbuix! amb un sol toc des de la pantalla d’inici. Sense la barra d’adreces del navegador, tindràs més espai per jugar.";
+
 export function useInstallPlatform(onInstalled?: () => void) {
 	const [platform, setPlatform] = useState<InstallPlatform | null>(null);
 	useEffect(() => {

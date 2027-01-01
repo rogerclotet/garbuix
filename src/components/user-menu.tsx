@@ -19,6 +19,7 @@ import { AvatarInitial } from "@/components/avatar-initial";
 import { GameMenuItems } from "@/components/game-switcher";
 import {
 	InstallInstructions,
+	installBenefits,
 	useInstallPlatform,
 } from "@/components/install-instructions";
 import { openSignIn } from "@/components/sign-in/sign-in-store";
@@ -265,9 +266,7 @@ export function UserMenu({ showGames }: { showGames: boolean }) {
 					<AlertDialogContent>
 						<AlertDialogHeader>
 							<AlertDialogTitle>Instal·la Garbuix!</AlertDialogTitle>
-							<AlertDialogDescription>
-								Afegeix Garbuix! a la pantalla d’inici per jugar-hi cada dia.
-							</AlertDialogDescription>
+							<AlertDialogDescription>{installBenefits}</AlertDialogDescription>
 						</AlertDialogHeader>
 						<InstallInstructions platform={platform} />
 						<AlertDialogFooter>
