@@ -355,7 +355,7 @@ it.each([
 	"reopens installation help after the daily prompt was seen on %s",
 	async (device, step) => {
 		vi.spyOn(navigator, "userAgent", "get").mockReturnValue(device);
-		localStorage.setItem("garbuix-install-prompt-v1", "1");
+		localStorage.setItem("garbuix-install-prompt-v2", "1");
 		await setup();
 		for (let i = 0; i < 2; i++) {
 			openMenu();

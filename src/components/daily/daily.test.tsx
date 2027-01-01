@@ -953,8 +953,9 @@ describe("Daily submit feedback", () => {
 	});
 
 	it.each(["iPhone", "Android"])(
-		"offers installation once on the third played day on %s",
+		"offers the revised instructions once from day three even after the old prompt on %s",
 		async (device) => {
+			window.localStorage.setItem("garbuix-install-prompt-v1", "1");
 			vi.spyOn(navigator, "userAgent", "get").mockReturnValue(device);
 			vi.mocked(getSortedAnonymousHistoryEntries).mockReturnValue([
 				playedEntry("2026-04-08"),
@@ -979,6 +980,24 @@ describe("Daily submit feedback", () => {
 			expect(screen.queryByText("Com fer-ho")).toBeNull();
 		},
 	);
+
+	it("skips the browser prompt after playing in the installed app", async () => {
+		vi.spyOn(navigator, "userAgent", "get").mockReturnValue("Android");
+		installMatchMediaMock(false, false, true);
+		const app = renderDaily();
+		await screen.findByTestId("daily-grid");
+		app.unmount();
+
+		installMatchMediaMock();
+		vi.mocked(getSortedAnonymousHistoryEntries).mockReturnValue([
+			playedEntry("2026-04-08"),
+			playedEntry("2026-04-10"),
+		]);
+		progressState.guessCount = 1;
+		renderDaily();
+		await screen.findByTestId("daily-grid");
+		expect(screen.queryByText("Com fer-ho")).toBeNull();
+	});
 
 	it("only counts the installation suggestion as seen once it scrolls into view", async () => {
 		vi.spyOn(navigator, "userAgent", "get").mockReturnValue("iPhone");

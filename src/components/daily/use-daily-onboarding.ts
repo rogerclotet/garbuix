@@ -3,7 +3,7 @@ import { useInstallPlatform } from "@/components/install-instructions";
 
 // Respect dismissals of the former welcome dialog, including timestamp values.
 const SAVE_KEY = "paraules-welcome-seen-v1";
-const INSTALL_KEY = "garbuix-install-prompt-v1";
+const INSTALL_KEY = "garbuix-install-prompt-v2";
 
 function canOffer(key: string) {
 	try {
