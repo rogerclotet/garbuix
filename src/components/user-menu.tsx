@@ -15,7 +15,6 @@ import {
 import { useTheme } from "next-themes";
 import { useEffect, useState } from "react";
 import { AvatarInitial } from "@/components/avatar-initial";
-import { openHowToPlay } from "@/components/daily/how-to-play-store";
 import { GameMenuItems } from "@/components/game-switcher";
 import { openSignIn } from "@/components/sign-in/sign-in-store";
 import { Avatar, AvatarImage } from "@/components/ui/avatar";
@@ -31,6 +30,7 @@ import {
 import { Switch } from "@/components/ui/switch";
 import { userParticipantId } from "@/lib/leaderboard-types";
 import { useActiveSessionUser } from "@/lib/use-active-session-user";
+import { useDialogNavigation } from "@/lib/use-dialog-navigation";
 import {
 	GAME_PATHS,
 	type GameMode,
@@ -80,11 +80,8 @@ function ThemeMenuToggle() {
 	);
 }
 
-export function UserMenu({
-	onReturnToGarbuix,
-}: {
-	onReturnToGarbuix: () => void;
-}) {
+export function UserMenu({ showGames }: { showGames: boolean }) {
+	const { setOpen: setHelpOpen } = useDialogNavigation("com-shi-juga");
 	const [open, setOpen] = useState(false);
 	const game = useRenderedGame();
 	const preferencesSearch = validatePreferencesSearch({
@@ -195,14 +192,14 @@ export function UserMenu({
 				</DropdownMenuItem>
 				<DropdownMenuItem
 					onSelect={() => {
-						openHowToPlay();
+						setHelpOpen(true);
 					}}
 				>
 					<HelpCircle className="size-4" />
 					<span>Com s'hi juga</span>
 				</DropdownMenuItem>
 				<DropdownMenuItem asChild>
-					<Link to="/sobre-el-joc">
+					<Link to="/sobre-el-joc" state={{ originGame: game }}>
 						<Info className="size-4" />
 						<span>Sobre el joc</span>
 					</Link>
@@ -214,13 +211,13 @@ export function UserMenu({
 					</Link>
 				</DropdownMenuItem>
 				<ThemeMenuToggle />
-				<DropdownMenuSeparator />
-				<DropdownMenuLabel>Altres jocs</DropdownMenuLabel>
-				<GameMenuItems
-					game={game}
-					onReturnToGarbuix={onReturnToGarbuix}
-					onClose={() => setOpen(false)}
-				/>
+				{showGames && (
+					<>
+						<DropdownMenuSeparator />
+						<DropdownMenuLabel>Altres jocs</DropdownMenuLabel>
+						<GameMenuItems game={game} onClose={() => setOpen(false)} />
+					</>
+				)}
 				{activeUser && !isRegular && (
 					<>
 						<DropdownMenuSeparator />

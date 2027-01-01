@@ -1,29 +1,20 @@
-import { useNavigate, useRouter, useRouterState } from "@tanstack/react-router";
+import { useNavigate, useRouter } from "@tanstack/react-router";
 import { ChevronLeft, HelpingHand, Share2 } from "lucide-react";
 import { HowToPlayDialog } from "@/components/daily/how-to-play-dialog";
-import {
-	setHowToPlayOpen,
-	useHowToPlayOpen,
-} from "@/components/daily/how-to-play-store";
 import { GameSwitcher } from "@/components/game-switcher";
 import { LeaderboardDialog } from "@/components/leaderboard/leaderboard-dialog";
 import { MiniHelpDialog } from "@/components/mini/mini-help-dialog";
 import { useGameShareAction } from "@/components/puzzle/game-share-store";
 import { QuadratHelpDialog } from "@/components/quadrat/quadrat-help-dialog";
 import { QuadratTutorialDialog } from "@/components/quadrat/quadrat-tutorial-dialog";
-import {
-	setQuadratTutorialOpen,
-	useQuadratTutorialOpen,
-} from "@/components/quadrat/quadrat-tutorial-store";
 import { SyllableHelpDialog } from "@/components/syllables/syllable-help-dialog";
 import { Button } from "@/components/ui/button";
 import { UserMenu } from "@/components/user-menu";
 import { WORD_LIST_SECTION_ID, wordRowId } from "@/lib/clue-request-types";
-import { getGameHistory } from "@/lib/game-history";
 import { useClueRequests } from "@/lib/use-clue-requests";
+import { useDialogNavigation } from "@/lib/use-dialog-navigation";
 import {
 	GAME_PATHS,
-	type GamePath,
 	useRenderedGame,
 	useRenderedPathname,
 } from "@/lib/use-rendered-route";
@@ -43,13 +34,11 @@ export default function Header() {
 	const game = useRenderedGame();
 	const gamePath = GAME_PATHS[game];
 	const pathname = useRenderedPathname();
-	const location = useRouterState({ select: (s) => s.location });
-	const historyIndex = location.state.__TSR_index;
-	const gameHistoryIndices = getGameHistory(location);
-
 	const innerTitle = INNER_PAGE_TITLES[pathname];
-	const howToPlayOpen = useHowToPlayOpen();
-	const quadratTutorialOpen = useQuadratTutorialOpen();
+	const { open: howToPlayOpen, setOpen: setHowToPlayOpen } =
+		useDialogNavigation("com-shi-juga");
+	const { open: quadratTutorialOpen, setOpen: setQuadratTutorialOpen } =
+		useDialogNavigation("tutorial");
 	const shareAction = useGameShareAction();
 	const navigate = useNavigate();
 	const router = useRouter();
@@ -80,17 +69,9 @@ export default function Header() {
 		});
 	};
 
-	const returnToGame = (to: GamePath) => {
-		const gameHistoryIndex = gameHistoryIndices[to];
-
-		// Reuse the game entry so Back cannot revisit the pages we're leaving.
-		if (gameHistoryIndex !== undefined && historyIndex > gameHistoryIndex) {
-			router.history.go(gameHistoryIndex - historyIndex);
-			return;
-		}
-
-		// A direct link has no known game entry to rewind to.
-		void navigate({ to, replace: true });
+	const goBack = () => {
+		if (router.history.canGoBack()) router.history.back();
+		else void navigate({ to: gamePath, replace: true });
 	};
 
 	// Share / trophy / help badge / avatar. The share action is the one the
@@ -130,7 +111,7 @@ export default function Header() {
 					</span>
 				</Button>
 			) : null}
-			<UserMenu onReturnToGarbuix={() => returnToGame("/")} />
+			<UserMenu showGames={!innerTitle} />
 		</div>
 	);
 
@@ -169,7 +150,7 @@ export default function Header() {
 							<Button
 								variant="ghost"
 								size="icon-lg"
-								onClick={() => returnToGame(gamePath)}
+								onClick={goBack}
 								className="size-11 -ml-2 rounded-full text-foreground hover:bg-muted hover:text-foreground focus-visible:border-ring focus-visible:ring-ring/20 sm:size-9 sm:-ml-1"
 								aria-label="Tornar"
 							>
@@ -180,10 +161,7 @@ export default function Header() {
 							</h1>
 						</div>
 					) : (
-						<GameSwitcher
-							game={game}
-							onReturnToGarbuix={() => returnToGame("/")}
-						/>
+						<GameSwitcher game={game} />
 					)}
 					{actionButtons(!innerTitle && game === "regular")}
 				</div>

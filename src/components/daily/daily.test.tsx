@@ -24,7 +24,6 @@ import { getSortedAnonymousHistoryEntries } from "@/lib/puzzle-local";
 import type { HistorySummaryEntry, SessionUser } from "@/lib/puzzle-types";
 import { LeaderboardProvider } from "@/lib/use-leaderboard";
 import { Daily } from "./daily";
-import { useHowToPlayOpen } from "./how-to-play-store";
 
 const progressState = vi.hoisted(() => {
 	const guessedWordIds: number[] = [];
@@ -56,7 +55,6 @@ const {
 	applyLocalEventMock,
 	hasSeenHowToPlayMock,
 	markHowToPlaySeenMock,
-	openHowToPlayMock,
 	openSignInMock,
 } = vi.hoisted(() => ({
 	getWordCluesMock: vi.fn(),
@@ -64,7 +62,6 @@ const {
 	applyLocalEventMock: vi.fn(),
 	hasSeenHowToPlayMock: vi.fn(() => true),
 	markHowToPlaySeenMock: vi.fn(),
-	openHowToPlayMock: vi.fn(),
 	openSignInMock: vi.fn(),
 }));
 
@@ -93,11 +90,6 @@ vi.mock("@/lib/puzzle-local", async () => ({
 	getSortedAnonymousHistoryEntries: vi.fn(() => []),
 	hasSeenHowToPlay: hasSeenHowToPlayMock,
 	markHowToPlaySeen: markHowToPlaySeenMock,
-}));
-
-vi.mock("./how-to-play-store", () => ({
-	openHowToPlay: openHowToPlayMock,
-	useHowToPlayOpen: vi.fn(() => false),
 }));
 
 vi.mock("@/components/sign-in/sign-in-store", () => ({
@@ -290,11 +282,15 @@ function playedEntry(dateKey: string): HistorySummaryEntry {
 	};
 }
 
-function renderDaily(view = dailyView()) {
+function renderDaily(
+	view = dailyView(),
+	history = createMemoryHistory({ initialEntries: ["/"] }),
+) {
 	const router = createRouter({
 		routeTree: createRootRoute(),
-		history: createMemoryHistory({ initialEntries: ["/"] }),
+		history,
 	});
+	history.subscribe(() => void router.load());
 	return render(view, {
 		wrapper: ({ children }) => (
 			<RouterContextProvider router={router}>{children}</RouterContextProvider>
@@ -344,11 +340,9 @@ describe("Daily submit feedback", () => {
 		getWordCluesMock.mockResolvedValue({ kind: "ok", clues: {} });
 		resolveGuessMock.mockReset();
 		applyLocalEventMock.mockReset();
-		vi.mocked(useHowToPlayOpen).mockReturnValue(false);
 		hasSeenHowToPlayMock.mockReset();
 		hasSeenHowToPlayMock.mockReturnValue(true);
 		markHowToPlaySeenMock.mockReset();
-		openHowToPlayMock.mockReset();
 		openSignInMock.mockReset();
 		installMatchMediaMock(false);
 		installResizeObserverMock();
@@ -364,7 +358,16 @@ describe("Daily submit feedback", () => {
 	});
 
 	it("server-renders the game layout with disabled keys and no progress count", () => {
-		const html = renderToString(dailyView());
+		const html = renderToString(
+			<RouterContextProvider
+				router={createRouter({
+					routeTree: createRootRoute(),
+					history: createMemoryHistory({ initialEntries: ["/"] }),
+				})}
+			>
+				{dailyView()}
+			</RouterContextProvider>,
+		);
 		const page = new DOMParser().parseFromString(html, "text/html");
 
 		expect(page.querySelector('[data-testid="daily-grid"]')).toBeTruthy();
@@ -581,7 +584,6 @@ describe("Daily submit feedback", () => {
 			dialog.getByText("6 jugadors · 1 ha acabat", visibleCount),
 		).toBeTruthy();
 		vi.useRealTimers();
-
 		fireEvent.click(dialog.getByRole("button", { name: "Tancar" }));
 		fireEvent.click(stats);
 		expect(streams).toHaveLength(3);
@@ -780,18 +782,37 @@ describe("Daily submit feedback", () => {
 		);
 	});
 
+	it("dismisses stats on Back and restores them on Forward", async () => {
+		installLocalStorageMock({});
+		progressState.guessedWordIds = [0];
+		vi.mocked(decodeRevealedAnswers).mockResolvedValue({ 0: "cosa" });
+		const history = createMemoryHistory({ initialEntries: ["/"] });
+		renderDaily(dailyView(), history);
+		fireEvent.click(
+			await screen.findByRole("button", { name: "Estadístiques" }),
+		);
+		await screen.findByRole("alertdialog");
+		await act(async () => history.back());
+		expect(screen.queryByRole("alertdialog")).toBeNull();
+		await act(async () => history.forward());
+		await screen.findByRole("alertdialog");
+		fireEvent.click(screen.getByRole("button", { name: "Tancar" }));
+		await waitFor(() => expect(history.canGoBack()).toBe(false));
+	});
+
 	it("leaves the first visit unobstructed and opens the tutorial from its button", async () => {
 		hasSeenHowToPlayMock.mockReturnValue(false);
 		installLocalStorageMock({});
-		renderDaily();
+		const history = createMemoryHistory({ initialEntries: ["/"] });
+		renderDaily(dailyView(), history);
 
 		await screen.findByRole("progressbar", { name: "Paraules trobades" });
-		expect(openHowToPlayMock).not.toHaveBeenCalled();
+		expect(history.canGoBack()).toBe(false);
 		expect(
 			screen.queryByRole("alertdialog", { name: "Desa el teu progrés" }),
 		).toBeNull();
 		fireEvent.click(screen.getByRole("button", { name: "Com s'hi juga" }));
-		expect(openHowToPlayMock).toHaveBeenCalledOnce();
+		expect(history.location.hash).toBe("#com-shi-juga");
 		expect(markHowToPlaySeenMock).not.toHaveBeenCalled();
 	});
 
@@ -861,9 +882,13 @@ describe("Daily submit feedback", () => {
 		await waitFor(() => expect(guess.value).toBe(""));
 	});
 
-	it("ignores live puzzle keyboard input while the tutorial is open", () => {
-		vi.mocked(useHowToPlayOpen).mockReturnValue(true);
+	it("ignores live puzzle keyboard input while the tutorial is open", async () => {
+		hasSeenHowToPlayMock.mockReturnValue(false);
+		installLocalStorageMock({});
 		renderDaily();
+		fireEvent.click(
+			await screen.findByRole("button", { name: "Com s'hi juga" }),
+		);
 		for (const key of "casa") fireEvent.keyDown(window, { key });
 		fireEvent.keyDown(window, { key: "Enter" });
 		expect(resolveGuessMock).not.toHaveBeenCalled();
@@ -873,9 +898,10 @@ describe("Daily submit feedback", () => {
 	it("does not auto-open the how-to-play dialog on subsequent visits", async () => {
 		hasSeenHowToPlayMock.mockReturnValueOnce(true);
 
-		renderDaily();
+		const history = createMemoryHistory({ initialEntries: ["/"] });
+		renderDaily(dailyView(), history);
 
-		expect(openHowToPlayMock).not.toHaveBeenCalled();
+		expect(history.canGoBack()).toBe(false);
 		expect(markHowToPlaySeenMock).not.toHaveBeenCalled();
 	});
 

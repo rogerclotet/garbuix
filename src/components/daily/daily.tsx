@@ -26,12 +26,12 @@ import {
 import { getDeviceId, hasSeenHowToPlay } from "@/lib/puzzle-local";
 import { createEmptyProgressState } from "@/lib/puzzle-progress";
 import { useActiveSessionUser } from "@/lib/use-active-session-user";
+import { useDialogNavigation } from "@/lib/use-dialog-navigation";
 import { CompletionWordList, useCompletionWords } from "./completion-word-list";
 import { InstallPrompt, SaveProgressPrompt } from "./daily-prompts";
 import { DailyStatus } from "./daily-status";
 import type { DailyData, DailySessionUser } from "./daily-types";
 import { DailyWordList } from "./daily-word-list";
-import { openHowToPlay, useHowToPlayOpen } from "./how-to-play-store";
 import { useDailyActions } from "./use-daily-actions";
 import { useDailyClues } from "./use-daily-clues";
 import { useDailyCompletion } from "./use-daily-completion";
@@ -183,7 +183,8 @@ function DailyGame({
 		stats: shareStats,
 		isPresentable,
 	});
-	const tutorialOpen = useHowToPlayOpen();
+	const { open: tutorialOpen, setOpen: setHelpOpen } =
+		useDialogNavigation("com-shi-juga");
 	const {
 		savePrompt,
 		dismissSave,
@@ -320,7 +321,7 @@ function DailyGame({
 												game="regular"
 												hasSeenTutorial={hasSeenHowToPlay}
 												tutorialOpen={tutorialOpen}
-												onClick={openHowToPlay}
+												onClick={() => setHelpOpen(true)}
 											/>
 										</>
 									) : (

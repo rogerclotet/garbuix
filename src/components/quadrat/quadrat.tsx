@@ -45,13 +45,10 @@ import {
 	getQuadratPageData,
 } from "@/lib/quadrat-server-fns";
 import { QUADRAT_MIN_WORD_LENGTH } from "@/lib/quadrat-types";
+import { useDialogNavigation } from "@/lib/use-dialog-navigation";
 import { useWordClues } from "@/lib/use-word-clues";
 import { QUADRAT_CLUE_HIGHLIGHT_MS, QuadratBoard } from "./quadrat-board";
 import { QuadratShareDialog } from "./quadrat-share-dialog";
-import {
-	openQuadratTutorial,
-	useQuadratTutorialOpen,
-} from "./quadrat-tutorial-store";
 import { QuadratWordList } from "./quadrat-word-list";
 import { useFlashPath } from "./use-flash-path";
 import { useQuadratDecoded } from "./use-quadrat-decoded";
@@ -125,7 +122,8 @@ function QuadratGame({
 	const { submitFeedback, showSubmitFeedback, clearSubmitFeedback } =
 		useSubmitFeedback({ newWordDurationMs: HELD_FOUND_WORD_MS });
 	const isDesktop = useIsDesktopLayout();
-	const tutorialOpen = useQuadratTutorialOpen();
+	const { open: tutorialOpen, setOpen: setTutorialOpen } =
+		useDialogNavigation("tutorial");
 
 	const board = useMemo(
 		() => getRemainingBoard(puzzle, Object.values(frame?.paths ?? {})),
@@ -433,7 +431,7 @@ function QuadratGame({
 									game="quadrat"
 									hasSeenTutorial={hasSeenQuadratTutorial}
 									tutorialOpen={tutorialOpen}
-									onClick={openQuadratTutorial}
+									onClick={() => setTutorialOpen(true)}
 								/>
 							) : null}
 						</div>
