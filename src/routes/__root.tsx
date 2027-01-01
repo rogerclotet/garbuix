@@ -123,6 +123,8 @@ function RootDocument() {
 		<html lang={SITE_LANGUAGE} data-game={game} suppressHydrationWarning>
 			<head>
 				<HeadContent />
+				{/* The launch worker fetched this document at its clean game URL. */}
+				<script>{`if(location.search==="?__garbuix_launch=1")history.replaceState(history.state,"",location.pathname+location.hash)`}</script>
 				<style>{materialThemeCss}</style>
 				{/* Apply the saved wheel before the server-rendered keypad can paint. */}
 				<script>{`try{if(localStorage.getItem("${LETTER_LAYOUT_KEY}")==="circle")document.documentElement.dataset.letterLayout="circle"}catch{}`}</script>
