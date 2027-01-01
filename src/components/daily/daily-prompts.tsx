@@ -1,5 +1,9 @@
-import { LogIn, MoreVertical, Share, Smartphone } from "lucide-react";
+import { LogIn, Smartphone } from "lucide-react";
 import { type Ref, useState } from "react";
+import {
+	InstallInstructions,
+	type InstallPlatform,
+} from "@/components/install-instructions";
 import { Button } from "@/components/ui/button";
 
 export function SaveProgressPrompt({
@@ -55,7 +59,7 @@ export function InstallPrompt({
 	onDismiss,
 }: {
 	ref: Ref<HTMLElement>;
-	platform: "ios" | "android";
+	platform: InstallPlatform;
 	onDismiss: () => void;
 }) {
 	const [expanded, setExpanded] = useState(false);
@@ -92,21 +96,9 @@ export function InstallPrompt({
 				</Button>
 			</div>
 			{expanded && (
-				<p className="mt-3 border-t border-primary/20 pt-2 font-ui">
-					{platform === "ios" ? (
-						<>
-							Al Safari, toca <Share className="inline size-4" aria-hidden />{" "}
-							Compartir i tria <strong>Afegir a la pantalla d'inici</strong>.
-						</>
-					) : (
-						<>
-							Al Chrome, obre el menú{" "}
-							<MoreVertical className="inline size-4" aria-hidden /> i tria{" "}
-							<strong>Instal·lar l'aplicació</strong> o{" "}
-							<strong>Afegir a la pantalla d'inici</strong>.
-						</>
-					)}
-				</p>
+				<div className="mt-3 border-t border-primary/20 pt-3">
+					<InstallInstructions platform={platform} />
+				</div>
 			)}
 		</aside>
 	);

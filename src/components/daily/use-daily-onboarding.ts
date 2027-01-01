@@ -1,5 +1,5 @@
 import { useEffect, useRef, useState } from "react";
-import { isStandaloneDisplayMode } from "@/components/orientation-lock";
+import { useInstallPlatform } from "@/components/install-instructions";
 
 // Respect dismissals of the former welcome dialog, including timestamp values.
 const SAVE_KEY = "paraules-welcome-seen-v1";
@@ -21,6 +21,10 @@ function rememberPrompt(key: string) {
 	}
 }
 
+function rememberInstallPrompt() {
+	rememberPrompt(INSTALL_KEY);
+}
+
 export function useDailyOnboarding({
 	firstWin,
 	playedDays,
@@ -31,9 +35,9 @@ export function useDailyOnboarding({
 	const [savePrompt, setSavePrompt] = useState<
 		"unseen" | "visible" | "dismissed"
 	>("unseen");
-	const [installPlatform, setInstallPlatform] = useState<
-		"ios" | "android" | null
-	>(null);
+	const platform = useInstallPlatform(rememberInstallPrompt);
+	const [showInstall, setShowInstall] = useState(false);
+	const installPlatform = showInstall ? platform : null;
 
 	useEffect(() => {
 		if (firstWin && canOffer(SAVE_KEY)) {
@@ -43,25 +47,9 @@ export function useDailyOnboarding({
 	}, [firstWin]);
 
 	useEffect(() => {
-		if (playedDays < 3 || firstWin || isStandaloneDisplayMode()) return;
-		const ua = navigator.userAgent;
-		const ios =
-			/iPad|iPhone|iPod/i.test(ua) ||
-			(navigator.platform === "MacIntel" && navigator.maxTouchPoints > 1);
-		if (!ios && !/Android/i.test(ua)) return;
-		if (!canOffer(INSTALL_KEY)) return;
-		setInstallPlatform(ios ? "ios" : "android");
-	}, [playedDays, firstWin]);
-
-	useEffect(() => {
-		if (!installPlatform) return;
-		function installed() {
-			rememberPrompt(INSTALL_KEY);
-			setInstallPlatform(null);
-		}
-		window.addEventListener("appinstalled", installed);
-		return () => window.removeEventListener("appinstalled", installed);
-	}, [installPlatform]);
+		if (playedDays >= 3 && !firstWin && platform && canOffer(INSTALL_KEY))
+			setShowInstall(true);
+	}, [playedDays, firstWin, platform]);
 
 	// The word list can start below the mobile viewport.
 	const installRef = useRef<HTMLElement>(null);
@@ -91,7 +79,7 @@ export function useDailyOnboarding({
 		installPlatform,
 		dismissInstall: () => {
 			rememberPrompt(INSTALL_KEY);
-			setInstallPlatform(null);
+			setShowInstall(false);
 		},
 	};
 }
