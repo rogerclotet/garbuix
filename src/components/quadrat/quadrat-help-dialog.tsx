@@ -7,7 +7,7 @@ import {
 	AlertDialogTitle,
 } from "@/components/ui/alert-dialog";
 import { Button } from "@/components/ui/button";
-import { openQuadratTutorial } from "./quadrat-tutorial-store";
+import { useDialogNavigation } from "@/lib/use-dialog-navigation";
 
 export function QuadratHelpDialog({
 	open,
@@ -16,6 +16,7 @@ export function QuadratHelpDialog({
 	open: boolean;
 	onOpenChange: (open: boolean) => void;
 }) {
+	const { setOpen: setTutorialOpen } = useDialogNavigation("tutorial");
 	return (
 		<AlertDialog open={open} onOpenChange={onOpenChange}>
 			<AlertDialogContent>
@@ -66,8 +67,7 @@ export function QuadratHelpDialog({
 					<Button
 						variant="outline"
 						onClick={() => {
-							onOpenChange(false);
-							openQuadratTutorial();
+							setTutorialOpen(true);
 						}}
 					>
 						Fes el tutorial

@@ -16,6 +16,12 @@ export function useRenderedPathname(): string {
 
 export type GameMode = "regular" | "mini" | "syllables" | "quadrat";
 
+declare module "@tanstack/react-router" {
+	interface HistoryState {
+		originGame?: GameMode;
+	}
+}
+
 export const GAME_PATHS = {
 	regular: "/",
 	mini: "/mini",
@@ -47,11 +53,15 @@ export function validatePreferencesSearch(search: Record<string, unknown>): {
 // The game whose page is on screen, including its inner pages.
 export function useRenderedGame(): GameMode {
 	return useRouterState({
-		select: ({ matches }) => {
+		select: ({ matches, location, resolvedLocation }) => {
 			const match = matches.at(-1);
 			if (match?.routeId === "/preferencies" && match.search.joc) {
 				return getGameForPathname(`/${match.search.joc}`);
 			}
+			const rendered =
+				match?.pathname === location.pathname ? location : resolvedLocation;
+			if (rendered?.pathname === match?.pathname && rendered?.state.originGame)
+				return rendered.state.originGame;
 			return getGameForPathname(match?.pathname ?? "/");
 		},
 	});

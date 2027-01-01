@@ -16,7 +16,6 @@ import {
 } from "@testing-library/react";
 import { afterEach, beforeEach, expect, it, vi } from "vitest";
 import { usePublishGameShare } from "@/components/puzzle/game-share-store";
-import { withGameHistory } from "@/lib/game-history";
 import Header from "./header";
 
 vi.mock("@/lib/use-active-session-user", () => ({
@@ -31,9 +30,6 @@ vi.mock("@/lib/use-clue-requests", () => ({
 vi.mock("@/components/daily/how-to-play-dialog", () => ({
 	HowToPlayDialog: () => null,
 }));
-vi.mock("@/components/mini/mini-help-dialog", () => ({
-	MiniHelpDialog: () => null,
-}));
 beforeEach(() => {
 	vi.spyOn(window, "scrollTo").mockImplementation(() => {});
 });
@@ -43,9 +39,12 @@ afterEach(() => {
 	vi.restoreAllMocks();
 });
 
-async function setup(initialEntry = "/", signedIn = false) {
+async function setup(initialEntry = "/", signedIn = false, onLoad = () => {}) {
 	const root = createRootRoute({
-		loader: () => ({ sessionUser: signedIn ? { name: "Joana" } : null }),
+		loader: () => {
+			onLoad();
+			return { sessionUser: signedIn ? { name: "Joana" } : null };
+		},
 		component: Header,
 	});
 	const routeTree = root.addChildren(
@@ -58,12 +57,13 @@ async function setup(initialEntry = "/", signedIn = false) {
 			"/quadrat/dies-anteriors",
 			"/preferencies",
 			"/privacitat",
+			"/sobre-el-joc",
 		].map((path) => createRoute({ getParentRoute: () => root, path })),
 	);
 	const history = createMemoryHistory({ initialEntries: [initialEntry] });
-	const router = createRouter({ routeTree, history: withGameHistory(history) });
+	const router = createRouter({ routeTree, history });
 	render(<RouterProvider router={router} />);
-	await screen.findByRole("button", { name: /^Obrir el menú/ });
+	await screen.findByRole("button", { name: /^Obrir el menú/, hidden: true });
 	return router;
 }
 
@@ -79,39 +79,25 @@ async function switchGame(name: string) {
 	fireEvent.click(await screen.findByRole("menuitem", { name }));
 }
 
-it("returns to the original Garbuix entry after repeated game switches", async () => {
+it("keeps all game switches in one entry", async () => {
 	const router = await setup();
-	for (let visit = 0; visit < 3; visit++) {
-		await switchGame("Garbuix mini");
-		await waitFor(() => expect(router.state.location.pathname).toBe("/mini"));
-		await switchGame("Garbuix!");
-		await waitFor(() => expect(router.state.location.pathname).toBe("/"));
-		expect(router.history.location.state.__TSR_index).toBe(0);
-		await act(async () => router.history.back());
-		expect(router.state.location.pathname).toBe("/");
+	for (const name of [
+		"Garbuix quadrat",
+		"Garbuix mini",
+		"Garbuix síl·labes",
+		"Garbuix!",
+	]) {
+		await switchGame(name);
+		await screen.findByRole("button", { name: `Canvia de joc, ${name}` });
+		expect(router.history.length).toBe(1);
 	}
 });
 
-it("rewinds Mini history to the puzzle, so browser Back then reaches Garbuix", async () => {
-	const router = await setup();
-	await switchGame("Garbuix mini");
-	await waitFor(() => expect(router.state.location.pathname).toBe("/mini"));
-	await act(async () => router.navigate({ to: "/mini/dies-anteriors" }));
+it("falls back to the owning game from a direct history link", async () => {
+	const router = await setup("/mini/dies-anteriors");
 	fireEvent.click(screen.getByRole("button", { name: "Tornar" }));
 	await waitFor(() => expect(router.state.location.pathname).toBe("/mini"));
-	await act(async () => router.history.back());
-	await waitFor(() => expect(router.state.location.pathname).toBe("/"));
-});
-
-it("returns to Classic through the game title after leaving Mini history", async () => {
-	const router = await setup();
-	await act(async () => router.navigate({ to: "/mini" }));
-	await act(async () => router.navigate({ to: "/mini/dies-anteriors" }));
-	fireEvent.click(screen.getByRole("button", { name: "Tornar" }));
-	await screen.findByRole("button", { name: /^Canvia de joc/ });
-	await switchGame("Garbuix!");
-	await waitFor(() => expect(router.state.location.pathname).toBe("/"));
-	expect(router.history.location.state.__TSR_index).toBe(0);
+	expect(router.history.length).toBe(1);
 });
 
 it.each(["/mini", "/sillabes", "/quadrat"])(
@@ -124,47 +110,44 @@ it.each(["/mini", "/sillabes", "/quadrat"])(
 	},
 );
 
-it("keeps browser Back and Forward working through Mini's history", async () => {
-	const router = await setup();
-	await act(async () => router.navigate({ to: "/mini" }));
+it("returns one page at a time after a reload and supports Forward", async () => {
+	const router = await setup("/mini");
 	await act(async () => router.navigate({ to: "/mini/dies-anteriors" }));
-	await act(async () => router.history.back());
-	await waitFor(() => expect(router.state.location.pathname).toBe("/mini"));
-	await act(async () => router.history.back());
-	await waitFor(() => expect(router.state.location.pathname).toBe("/"));
-	await act(async () => router.history.forward());
-	await waitFor(() => expect(router.state.location.pathname).toBe("/mini"));
-	await switchGame("Garbuix!");
-	await waitFor(() => expect(router.state.location.pathname).toBe("/"));
-	expect(router.history.location.state.__TSR_index).toBe(0);
-});
-
-it("preserves game ancestors when the router and header remount", async () => {
-	const router = await setup();
-	await act(async () => router.navigate({ to: "/mini" }));
-	await act(async () => router.navigate({ to: "/mini/dies-anteriors" }));
+	await act(async () =>
+		router.navigate({ to: "/preferencies", search: { joc: "mini" } }),
+	);
 	cleanup();
-	localStorage.clear();
 	const reloaded = createRouter({
 		routeTree: router.routeTree,
 		history: router.history,
 	});
 	render(<RouterProvider router={reloaded} />);
-	await screen.findByRole("button", { name: "Tornar" });
-	fireEvent.click(screen.getByRole("button", { name: "Tornar" }));
+	fireEvent.click(await screen.findByRole("button", { name: "Tornar" }));
+	await waitFor(() =>
+		expect(reloaded.state.location.pathname).toBe("/mini/dies-anteriors"),
+	);
+	await act(async () => reloaded.history.back());
 	await waitFor(() => expect(reloaded.state.location.pathname).toBe("/mini"));
-	await switchGame("Garbuix!");
-	await waitFor(() => expect(reloaded.state.location.pathname).toBe("/"));
-	expect(reloaded.history.location.state.__TSR_index).toBe(0);
+	await act(async () => reloaded.history.forward());
+	await waitFor(() =>
+		expect(reloaded.state.location.pathname).toBe("/mini/dies-anteriors"),
+	);
 });
 
-it("still rewinds regular Garbuix's inner pages", async () => {
-	const router = await setup();
-	await act(async () => router.navigate({ to: "/preferencies" }));
-	await act(async () => router.navigate({ to: "/privacitat" }));
-	fireEvent.click(screen.getByRole("button", { name: "Tornar" }));
-	await waitFor(() => expect(router.state.location.pathname).toBe("/"));
-	expect(router.history.location.state.__TSR_index).toBe(0);
+it("keeps the game context on About without offering game switches", async () => {
+	await setup("/mini");
+	openMenu();
+	fireEvent.click(
+		await screen.findByRole("menuitem", { name: "Sobre el joc" }),
+	);
+	await screen.findByRole("button", { name: "Tornar" });
+	openMenu();
+	expect(
+		(await screen.findByRole("menuitem", { name: "Historial" })).getAttribute(
+			"href",
+		),
+	).toBe("/mini/dies-anteriors");
+	expect(screen.queryByText("Altres jocs")).toBeNull();
 });
 
 function openMenu() {
@@ -180,7 +163,6 @@ it.each([
 	["/mini", "/mini"],
 	["/quadrat", "/quadrat"],
 	["/sillabes", "/sillabes"],
-	["/mini/dies-anteriors", "/mini"],
 ])(
 	"links to the three other games in the user menu on %s",
 	async (path, current) => {
@@ -196,13 +178,14 @@ it.each([
 	},
 );
 
-it("returns to the original Garbuix entry through the user menu", async () => {
+it("replaces the game through the user menu", async () => {
 	const router = await setup();
 	openMenu();
 	fireEvent.click(
 		await screen.findByRole("menuitem", { name: "Garbuix mini" }),
 	);
 	await waitFor(() => expect(router.state.location.pathname).toBe("/mini"));
+	expect(router.history.length).toBe(1);
 	openMenu();
 	fireEvent.click(await screen.findByRole("menuitem", { name: "Garbuix!" }));
 	await waitFor(() => expect(router.state.location.pathname).toBe("/"));
@@ -313,3 +296,54 @@ it.each(["/", "/mini", "/sillabes", "/quadrat"])(
 		expect(router.history.length).toBe(1);
 	},
 );
+
+it("dismisses help before leaving a secondary page", async () => {
+	const router = await setup("/mini");
+	await act(async () => router.navigate({ to: "/mini/dies-anteriors" }));
+	openMenu();
+	fireEvent.click(
+		await screen.findByRole("menuitem", { name: "Com s'hi juga" }),
+	);
+	await screen.findByRole("alertdialog", { name: /Garbuixmini/ });
+	await act(async () => router.history.back());
+	await waitFor(() => expect(screen.queryByRole("alertdialog")).toBeNull());
+	expect(router.state.location.pathname).toBe("/mini/dies-anteriors");
+	fireEvent.click(screen.getByRole("button", { name: "Tornar" }));
+	await waitFor(() => expect(router.state.location.pathname).toBe("/mini"));
+});
+
+it("dismisses the leaderboard on Back without reloading page data", async () => {
+	const onLoad = vi.fn();
+	const router = await setup("/", false, onLoad);
+	fireEvent.click(screen.getByRole("button", { name: "Classificació" }));
+	await screen.findByRole("dialog", { name: "Classificació" });
+	await act(async () => router.history.back());
+	await waitFor(() => expect(screen.queryByRole("dialog")).toBeNull());
+	expect(router.history.canGoBack()).toBe(false);
+	expect(onLoad).toHaveBeenCalledOnce();
+});
+
+it("replaces Quadrat help with the tutorial so one Back returns to play", async () => {
+	const router = await setup("/quadrat");
+	openMenu();
+	fireEvent.click(
+		await screen.findByRole("menuitem", { name: "Com s'hi juga" }),
+	);
+	fireEvent.click(
+		await screen.findByRole("button", { name: "Fes el tutorial" }),
+	);
+	await screen.findByRole("dialog");
+	expect(router.history.length).toBe(2);
+	await act(async () => router.history.back());
+	await waitFor(() => expect(screen.queryByRole("dialog")).toBeNull());
+	expect(screen.queryByRole("alertdialog")).toBeNull();
+	expect(router.history.canGoBack()).toBe(false);
+});
+
+it("closes a direct leaderboard link in place", async () => {
+	const router = await setup("/#classificacio");
+	await screen.findByRole("dialog", { name: "Classificació" });
+	fireEvent.click(screen.getByRole("button", { name: "Tancar" }));
+	await waitFor(() => expect(router.state.location.href).toBe("/"));
+	expect(router.history.length).toBe(1);
+});

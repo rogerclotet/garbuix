@@ -115,11 +115,11 @@ function AboutPage() {
 						</a>
 					</p>
 					<p className="flex flex-wrap items-center gap-x-2 gap-y-1">
-						<Link to="/privacitat" className="text-link">
+						<Link state={true} to="/privacitat" className="text-link">
 							Privacitat
 						</Link>
 						<span aria-hidden>·</span>
-						<Link to="/condicions" className="text-link">
+						<Link state={true} to="/condicions" className="text-link">
 							Condicions d'ús
 						</Link>
 					</p>

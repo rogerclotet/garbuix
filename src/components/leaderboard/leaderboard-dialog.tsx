@@ -1,12 +1,12 @@
-import { useNavigate, useRouterState } from "@tanstack/react-router";
 import { Loader2, Trophy, X } from "lucide-react";
 import { Dialog } from "radix-ui";
-import { useEffect, useState } from "react";
+import { useEffect } from "react";
 import { ModeratedLeaderboard } from "@/components/leaderboard/moderated-leaderboard";
 import { TriesHistogram } from "@/components/leaderboard/tries-histogram";
 import { PuzzleTitle } from "@/components/puzzle-title";
 import { Button } from "@/components/ui/button";
 import { getTodayDateKey } from "@/lib/puzzle-dates";
+import { useDialogNavigation } from "@/lib/use-dialog-navigation";
 import { useLeaderboard } from "@/lib/use-leaderboard";
 
 function LeaderboardPending() {
@@ -19,27 +19,9 @@ function LeaderboardPending() {
 }
 
 export function LeaderboardDialog() {
-	const linked = useRouterState({
-		select: (state) => state.location.hash === "classificacio",
-	});
-	const navigate = useNavigate();
-	const [open, setOpen] = useState(false);
-
+	const { open, setOpen } = useDialogNavigation("classificacio");
 	return (
-		<Dialog.Root
-			open={open || linked}
-			onOpenChange={(next) => {
-				setOpen(next);
-				if (!next && linked)
-					void navigate({
-						to: "/",
-						replace: true,
-						resetScroll: false,
-						search: true,
-						hash: "",
-					});
-			}}
-		>
+		<Dialog.Root open={open} onOpenChange={setOpen}>
 			<Dialog.Trigger asChild>
 				<Button
 					variant="ghost"

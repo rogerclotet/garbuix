@@ -17,13 +17,7 @@ const games = {
 	syllables: { name: "síl·labes", accent: "var(--syllable-star)" },
 } satisfies Record<GameMode, { name: string | null; accent: string | null }>;
 
-export function GameSwitcher({
-	game,
-	onReturnToGarbuix,
-}: {
-	game: GameMode;
-	onReturnToGarbuix: () => void;
-}) {
+export function GameSwitcher({ game }: { game: GameMode }) {
 	const [open, setOpen] = useState(false);
 	const current = games[game];
 	return (
@@ -59,7 +53,6 @@ export function GameSwitcher({
 				<GameMenuItems
 					game={game}
 					includeCurrent
-					onReturnToGarbuix={onReturnToGarbuix}
 					onClose={() => setOpen(false)}
 				/>
 			</DropdownMenuContent>
@@ -70,12 +63,10 @@ export function GameSwitcher({
 export function GameMenuItems({
 	game,
 	includeCurrent = false,
-	onReturnToGarbuix,
 	onClose,
 }: {
 	game: GameMode;
 	includeCurrent?: boolean;
-	onReturnToGarbuix: () => void;
 	onClose: () => void;
 }) {
 	return (Object.keys(games) as GameMode[]).map((mode) => {
@@ -96,6 +87,7 @@ export function GameMenuItems({
 			>
 				<Link
 					to={GAME_PATHS[mode]}
+					replace
 					activeOptions={{ exact: true }}
 					aria-current={selected ? "page" : undefined}
 					onClick={(event) => {
@@ -108,9 +100,8 @@ export function GameMenuItems({
 						)
 							return;
 						onClose();
-						if (selected || mode === "regular") {
+						if (selected) {
 							event.preventDefault();
-							if (!selected) onReturnToGarbuix();
 						}
 					}}
 				>

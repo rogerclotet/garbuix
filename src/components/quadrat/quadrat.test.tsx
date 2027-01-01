@@ -42,10 +42,6 @@ import { shareCanvasImage } from "@/lib/share-image";
 import { quadratFixture } from "@/test/quadrat-fixture";
 import { Quadrat } from "./quadrat";
 import { QuadratSolution } from "./quadrat-solution";
-import {
-	setQuadratTutorialOpen,
-	useQuadratTutorialOpen,
-} from "./quadrat-tutorial-store";
 
 vi.mock("@/lib/quadrat-server-fns", () => ({
 	getQuadratPageData: vi.fn(),
@@ -103,7 +99,6 @@ beforeEach(() => {
 afterEach(() => {
 	cleanup();
 	vi.useRealTimers();
-	setQuadratTutorialOpen(false);
 	vi.restoreAllMocks();
 	vi.unstubAllGlobals();
 });
@@ -134,10 +129,12 @@ function stubDesktopLayout() {
 	}));
 }
 
-function renderQuadrat() {
+function renderQuadrat(
+	history = createMemoryHistory({ initialEntries: ["/quadrat"] }),
+) {
 	const router = createRouter({
 		routeTree: createRootRoute(),
-		history: createMemoryHistory({ initialEntries: ["/quadrat"] }),
+		history,
 	});
 	const queryClient = new QueryClient({
 		defaultOptions: { queries: { retry: false } },
@@ -194,19 +191,26 @@ function usesOf(cell: number): number {
 
 it("server-renders the public letter tiles and connections before play", () => {
 	const html = renderToString(
-		<QueryClientProvider client={new QueryClient()}>
-			<Quadrat
-				initialData={{
-					puzzle,
-					progress: null,
-					initialFrame: null,
-					initialClues: {},
-					initialHistory: null,
-					userId: null,
-					rolloverAt: new Date(Date.now() + 60_000).toISOString(),
-				}}
-			/>
-		</QueryClientProvider>,
+		<RouterContextProvider
+			router={createRouter({
+				routeTree: createRootRoute(),
+				history: createMemoryHistory({ initialEntries: ["/quadrat"] }),
+			})}
+		>
+			<QueryClientProvider client={new QueryClient()}>
+				<Quadrat
+					initialData={{
+						puzzle,
+						progress: null,
+						initialFrame: null,
+						initialClues: {},
+						initialHistory: null,
+						userId: null,
+						rolloverAt: new Date(Date.now() + 60_000).toISOString(),
+					}}
+				/>
+			</QueryClientProvider>
+		</RouterContextProvider>,
 	);
 	const document = new DOMParser().parseFromString(html, "text/html");
 	const tiles = [...document.querySelectorAll("[data-cell]")];
@@ -666,16 +670,12 @@ function ShareHeaderProbe() {
 	) : null;
 }
 
-function TutorialProbe() {
-	return useQuadratTutorialOpen() ? <p>Tutorial obert</p> : null;
-}
-
 it("starts on the game and opens the tutorial from its button", async () => {
-	renderQuadrat();
-	render(<TutorialProbe />);
+	const history = createMemoryHistory({ initialEntries: ["/quadrat"] });
+	renderQuadrat(history);
 	await screen.findByRole("progressbar", { name: "Paraules trobades" });
-	expect(screen.queryByText("Tutorial obert")).toBeNull();
+	expect(history.canGoBack()).toBe(false);
 
 	fireEvent.click(screen.getByRole("button", { name: "Com s'hi juga" }));
-	expect(screen.getByText("Tutorial obert")).toBeTruthy();
+	expect(history.location.hash).toBe("#tutorial");
 });

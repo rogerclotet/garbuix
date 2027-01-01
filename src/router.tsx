@@ -1,7 +1,6 @@
-import { createBrowserHistory, createRouter } from "@tanstack/react-router";
+import { createRouter } from "@tanstack/react-router";
 import { setupRouterSsrQueryIntegration } from "@tanstack/react-router-ssr-query";
 import { RouterErrorComponent } from "@/components/router-error";
-import { withGameHistory } from "@/lib/game-history";
 import { rememberRenderedLoaderData } from "@/lib/offline-loader";
 import * as TanstackQuery from "./integrations/tanstack-query/root-provider";
 
@@ -14,10 +13,6 @@ export const getRouter = () => {
 
 	const router = createRouter({
 		routeTree,
-		history:
-			typeof window === "undefined"
-				? undefined
-				: withGameHistory(createBrowserHistory()),
 		context: {
 			...rqContext,
 		},

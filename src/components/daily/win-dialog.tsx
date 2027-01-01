@@ -1,5 +1,5 @@
 import { ChartNoAxesColumn, X } from "lucide-react";
-import { useEffect, useState } from "react";
+import { useEffect } from "react";
 import { TriesHistogram } from "@/components/leaderboard/tries-histogram";
 import {
 	AlertDialog,
@@ -12,6 +12,7 @@ import {
 } from "@/components/ui/alert-dialog";
 import { Button } from "@/components/ui/button";
 import { formatMadridTime } from "@/lib/puzzle-dates";
+import { useDialogNavigation } from "@/lib/use-dialog-navigation";
 import { useLeaderboard } from "@/lib/use-leaderboard";
 import { useLeaderboardViewer } from "@/lib/use-leaderboard-viewer";
 import { SaveProgressPrompt } from "./daily-prompts";
@@ -48,7 +49,7 @@ export function WinDialog({
 	showSignIn,
 	onSignIn,
 }: WinDialogProps) {
-	const [open, setOpen] = useState(false);
+	const { open, setOpen } = useDialogNavigation("estadistiques");
 	// Read here rather than in Daily: the leaderboard stream ticks on every
 	// player's progress, and the board above shouldn't re-render for it.
 	const { dateKey, entries, localParticipantId, refresh } = useLeaderboard();

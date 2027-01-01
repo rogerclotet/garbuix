@@ -113,7 +113,7 @@ function TermsPage() {
 					</a>
 					. Les paraules i els patrons de separació provenen de les fonts que
 					s'indiquen a{" "}
-					<Link to="/sobre-el-joc" className="text-link">
+					<Link state={true} to="/sobre-el-joc" className="text-link">
 						Sobre el joc
 					</Link>
 					, amb les seves pròpies llicències. Pots compartir lliurement les
@@ -143,7 +143,7 @@ function TermsPage() {
 				<p>
 					Podem actualitzar aquestes condicions; la data de la part superior
 					indica la versió vigent. Com tractem les dades s'explica a la{" "}
-					<Link to="/privacitat" className="text-link">
+					<Link state={true} to="/privacitat" className="text-link">
 						política de privacitat
 					</Link>
 					.
