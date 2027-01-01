@@ -10,7 +10,10 @@ export const installBenefits =
 export function useInstallPlatform(onInstalled?: () => void) {
 	const [platform, setPlatform] = useState<InstallPlatform | null>(null);
 	useEffect(() => {
-		if (isStandaloneDisplayMode()) return;
+		if (isStandaloneDisplayMode()) {
+			onInstalled?.();
+			return;
+		}
 		const ua = navigator.userAgent;
 		if (
 			/iPad|iPhone|iPod/i.test(ua) ||
