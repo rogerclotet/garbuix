@@ -10,8 +10,14 @@ const CACHE_VERSION =
 const STATIC_CACHE = `paraules-static-${CACHE_VERSION}`;
 const RUNTIME_CACHE = `paraules-runtime-${CACHE_VERSION}`;
 const OFFLINE_FALLBACK_URL = "/offline.html";
+const NAVIGATION_TIMEOUT_MS = 5_000;
+const SHELL_DELAY_MS = 250;
+const pendingLaunches = new Map();
+const LAUNCH_URL = "/launch.html";
+const GAME_PATHS = new Set(["/", "/mini", "/quadrat", "/sillabes"]);
 
 const PRECACHE_URLS = [
+	LAUNCH_URL,
 	OFFLINE_FALLBACK_URL,
 	"/manifest.json",
 	"/icons/favicon-196.png",
@@ -101,6 +107,109 @@ async function staleWhileRevalidate(event, request) {
 	return cached;
 }
 
+// A connection can stall without going offline, leaving the installed app on
+// its launch screen. Bound the wait for headers, then let the body stream.
+async function fetchNavigation(request) {
+	const controller = new AbortController();
+	const timeout = setTimeout(() => controller.abort(), NAVIGATION_TIMEOUT_MS);
+	try {
+		return await fetch(request, {
+			signal:
+				AbortSignal.any?.([request.signal, controller.signal]) ??
+				controller.signal,
+		});
+	} finally {
+		clearTimeout(timeout);
+	}
+}
+
+async function navigate(event, request, url) {
+	if (!GAME_PATHS.has(url.pathname)) return loadPage(event, request);
+	if (url.search === "?__garbuix_launch=1") {
+		// Only the shell that started this request can consume its response.
+		const id = event.replacesClientId || event.clientId;
+		const pending = pendingLaunches.get(id);
+		if (pending?.path === url.pathname) {
+			pendingLaunches.delete(id);
+			clearTimeout(pending.expiry);
+			return pending.page;
+		}
+
+		// Manual retry, expired entry or worker restart.
+		url.search = "";
+		url.hash = "";
+		return loadPage(
+			event,
+			new Request(url, {
+				headers: request.headers,
+				credentials: "include",
+				signal: request.signal,
+			}),
+		);
+	}
+
+	const page = loadPage(event, request);
+	if (url.search) return page;
+
+	// Race the whole shell lookup so slow cache storage never delays the page.
+	let timer;
+	const delayedShell = new Promise((resolve) => {
+		timer = setTimeout(resolve, SHELL_DELAY_MS);
+	}).then(async () => {
+		try {
+			const cache = await caches.open(STATIC_CACHE);
+			return { shell: await cache.match(LAUNCH_URL) };
+		} catch {
+			return { shell: undefined };
+		}
+	});
+	const result = await Promise.race([page, delayedShell]).finally(() =>
+		clearTimeout(timer),
+	);
+	if (!("shell" in result)) return result;
+	if (!result.shell) return page;
+
+	// Keep the original fetch alive across the replacement navigation, even
+	// if the network settles before the shell gets its first frame.
+	const id = event.resultingClientId;
+	event.waitUntil(page.then(() => undefined));
+	// Without a client ID the shell must make its own authenticated request.
+	if (!id) return result.shell;
+	pendingLaunches.set(id, {
+		path: url.pathname,
+		page,
+		expiry: setTimeout(
+			() => pendingLaunches.delete(id),
+			NAVIGATION_TIMEOUT_MS + 1000,
+		),
+	});
+	return result.shell;
+}
+
+async function loadPage(event, request) {
+	let response;
+	try {
+		response = await fetchNavigation(request);
+	} catch {
+		return (
+			(await caches.match(request)) ||
+			(await caches.match(OFFLINE_FALLBACK_URL)) ||
+			new Response("Offline", { status: 503 })
+		);
+	}
+
+	if (shouldCacheResponse(response)) {
+		const copy = response.clone();
+		event.waitUntil(
+			caches
+				.open(RUNTIME_CACHE)
+				.then((cache) => putInRuntimeCache(cache, request, copy))
+				.catch(() => {}),
+		);
+	}
+	return response;
+}
+
 // Precached entries are served without revalidation for as long as this worker
 // lives, so they must come from the network: a copy the HTTP cache still deems
 // fresh would pin the previous release's manifest or icon to the new worker.
@@ -170,38 +279,7 @@ self.addEventListener("fetch", (event) => {
 	}
 
 	if (request.mode === "navigate") {
-		event.respondWith(
-			fetch(request)
-				.then((response) => {
-					if (shouldCacheResponse(response)) {
-						const copy = response.clone();
-						event.waitUntil(
-							caches
-								.open(RUNTIME_CACHE)
-								.then((cache) => putInRuntimeCache(cache, request, copy)),
-						);
-					}
-
-					return response;
-				})
-				.catch(async () => {
-					const cachedNavigation = await caches.match(request);
-					if (cachedNavigation) {
-						return cachedNavigation;
-					}
-
-					return (
-						(await caches.match(OFFLINE_FALLBACK_URL)) ||
-						new Response("Offline", {
-							status: 503,
-							statusText: "Offline",
-							headers: {
-								"Content-Type": "text/plain; charset=utf-8",
-							},
-						})
-					);
-				}),
-		);
+		event.respondWith(navigate(event, request, url));
 		return;
 	}
 

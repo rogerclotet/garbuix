@@ -1,0 +1,56 @@
+<!doctype html>
+<html lang="ca">
+	<head>
+		<meta charset="utf-8" />
+		<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
+		<title>Garbuix!</title>
+		<style>
+			:root { color-scheme: light; background: #faf8f5; color: #2c2825; --logo: #2a7d6e; }
+			:root.dark { color-scheme: dark; background: #1c1a17; color: #e5e0d8; --logo: #5ec4b0; }
+			body { margin: 0; min-height: 100svh; display: grid; place-items: center; font: 1rem system-ui, sans-serif; text-align: center; }
+			svg { height: 66px; padding: 18px 31px; border-radius: 32px; color: var(--logo); background: color-mix(in srgb, currentColor 10%, transparent); }
+			h1 { margin: 1rem 0 0; font-size: 1.25rem; }
+			button { color: var(--logo); font: inherit; background: none; border: 0; padding: 12px; cursor: pointer; text-decoration: underline; }
+			@media (prefers-reduced-motion: no-preference) {
+				use { animation: wave 1.8s ease-in-out infinite; animation-delay: calc(var(--i) * 75ms); }
+				@keyframes wave { 25% { opacity: 0.3; } 50% { opacity: 1; } }
+			}
+		</style>
+		<script>
+			let theme;
+			try { theme = localStorage.getItem("paraules-theme-v2"); } catch {}
+			if (theme === "dark" || (theme !== "light" && matchMedia("(prefers-color-scheme: dark)").matches)) {
+				document.documentElement.classList.add("dark");
+			}
+		</script>
+	</head>
+	<body>
+		<main>
+			<svg viewBox="0 0 64 108" fill="currentColor" aria-hidden="true">
+				<defs><rect id="tile" width="20" height="20" rx="8" /></defs>
+				<use href="#tile" style="--i:0" />
+				<use href="#tile" x="22" style="--i:1" />
+				<use href="#tile" x="44" style="--i:2" />
+				<use href="#tile" y="22" style="--i:3" />
+				<use href="#tile" y="44" style="--i:4" />
+				<use href="#tile" x="44" y="44" style="--i:5" />
+				<use href="#tile" y="66" style="--i:6" />
+				<use href="#tile" x="22" y="66" style="--i:7" />
+				<use href="#tile" x="44" y="66" style="--i:8" />
+				<use href="#tile" x="44" y="88" style="--i:9" />
+			</svg>
+			<h1 role="status">Carregant el repte d’avui</h1>
+			<button type="button" style="visibility: hidden">Torna-ho a provar</button>
+		</main>
+		<script>
+			// Replace this history entry so Back never lands on the loader.
+			const retry = document.querySelector("button");
+			setTimeout(() => { retry.style.removeProperty("visibility"); }, 3000);
+			const target = location.pathname === "/launch.html" ? "/" : `?__garbuix_launch=1${location.hash}`;
+			const loadGame = () => location.replace(target);
+			retry.addEventListener("click", loadGame);
+			// Give the browser a frame to paint before starting the navigation.
+			requestAnimationFrame(() => requestAnimationFrame(loadGame));
+		</script>
+	</body>
+</html>
