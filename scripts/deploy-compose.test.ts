@@ -8,7 +8,7 @@ type Color = "blue" | "green";
 
 type Deployment = {
 	args?: string[];
-	failure?: "pull" | "migration" | "readiness";
+	failure?: "pull" | "migration" | "readiness" | "archive";
 	images?: Record<string, string>;
 	// The color serving the previous release. A server's first deploy has none.
 	serving?: Color;
@@ -61,6 +61,7 @@ case "$*" in
   *"echo 'to app-green:3000'"*) echo "to app-green:3000" > "$state/upstream" ;;
   "compose ps -q --status running app-"*)
     test ! -f "$state/running.$color" || echo container ;;
+  "compose exec -T app-"*" tar "*) test "$DEPLOY_TEST_FAILURE" != archive || exit 47 ;;
   *db:migrate*) test "$DEPLOY_TEST_FAILURE" != migration || exit 43 ;;
   *--force-recreate*" app-"*)
     test ! -f "$state/running.$color" || exit 46
@@ -117,16 +118,27 @@ it.each([
 		expect(result.status, result.stderr).toBe(0);
 		const migrated = result.step("db:migrate");
 		const ready = result.step(start(next));
+		const archive = result.step(`exec -T app-${serving} tar`);
+		const retained = result.step("mv staging previous");
 		const switched = result.step(routeTo(next));
 		const stopped = result.step("compose stop");
 		expect(migrated).toBeGreaterThan(-1);
 		expect(ready).toBeGreaterThan(migrated);
-		expect(switched).toBeGreaterThan(ready);
+		expect(archive).toBeGreaterThan(ready);
+		expect(retained).toBeGreaterThan(archive);
+		expect(switched).toBeGreaterThan(retained);
 		expect(stopped).toBeGreaterThan(switched);
 		expect(result.calls).toContain(`compose stop app-${serving}\n`);
 		expect(result.calls).not.toContain("compose stop pre-generator");
 	},
 );
+
+it("keeps serving the current release if its assets cannot be archived", () => {
+	const result = deploy({ serving: "blue", failure: "archive" });
+	expect(result.status, result.stderr).toBe(47);
+	expect(result.calls).not.toContain(routeTo("green"));
+	expect(result.calls).not.toContain("compose stop");
+});
 
 it("holds requests at the proxy for a server's first release", () => {
 	const result = deploy();

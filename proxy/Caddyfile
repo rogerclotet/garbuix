@@ -7,6 +7,22 @@
 }
 
 http://:3000 {
+	# Only content-hashed public assets are interchangeable across releases.
+	# Leave documents, source maps and all other requests to the live app.
+	@previous {
+		method GET HEAD
+		path_regexp ^/assets/[a-zA-Z0-9_.-]+-[a-zA-Z0-9_-]+[.](js|css|woff2)$
+		file {
+			root /state/previous
+		}
+	}
+	handle @previous {
+		root * /state/previous
+		header X-Content-Type-Options nosniff
+		encode gzip
+		file_server
+	}
+
 	reverse_proxy {
 		# scripts/deploy-compose.sh writes the color serving the current release.
 		# The glob lets the proxy start before the first release exists.

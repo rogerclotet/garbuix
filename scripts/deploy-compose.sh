@@ -83,6 +83,19 @@ docker compose up -d --no-build --no-deps --force-recreate \
 if [ -n "$serving" ]; then
   # The old release served until this point. If the migration failed or the
   # new release never became ready, set -e stopped above and it still serves.
+  # Open tabs can still lazy-load the outgoing release's hashed bundles.
+  # Stage a complete copy before switching. Keep only one previous build.
+  archive="$(mktemp)"
+  trap 'rm -f "$archive"' EXIT
+  docker compose exec -T "app-$serving" tar -C /app/.output/public -cf - assets > "$archive"
+  docker compose exec -T proxy sh -ec '
+    cd /state
+    rm -rf staging
+    mkdir staging
+    tar -xf - -C staging
+    rm -rf previous
+    mv staging previous
+  ' < "$archive"
   route_to "$next"
   docker compose stop "app-$serving"
 fi
