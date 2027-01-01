@@ -347,3 +347,23 @@ it("closes a direct leaderboard link in place", async () => {
 	await waitFor(() => expect(router.state.location.href).toBe("/"));
 	expect(router.history.length).toBe(1);
 });
+
+it.each([
+	["iPhone", "Obrir com a app web"],
+	["Android", "Instal·la i crea una drecera"],
+])(
+	"reopens installation help after the daily prompt was seen on %s",
+	async (device, step) => {
+		vi.spyOn(navigator, "userAgent", "get").mockReturnValue(device);
+		localStorage.setItem("garbuix-install-prompt-v1", "1");
+		await setup();
+		for (let i = 0; i < 2; i++) {
+			openMenu();
+			fireEvent.click(
+				await screen.findByRole("menuitem", { name: "Instal·la Garbuix!" }),
+			);
+			expect(await screen.findByText(step)).toBeTruthy();
+			fireEvent.click(screen.getByRole("button", { name: "Entesos" }));
+		}
+	},
+);
