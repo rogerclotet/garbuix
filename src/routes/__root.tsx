@@ -26,7 +26,11 @@ import { getSignInMethods } from "@/lib/auth-server-fns";
 import { getClueRequestsRootData } from "@/lib/clue-request-server-fns";
 import { materialThemeCss } from "@/lib/material-theme";
 import type { SignInMethod } from "@/lib/sign-in-methods";
-import { useRenderedGame } from "@/lib/use-rendered-route";
+import {
+	GAME_PATHS,
+	useRenderedGame,
+	useRenderedPathname,
+} from "@/lib/use-rendered-route";
 import appCss from "@/styles.css?url";
 
 interface MyRouterContext {
@@ -115,12 +119,20 @@ export const Route = createRootRouteWithContext<MyRouterContext>()({
 
 function RootDocument() {
 	const game = useRenderedGame();
+	// Translators can replace text nodes before hydration or between guesses.
+	// Keep the Catalan games intact while allowing translation of other pages.
+	const playing = useRenderedPathname() === GAME_PATHS[game];
 	const isDesktop = useIsDesktopLayout();
 	// The floating trigger can cover the mobile keypad.
 	const showDevtools = import.meta.env.DEV && isDesktop;
 
 	return (
-		<html lang={SITE_LANGUAGE} data-game={game} suppressHydrationWarning>
+		<html
+			translate={playing ? "no" : undefined}
+			lang={SITE_LANGUAGE}
+			data-game={game}
+			suppressHydrationWarning
+		>
 			<head>
 				<HeadContent />
 				{/* The launch worker fetched this document at its clean game URL. */}

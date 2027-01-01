@@ -381,11 +381,15 @@ current release. Either way, the script gets both images first and keeps the
 existing PostgreSQL, Redis and proxy containers.
 
 The script applies migrations while the old release still serves, starts the
-new release in the idle color and waits for readiness. It then reloads the
-proxy to send new requests there and stops the old color, which first finishes
-the requests it already has. It recreates the scheduler last. No request fails.
-If a migration fails or the new release never becomes ready, the script exits
-with the old release still serving and the scheduler untouched.
+new release in the idle color and waits for readiness. It copies the outgoing
+release's public assets into the proxy volume under `/state/previous`. Caddy
+keeps serving that release's hashed JavaScript, CSS and fonts until the next
+routine deploy so open tabs can load routes they haven't visited yet.
+
+The script then reloads the proxy to send new requests to the new color and
+stops the old color after it finishes its requests. It recreates the scheduler
+last. If migration, readiness or the asset copy fails, the old release keeps
+serving and the scheduler stays untouched.
 
 The old app and scheduler run on the migrated schema until the switch, so every
 migration must work with the release before it. `AGENTS.md` has the rules,
