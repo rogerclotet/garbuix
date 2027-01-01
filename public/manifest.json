@@ -35,5 +35,51 @@
 			"type": "image/png",
 			"purpose": "maskable"
 		}
+	],
+	"shortcuts": [
+		{
+			"name": "Quadrat",
+			"url": "/quadrat",
+			"icons": [
+				{
+					"src": "icons/shortcut-quadrat.png",
+					"sizes": "192x192",
+					"type": "image/png"
+				}
+			]
+		},
+		{
+			"name": "Mini",
+			"url": "/mini",
+			"icons": [
+				{
+					"src": "icons/shortcut-mini.png",
+					"sizes": "192x192",
+					"type": "image/png"
+				}
+			]
+		},
+		{
+			"name": "Síl·labes",
+			"url": "/sillabes",
+			"icons": [
+				{
+					"src": "icons/shortcut-sillabes.png",
+					"sizes": "192x192",
+					"type": "image/png"
+				}
+			]
+		},
+		{
+			"name": "Garbuix!",
+			"url": "/",
+			"icons": [
+				{
+					"src": "icons/manifest-icon-192.png",
+					"sizes": "192x192",
+					"type": "image/png"
+				}
+			]
+		}
 	]
 }

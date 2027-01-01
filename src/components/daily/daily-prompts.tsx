@@ -3,6 +3,7 @@ import { type Ref, useState } from "react";
 import {
 	InstallInstructions,
 	type InstallPlatform,
+	installBenefits,
 } from "@/components/install-instructions";
 import { Button } from "@/components/ui/button";
 
@@ -73,9 +74,7 @@ export function InstallPrompt({
 				<Smartphone className="size-4 shrink-0 text-primary" aria-hidden />
 				Tingues Garbuix! sempre a mà
 			</h3>
-			<p className="mt-1 font-ui text-muted-foreground">
-				Afegeix-lo a la pantalla d'inici per jugar-hi cada dia.
-			</p>
+			<p className="mt-1 font-ui text-muted-foreground">{installBenefits}</p>
 			<div className="mt-2 flex gap-2">
 				<Button
 					variant="outline"

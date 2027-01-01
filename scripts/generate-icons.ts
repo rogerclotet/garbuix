@@ -4,8 +4,8 @@ import { fileURLToPath } from "node:url";
 import { createElement } from "react";
 import { renderToStaticMarkup } from "react-dom/server";
 import sharp from "sharp";
-import { Logo } from "../src/components/logo";
-import { appScheme } from "../src/lib/material-theme";
+import { Logo, QuadratLogo } from "../src/components/logo";
+import { appScheme, darkGameColors } from "../src/lib/material-theme";
 
 const publicDir = fileURLToPath(new URL("../public/", import.meta.url));
 const iconsDir = path.join(publicDir, "icons");
@@ -28,16 +28,21 @@ const iconStyles = {
 };
 type IconShape = keyof typeof iconStyles;
 
-function renderIcon(size: number, shape: IconShape) {
+function renderIcon(
+	size: number,
+	shape: IconShape,
+	fill: string = primary,
+	Mark = Logo,
+) {
 	const { backdrop, padding } = iconStyles[shape];
 	const logoSize = 100 - 2 * padding;
 	const logo = renderToStaticMarkup(
-		createElement(Logo, {
+		createElement(Mark, {
 			x: padding,
 			y: padding,
 			width: logoSize,
 			height: logoSize,
-			fill: primary,
+			fill,
 		}),
 	);
 	const svg = `<svg width="${size}" height="${size}" viewBox="0 0 100 100" xmlns="http://www.w3.org/2000/svg">
@@ -83,6 +88,15 @@ async function main() {
 	for (const size of [192, 512]) {
 		await generateIcon(`manifest-icon-${size}.png`, size, "squircle");
 		await generateIcon(`manifest-icon-${size}.maskable.png`, size, "maskable");
+	}
+	for (const [mode, color, Mark] of [
+		["quadrat", darkGameColors["game-quadrat"], QuadratLogo],
+		["mini", darkGameColors["game-mini"], Logo],
+		["sillabes", darkGameColors["game-syllables"], Logo],
+	] as const) {
+		await renderIcon(192, "squircle", color, Mark).toFile(
+			path.join(iconsDir, `shortcut-${mode}.png`),
+		);
 	}
 	await generateFaviconIco();
 }

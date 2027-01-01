@@ -100,6 +100,13 @@ function toCssVariables(tokens: Record<string, string>) {
 		.join("\n");
 }
 
+export const darkGameColors = {
+	"game-regular": appScheme.dark.primary,
+	"game-mini": "#c7a3ed",
+	"game-syllables": "#ffb782",
+	"game-quadrat": quadratDarkScheme.primary,
+};
+
 export const materialThemeCss = `
 :root {
 ${toCssVariables({
@@ -114,10 +121,7 @@ ${toCssVariables({
 .dark {
 ${toCssVariables({
 	...appScheme.dark,
-	"game-regular": appScheme.dark.primary,
-	"game-mini": "#c7a3ed",
-	"game-syllables": "#ffb782",
-	"game-quadrat": quadratDarkScheme.primary,
+	...darkGameColors,
 })}
 }
 
